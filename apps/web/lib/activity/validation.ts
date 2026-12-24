@@ -1,4 +1,4 @@
-import { isCalendarDate } from "@tend/domain";
+import { isCalendarDate, zonedCalendarDayEnd, zonedCalendarDayStart } from "@tend/domain";
 import { z } from "zod";
 
 const optionalIsoDateSchema = z
@@ -49,10 +49,14 @@ export const listActivityQuerySchema = z
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>;
 
-export function activityFilterBounds(from?: string, to?: string): { from?: Date; to?: Date } {
+export function activityFilterBounds(
+  from?: string,
+  to?: string,
+  timeZone = "UTC",
+): { from?: Date; to?: Date } {
   return {
-    from: from ? new Date(`${from}T00:00:00.000Z`) : undefined,
-    to: to ? new Date(`${to}T23:59:59.999Z`) : undefined,
+    from: from ? zonedCalendarDayStart(from, timeZone) : undefined,
+    to: to ? zonedCalendarDayEnd(to, timeZone) : undefined,
   };
 }
 

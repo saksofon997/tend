@@ -1,6 +1,6 @@
 import type { TendEventRow, TendItemRow } from "@tend/db";
 import { computeStatus, daysSinceLastTended } from "@tend/domain";
-import type { LifeArea, TendItemType, TendStatus } from "@tend/domain";
+import type { ItemRegularity, LifeArea, TendItemType, TendStatus } from "@tend/domain";
 
 export interface ItemResponse {
   id: string;
@@ -31,6 +31,8 @@ export interface TendEventResponse {
   createdAt: string;
 }
 
+export type ItemRegularityResponse = ItemRegularity;
+
 export function toIso(date: Date | null | undefined): string | null {
   return date ? date.toISOString() : null;
 }
@@ -40,11 +42,13 @@ export function serializeItem(
   now = new Date(),
   sharedWith: SharedTendUserResponse | null = null,
   currentUserId?: string,
+  timeZone?: string,
 ): ItemResponse {
   const status = computeStatus({
     lastTendedAt: item.lastTendedAt,
     rhythmDays: item.rhythmDays,
     now,
+    timeZone,
   });
 
   return {
@@ -57,7 +61,7 @@ export function serializeItem(
     canDelete: currentUserId ? item.userId === currentUserId : false,
     lastTendedAt: toIso(item.lastTendedAt),
     status,
-    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now),
+    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now, timeZone),
     archivedAt: toIso(item.archivedAt),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -76,10 +80,12 @@ export function serializeTendEvent(event: TendEventRow): TendEventResponse {
 export function statusForItem(
   item: Pick<TendItemRow, "lastTendedAt" | "rhythmDays">,
   now = new Date(),
+  timeZone?: string,
 ) {
   return computeStatus({
     lastTendedAt: item.lastTendedAt,
     rhythmDays: item.rhythmDays,
     now,
+    timeZone,
   });
 }

@@ -42,7 +42,7 @@ export function ItemForm({
   error,
   submitting = false,
 }: ItemFormProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const todayDate = React.useMemo(() => todayDateInputValue(), []);
   const [name, setName] = React.useState(() =>
     (initial?.name ?? "").slice(0, ITEM_NAME_MAX_LENGTH),
@@ -58,7 +58,7 @@ export function ItemForm({
     event.preventDefault();
 
     const values = { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail };
-    const validationErrors = validateItemForm(values, todayDate);
+    const validationErrors = validateItemForm(values, todayDate, locale);
 
     if (validationErrors) {
       setFieldErrors(validationErrors);
@@ -70,7 +70,7 @@ export function ItemForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-5">
       <FormField
         id="item-name"
         label={t("items.add.name.label")}

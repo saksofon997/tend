@@ -1,6 +1,8 @@
 export type {
   ActivityEntryResponse,
   AvailabilityWindowResponse,
+  ItemDetailResponse,
+  ItemRegularityResponse,
   ItemResponse,
   OnboardingStatusResponse,
   PushSubscriptionResponse,

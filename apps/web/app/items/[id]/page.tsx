@@ -3,12 +3,15 @@ import { validateSession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { serializeItem, serializeTendEvent } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
+import { timezoneForUser } from "@/lib/users/timezone";
 import {
+  ITEM_EVENT_LIST_LIMIT,
+  getEventsForItem,
   getItemForUser,
-  getRecentEventsForItem,
   getUserSettings,
   isOnboardingComplete,
 } from "@tend/db";
+import { buildItemRegularity } from "@tend/domain";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
@@ -46,9 +49,10 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
     notFound();
   }
 
-  const [recentEvents, sharedUserMap] = await Promise.all([
-    getRecentEventsForItem(database, user.id, id, 10),
+  const [events, sharedUserMap, timeZone] = await Promise.all([
+    getEventsForItem(database, user.id, id),
     getSharedUserMapForItems(database, user.id, [item]),
+    timezoneForUser(database, user.id),
   ]);
 
   return (
@@ -59,8 +63,11 @@ export default async function ItemDetailPage({ params }: ItemDetailPageProps) {
         now,
         sharedUserForItem(item, user.id, sharedUserMap),
         user.id,
+        timeZone,
       )}
-      initialEvents={recentEvents.map(serializeTendEvent)}
+      initialEvents={events.slice(0, ITEM_EVENT_LIST_LIMIT).map(serializeTendEvent)}
+      initialRegularity={buildItemRegularity(events, now, timeZone)}
+      timeZone={timeZone}
     />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +20,7 @@ export function AttentionSection({
   children,
   emptyMessage,
 }: AttentionSectionProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
 
   return (
@@ -47,7 +49,7 @@ export function AttentionSection({
           <div className="flex flex-col gap-2">{children}</div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {emptyMessage ?? "Nothing here right now."}
+            {emptyMessage ?? t("sections.empty.default")}
           </p>
         )
       ) : null}

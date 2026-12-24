@@ -87,11 +87,39 @@ export function daysBetween(earlier: Date, later: Date): number {
   return Math.floor((later.getTime() - earlier.getTime()) / MS_PER_DAY);
 }
 
-export function calendarDaysBetween(earlier: Date, later: Date): number {
-  const [ey, em, ed] = earlier.toISOString().slice(0, 10).split("-").map(Number);
-  const [ly, lm, ld] = later.toISOString().slice(0, 10).split("-").map(Number);
+export function calendarDaysBetween(earlier: Date, later: Date, timeZone?: string): number {
+  const earlierKey = timeZone
+    ? calendarDateString(earlier, timeZone)
+    : earlier.toISOString().slice(0, 10);
+  const laterKey = timeZone
+    ? calendarDateString(later, timeZone)
+    : later.toISOString().slice(0, 10);
+  const [ey, em, ed] = earlierKey.split("-").map(Number);
+  const [ly, lm, ld] = laterKey.split("-").map(Number);
 
   return Math.floor((Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / MS_PER_DAY);
+}
+
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+export function weekdayInTimeZone(date: Date, zone?: string): number {
+  if (!zone) {
+    return date.getDay();
+  }
+
+  // Not `{ timeZone }` shorthand: Next's minifier inlines this function and leaves the name undefined.
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(
+    date,
+  );
+  return WEEKDAY_INDEX[weekday] ?? date.getUTCDay();
 }
 
 export function parseTimeToMinutes(time: string): number {
@@ -166,9 +194,20 @@ function timeZoneOffsetMs(date: Date, timeZone: string): number {
     parts.hour,
     parts.minute,
     parts.second,
+    date.getMilliseconds(),
   );
 
   return zonedAsUtc - date.getTime();
+}
+
+export function zonedCalendarDayStart(date: string, timeZone: string): Date {
+  const { year, month, day } = calendarDateParts(date);
+  return zonedLocalDateToInstant(new Date(year, month - 1, day, 0, 0, 0, 0), timeZone);
+}
+
+export function zonedCalendarDayEnd(date: string, timeZone: string): Date {
+  const { year, month, day } = calendarDateParts(date);
+  return zonedLocalDateToInstant(new Date(year, month - 1, day, 23, 59, 59, 999), timeZone);
 }
 
 export function zonedLocalDateToInstant(date: Date, timeZone: string): Date {

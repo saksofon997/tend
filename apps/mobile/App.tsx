@@ -10,6 +10,7 @@ import {
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
   DEW_DROP_TRAVEL_MS,
@@ -22,6 +23,7 @@ import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import { formatRelativeFromDays } from "@/utils/relativeTime";
 import { reminderItemIdsKey, selectReminderBannerItems } from "@/utils/reminderBanner";
+import { formatRhythm } from "@/utils/rhythm";
 import {
   type AppScreenKey,
   type TabKey,
@@ -55,6 +57,7 @@ import {
   lifeAreaLabel,
   t,
 } from "@i18n";
+import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
 import {
   CHECK_IN_PERIODS,
@@ -78,6 +81,7 @@ import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
+import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -87,13 +91,16 @@ import {
   ChartNoAxesColumn,
   Check,
   ChevronDown,
+  Clock3,
   HeartHandshake,
   Home,
+  Leaf,
   ListChecks,
   LogOut,
   type LucideIcon,
   Pencil,
   Plus,
+  Repeat,
   Settings,
   SlidersHorizontal,
   Sprout,
@@ -194,10 +201,6 @@ const TIMEZONE_OPTIONS = [
   "Asia/Tokyo",
   "Australia/Sydney",
 ] as const;
-
-function deviceTimeZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-}
 
 function freeTimePhrase(now: Date) {
   const hour = now.getHours();
@@ -309,6 +312,7 @@ function AppBootstrap() {
           if (mounted) {
             setUser(restoredUser);
             if (restoredUser) {
+              void syncDefaultTimezone(client);
               const status = await client.getOnboardingStatus().catch(() => ({ completed: true }));
               if (mounted) {
                 setNeedsOnboarding(!status.completed);
@@ -360,6 +364,9 @@ function AppBootstrap() {
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
     setUser(signedInUser);
+    if (api) {
+      void syncDefaultTimezone(api);
+    }
     try {
       if (forceOnboarding) {
         setNeedsOnboarding(true);
@@ -1780,6 +1787,7 @@ function PromoPager({
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const [bannerReminders, setBannerReminders] = useState<ReminderResponse[]>([]);
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
+  const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
   const bannerReminderSetKeyRef = useRef("");
   const {
     error,
@@ -1881,7 +1889,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
             defaultOpen={sectionDefaults.needsAttention}
             emptyMessage={t("sections.empty.needsAttention")}
             items={groups.needsAttention}
-            onEdit={setEditingItem}
+            onEdit={setDetailItem}
             onTend={handleMarkTended}
           />
           <AttentionSection
@@ -1891,7 +1899,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
             defaultOpen={sectionDefaults.gettingStale}
             emptyMessage={t("sections.empty.gettingStale")}
             items={groups.gettingStale}
-            onEdit={setEditingItem}
+            onEdit={setDetailItem}
             onTend={handleMarkTended}
           />
           <AttentionSection
@@ -1900,12 +1908,35 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
             defaultOpen={sectionDefaults.lookingGood}
             emptyMessage={t("sections.empty.lookingGood")}
             items={groups.lookingGood}
-            onEdit={setEditingItem}
+            onEdit={setDetailItem}
             onTend={handleMarkTended}
             subdued
           />
         </>
       ) : null}
+
+      <Modal
+        animationType="slide"
+        presentationStyle="pageSheet"
+        visible={detailItem !== null}
+        onRequestClose={() => setDetailItem(null)}
+      >
+        {detailItem ? (
+          <ItemDetailScreen
+            api={api}
+            item={detailItem}
+            onClose={() => setDetailItem(null)}
+            onEdit={(item) => {
+              setDetailItem(null);
+              setEditingItem(item);
+            }}
+            onChanged={async () => {
+              await loadItems();
+              await fetchReminders();
+            }}
+          />
+        ) : null}
+      </Modal>
 
       <Modal
         animationType="slide"
@@ -2232,9 +2263,11 @@ function CheckInSummaryContent({ summary }: { summary: CheckInSummary }) {
           label={t("checkIn.stat.tendingLogged.label")}
           value={String(summary.totalTends)}
           helper={
-            summary.tendedItemCount > 0
-              ? t("checkIn.stat.tendingLogged.helper", { count: summary.tendedItemCount })
-              : t("checkIn.stat.tendingLogged.empty")
+            summary.tendedItemCount === 1
+              ? t("checkIn.stat.tendingLogged.helperOne")
+              : summary.tendedItemCount > 0
+                ? t("checkIn.stat.tendingLogged.helper", { count: summary.tendedItemCount })
+                : t("checkIn.stat.tendingLogged.empty")
           }
         />
         <CheckInStatCard
@@ -2456,7 +2489,7 @@ function ActivityEventRow({
       <View style={[styles.activityRow, styles.activityEditRow]}>
         <View style={styles.activityEditHeader}>
           <Text style={styles.cardTitle}>{event.itemName}</Text>
-          <Text style={styles.metaText}>{formatEventDate(event.tendedAt)}</Text>
+          <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
         </View>
         <Field label={t("activity.tendedOn")}>
           <DatePickerField
@@ -2496,7 +2529,7 @@ function ActivityEventRow({
         <Text style={styles.metaText}>
           {t(event.itemType === "must" ? "type.must" : "type.want")}
         </Text>
-        <Text style={styles.metaText}>{formatEventDate(event.tendedAt)}</Text>
+        <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
       </View>
       <View style={styles.activityActions}>
         <IconButton label={t("activity.editEvent")} onPress={() => setEditing(true)}>
@@ -2925,6 +2958,7 @@ function SettingsScreen({
     try {
       const response = await api.saveSettings({ timezone: timezone.trim() });
       setTimezone(response.settings.timezone);
+      await markTimezoneChosen();
       setSettingsMessage(t("settings.timezone.saved"));
     } catch (saveError) {
       setSettingsError(getErrorMessage(saveError, t("errors.settings.save")));
@@ -3176,7 +3210,7 @@ function ItemCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={item.name}
-      accessibilityHint={t("items.edit.title")}
+      accessibilityHint={t("items.detail.openHint")}
       onPress={onEdit}
       style={[
         styles.itemCard,
@@ -3188,8 +3222,21 @@ function ItemCard({
       <View style={styles.itemMetaRow}>
         <TypeBadge type={item.type} />
         {item.sharedWith ? <SharedWithBadge displayName={item.sharedWith.displayName} /> : null}
+      </View>
+      <View style={styles.itemDetailRow}>
+        <Clock3 size={14} color={colors.textMuted} />
         <Text style={styles.relativeTimeText}>{relativeTendedLabel(item)}</Text>
       </View>
+      <View style={styles.itemDetailRow}>
+        <Repeat size={14} color={colors.textMuted} />
+        <Text style={styles.relativeTimeText}>{formatRhythm(item.rhythmDays)}</Text>
+      </View>
+      {item.lifeArea ? (
+        <View style={styles.itemDetailRow}>
+          <Leaf size={14} color={colors.textMuted} />
+          <Text style={styles.relativeTimeText}>{lifeAreaLabel(item.lifeArea)}</Text>
+        </View>
+      ) : null}
       <View style={styles.itemFooter}>
         <StatusBadge status={item.status} />
         <TouchableOpacity style={styles.markButton} onPress={onTend}>
@@ -3539,14 +3586,6 @@ function statusLabel(status: TendStatus) {
   return t("status.needsAttention");
 }
 
-function formatEventDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
 const styles = StyleSheet.create({
   root: {
     backgroundColor: colors.bg,
@@ -3845,9 +3884,15 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     color: colors.text,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 18,
-    lineHeight: 24,
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  itemDetailRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
   itemMetaRow: {
     alignItems: "center",

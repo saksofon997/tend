@@ -1,46 +1,51 @@
 import type { ItemFormValues } from "@/components/forms/item-form";
 import { rhythmDaysFieldError } from "@/lib/forms/rhythm";
+import { type Locale, type TranslationKey, dictionaries } from "@/lib/i18n/dictionaries";
 import { ITEM_NAME_MAX_LENGTH } from "@/lib/items/constants";
-import { z } from "zod";
 
-export const itemFormClientSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Name is required")
-    .max(ITEM_NAME_MAX_LENGTH, `Name must be ${ITEM_NAME_MAX_LENGTH} characters or fewer`),
-  type: z.enum(["must", "want"]),
-  rhythmDays: z.number(),
-  lifeArea: z.string().nullable(),
-  lastTendedDate: z.string().min(1, "Last tended date is required"),
-  sharedWithEmail: z.string().trim().email("Enter a valid friend email address").or(z.literal("")),
-});
+function copy(
+  locale: Locale,
+  key: TranslationKey,
+  params: Record<string, string | number> = {},
+): string {
+  let value = dictionaries[locale][key] ?? dictionaries.en[key];
+
+  for (const [paramKey, paramValue] of Object.entries(params)) {
+    value = value.replace(`{{${paramKey}}}`, String(paramValue));
+  }
+
+  return value;
+}
 
 export function validateItemForm(
   values: ItemFormValues,
   todayDate: string,
+  locale: Locale = "en",
 ): Record<string, string> | null {
-  const parsed = itemFormClientSchema.safeParse(values);
+  const errors: Record<string, string> = {};
+  const trimmedName = values.name.trim();
 
-  if (!parsed.success) {
-    const errors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path[0];
-      if (typeof key === "string" && !errors[key]) {
-        errors[key] = issue.message;
-      }
-    }
-    return errors;
+  if (!trimmedName) {
+    errors.name = copy(locale, "errors.item.nameRequired");
+  } else if (trimmedName.length > ITEM_NAME_MAX_LENGTH) {
+    errors.name = copy(locale, "errors.item.nameTooLong", { max: ITEM_NAME_MAX_LENGTH });
   }
 
-  if (values.lastTendedDate > todayDate) {
-    return { lastTendedDate: "Last tended cannot be in the future" };
+  if (!values.lastTendedDate) {
+    errors.lastTendedDate = copy(locale, "errors.item.lastTendedRequired");
+  } else if (values.lastTendedDate > todayDate) {
+    errors.lastTendedDate = copy(locale, "errors.item.lastTendedFuture");
   }
 
-  const rhythmError = rhythmDaysFieldError(values.rhythmDays);
+  const rhythmError = rhythmDaysFieldError(values.rhythmDays, locale);
   if (rhythmError) {
-    return { rhythmDays: rhythmError };
+    errors.rhythmDays = rhythmError;
   }
 
-  return null;
+  const sharedWithEmail = values.sharedWithEmail.trim();
+  if (sharedWithEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sharedWithEmail)) {
+    errors.sharedWithEmail = copy(locale, "errors.item.friendEmailInvalid");
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
 }

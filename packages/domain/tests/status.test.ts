@@ -97,6 +97,27 @@ describe("computeStatus", () => {
       }),
     ).toBe("fresh");
   });
+
+  it("uses calendar days so status matches last-tended copy after midnight", () => {
+    expect(
+      computeStatus({
+        lastTendedAt: new Date("2026-06-08T23:00:00.000Z"),
+        rhythmDays: 7,
+        now: new Date("2026-06-16T01:00:00.000Z"),
+      }),
+    ).toBe("needs_attention");
+  });
+
+  it("counts calendar days in the given timezone", () => {
+    const input = {
+      lastTendedAt: new Date("2026-06-15T22:30:00.000Z"),
+      rhythmDays: 1,
+      now: new Date("2026-06-16T00:30:00.000Z"),
+    };
+
+    expect(computeStatus(input)).toBe("getting_stale");
+    expect(computeStatus({ ...input, timeZone: "Europe/Belgrade" })).toBe("fresh");
+  });
 });
 
 describe("stalenessWindowDays", () => {
@@ -124,5 +145,12 @@ describe("daysSinceLastTended", () => {
     const lastTendedAt = new Date("2026-06-15T23:00:00.000Z");
     const earlyMorning = new Date("2026-06-16T01:00:00.000Z");
     expect(daysSinceLastTended(lastTendedAt, earlyMorning)).toBe(1);
+  });
+
+  it("counts days in the user's timezone rather than UTC", () => {
+    const lastTendedAt = new Date("2026-06-15T22:30:00.000Z");
+    const later = new Date("2026-06-16T00:30:00.000Z");
+    expect(daysSinceLastTended(lastTendedAt, later)).toBe(1);
+    expect(daysSinceLastTended(lastTendedAt, later, "Europe/Belgrade")).toBe(0);
   });
 });

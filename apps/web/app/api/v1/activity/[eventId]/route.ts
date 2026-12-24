@@ -4,6 +4,7 @@ import { isErrorResponse, requireUser } from "@/lib/auth/require-user";
 import { getDb } from "@/lib/db";
 import { serializeItem, serializeTendEvent } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
+import { timezoneForUser } from "@/lib/users/timezone";
 import { deleteEventForUser, getEventForUser, updateEventForUser } from "@tend/db";
 
 type RouteContext = {
@@ -45,7 +46,10 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const now = new Date();
-  const sharedUserMap = await getSharedUserMapForItems(database, userOrError.id, [result.item]);
+  const [sharedUserMap, timeZone] = await Promise.all([
+    getSharedUserMapForItems(database, userOrError.id, [result.item]),
+    timezoneForUser(database, userOrError.id),
+  ]);
 
   return jsonData({
     item: serializeItem(
@@ -53,6 +57,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       now,
       sharedUserForItem(result.item, userOrError.id, sharedUserMap),
       userOrError.id,
+      timeZone,
     ),
     event: serializeTendEvent(result.event),
   });
@@ -78,7 +83,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
   }
 
   const now = new Date();
-  const sharedUserMap = await getSharedUserMapForItems(database, userOrError.id, [result.item]);
+  const [sharedUserMap, timeZone] = await Promise.all([
+    getSharedUserMapForItems(database, userOrError.id, [result.item]),
+    timezoneForUser(database, userOrError.id),
+  ]);
 
   return jsonData({
     item: serializeItem(
@@ -86,6 +94,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
       now,
       sharedUserForItem(result.item, userOrError.id, sharedUserMap),
       userOrError.id,
+      timeZone,
     ),
   });
 }

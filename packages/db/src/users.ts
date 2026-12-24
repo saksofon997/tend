@@ -48,6 +48,7 @@ export async function createUserRecord(
     displayName: string;
     email: string;
     passwordHash: string;
+    timezone?: string;
   },
 ) {
   const email = input.email.toLowerCase();
@@ -71,7 +72,7 @@ export async function createUserRecord(
 
   await database.insert(userSettings).values({
     userId: user.id,
-    timezone: "UTC",
+    timezone: input.timezone ?? "UTC",
   });
 
   return user;

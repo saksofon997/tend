@@ -30,14 +30,13 @@ export async function getReminderResponseForUser(
     settings?.timezone && isValidTimeZone(settings.timezone) ? settings.timezone : "UTC";
   const localNow = localDateInTimeZone(now, timezone);
   const availability = availabilityRows.map(toDomainAvailabilityWindow);
-  const itemInputs = items.map((item) => {
-    const input = toTendItemInput(item);
-    return {
-      ...input,
-      lastTendedAt: input.lastTendedAt ? localDateInTimeZone(input.lastTendedAt, timezone) : null,
-    };
-  });
-  const result = eligibleReminders(itemInputs, availability, localNow);
+  const result = eligibleReminders(
+    items.map(toTendItemInput),
+    availability,
+    localNow,
+    timezone,
+    now,
+  );
   const sharedUserMap = await getSharedUserMapForItems(database, userId, items);
   const sharedUsersByItemId = new Map(
     items.map((item) => [item.id, sharedUserForItem(item, userId, sharedUserMap)]),

@@ -103,4 +103,22 @@ describe("buildCheckInSummary", () => {
     const now = new Date("2026-07-14T12:00:00.000Z");
     expect(eventsInCheckInPeriod(events, "all", now)).toEqual(events);
   });
+
+  it("counts care days in the user's timezone", () => {
+    const summary = buildCheckInSummary(
+      items,
+      [
+        {
+          id: "late",
+          itemId: "plants",
+          itemName: "Water plants",
+          tendedAt: "2026-07-06T22:30:00.000Z",
+        },
+      ],
+      "Europe/Belgrade",
+    );
+
+    expect(summary.careDays).toBe(1);
+    expect(summary.mostActiveWeekday).toEqual({ weekday: 2, count: 1 });
+  });
 });

@@ -16,7 +16,7 @@ Return saved settings for the signed-in user.
 
 ### `PUT /api/v1/settings`
 
-Update saved user settings. The timezone controls how availability windows are interpreted for reminders and mobile notifications.
+Update saved user settings. The timezone controls calendar-day status, item calendars, history date filters, availability windows, and reminders.
 
 **Auth:** Session cookie (required)
 
@@ -38,7 +38,7 @@ Update saved user settings. The timezone controls how availability windows are i
 
 | Field | Type | Description |
 |-------|------|-------------|
-| timezone | string | IANA timezone used for availability |
+| timezone | string | IANA timezone used for calendar days, status, history filters, availability, and reminders |
 | onboardingCompletedAt | ISO datetime \| null | Onboarding completion timestamp |
 
 **Example**

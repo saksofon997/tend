@@ -5,6 +5,7 @@ import type { TendApi } from "@api/tendApi";
 import { DatePickerField } from "@components/date-picker-field";
 import { t } from "@i18n";
 import { REFLECTION_BODY_MAX_LENGTH, notebookDates, shiftCalendarDate } from "@tend/domain";
+import { formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import {
   PAPER_FONT_SIZE,
@@ -33,15 +34,6 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
     return "yesterday";
   }
   return "other";
-}
-
-function formatOtherDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
 }
 
 export function ReflectionsScreen({ api }: { api: TendApi }) {
@@ -145,7 +137,7 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     if (kind === "yesterday") {
       return t("reflections.yesterday");
     }
-    return formatOtherDate(date);
+    return formatDisplayDate(date);
   }
 
   const selectedIndex = Math.max(0, pages.indexOf(selectedDate));

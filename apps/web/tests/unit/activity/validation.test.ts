@@ -71,4 +71,11 @@ describe("activityFilterBounds", () => {
       to: new Date("2026-08-19T23:59:59.999Z"),
     });
   });
+
+  it("covers the user's local calendar day when a timezone is given", () => {
+    expect(activityFilterBounds("2026-08-01", "2026-08-01", "Europe/Belgrade")).toEqual({
+      from: new Date("2026-07-31T22:00:00.000Z"),
+      to: new Date("2026-08-01T21:59:59.999Z"),
+    });
+  });
 });

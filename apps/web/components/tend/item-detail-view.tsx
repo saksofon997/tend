@@ -3,6 +3,7 @@
 import { ItemForm, type ItemFormValues } from "@/components/forms/item-form";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
+import { ItemTendCalendar } from "@/components/tend/item-tend-calendar";
 import { MarkTendedButton } from "@/components/tend/mark-tended-button";
 import { RelativeTime } from "@/components/tend/relative-time";
 import { SharedWithBadge } from "@/components/tend/shared-with-badge";
@@ -13,39 +14,74 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { formatRhythm } from "@/lib/design/relative-time";
+import { formatDateInSentence, formatRhythm } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
-import type { ItemResponse, TendEventResponse } from "@/lib/items/serialize";
-import {
-  dateInputToIso,
-  isoToDateInputValue,
-  todayDateInputValue,
-} from "@/lib/onboarding/constants";
+import type {
+  ItemRegularityResponse,
+  ItemResponse,
+  TendEventResponse,
+} from "@/lib/items/serialize";
+import { dateInputToIso } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
+import { calendarDateParts, calendarDateString, serbianDayForms } from "@tend/domain";
+import { Clock3, Leaf, Repeat } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 interface ItemDetailViewProps {
   user: { displayName: string };
   initialItem: ItemResponse;
   initialEvents: TendEventResponse[];
+  initialRegularity: ItemRegularityResponse;
+  timeZone: string;
 }
 
-export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailViewProps) {
+export function ItemDetailView({
+  user,
+  initialItem,
+  initialEvents,
+  initialRegularity,
+  timeZone,
+}: ItemDetailViewProps) {
   const router = useRouter();
-  const { t } = useI18n();
-  const todayDate = todayDateInputValue();
+  const { locale, t } = useI18n();
   const [item, setItem] = useState(initialItem);
   const [events, setEvents] = useState(initialEvents);
+  const [regularity, setRegularity] = useState(initialRegularity);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const today = calendarDateString(new Date(), timeZone);
+  const [visibleMonth, setVisibleMonth] = useState(() => {
+    const { year, month } = calendarDateParts(today);
+    return { year, month };
+  });
+  const [selectedDate, setSelectedDate] = useState<string | null>(today);
 
   const isMustAttention = item.type === "must" && item.status === "needs_attention";
+  const badgeClassName = isMustAttention ? "bg-[var(--tend-bg-raised)]" : undefined;
+  const tendedDates = useMemo(() => new Set(regularity.tendedDates), [regularity.tendedDates]);
+
+  async function refreshDetail() {
+    const detailResponse = await fetch(`/api/v1/items/${item.id}`);
+    if (!detailResponse.ok) {
+      setError(t("errors.item.update"));
+      return;
+    }
+
+    const detail = (await detailResponse.json()) as {
+      item: ItemResponse;
+      recentEvents: TendEventResponse[];
+      regularity: ItemRegularityResponse;
+    };
+    setItem(detail.item);
+    setEvents(detail.recentEvents);
+    setRegularity(detail.regularity);
+  }
 
   async function handleTend(itemId: string) {
     setError(null);
@@ -61,9 +97,7 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
       return;
     }
 
-    const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
-    setItem(body.item);
-    setEvents((current) => [body.event, ...current.filter((event) => event.id !== body.event.id)]);
+    await refreshDetail();
     router.refresh();
   }
 
@@ -96,21 +130,9 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
       return;
     }
 
-    const body = (await response.json()) as { item: ItemResponse };
-    setItem(body.item);
     setEditing(false);
     setSubmitting(false);
-
-    const detailResponse = await fetch(`/api/v1/items/${item.id}`);
-    if (detailResponse.ok) {
-      const detail = (await detailResponse.json()) as {
-        item: ItemResponse;
-        recentEvents: TendEventResponse[];
-      };
-      setItem(detail.item);
-      setEvents(detail.recentEvents);
-    }
-
+    await refreshDetail();
     router.refresh();
   }
 
@@ -153,13 +175,7 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
       throw new Error(t("errors.activity.update"));
     }
 
-    const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
-    setItem(body.item);
-    setEvents((current) =>
-      current
-        .map((event) => (event.id === eventId ? body.event : event))
-        .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime()),
-    );
+    await refreshDetail();
     router.refresh();
   }
 
@@ -172,10 +188,49 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
       throw new Error(t("errors.activity.delete"));
     }
 
-    const body = (await response.json()) as { item: ItemResponse };
-    setItem(body.item);
-    setEvents((current) => current.filter((event) => event.id !== eventId));
+    await refreshDetail();
     router.refresh();
+  }
+
+  function regularityCopy() {
+    const lines: string[] = [];
+
+    if (regularity.tendedDaysThisMonth === 0) {
+      lines.push(t("items.detail.regularity.thisMonthNone"));
+    } else if (regularity.tendedDaysThisMonth === 1) {
+      lines.push(t("items.detail.regularity.thisMonthOne"));
+    } else {
+      lines.push(
+        t("items.detail.regularity.thisMonth", {
+          count: regularity.tendedDaysThisMonth,
+          ...serbianDayForms(regularity.tendedDaysThisMonth),
+        }),
+      );
+    }
+
+    if (regularity.typicalGapDays === 1) {
+      lines.push(t("items.detail.regularity.typicalGapOne"));
+    } else if (regularity.typicalGapDays !== null) {
+      lines.push(
+        t("items.detail.regularity.typicalGap", {
+          days: regularity.typicalGapDays,
+          ...serbianDayForms(regularity.typicalGapDays),
+        }),
+      );
+    }
+
+    if (regularity.tendedDayCount === 1) {
+      lines.push(t("items.detail.regularity.daysTendedOne"));
+    } else if (regularity.tendedDayCount > 1) {
+      lines.push(
+        t("items.detail.regularity.daysTended", {
+          count: regularity.tendedDayCount,
+          ...serbianDayForms(regularity.tendedDayCount),
+        }),
+      );
+    }
+
+    return lines;
   }
 
   return (
@@ -208,7 +263,9 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
                 type: item.type,
                 rhythmDays: item.rhythmDays,
                 lifeArea: item.lifeArea,
-                lastTendedDate: isoToDateInputValue(item.lastTendedAt, todayDate),
+                lastTendedDate: item.lastTendedAt
+                  ? calendarDateString(new Date(item.lastTendedAt), timeZone)
+                  : today,
                 sharedWithEmail: item.sharedWith?.email ?? "",
               }}
               onSubmit={handleEditSubmit}
@@ -245,25 +302,30 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
           )}
         >
           <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <TypeBadge type={item.type} />
+                <TypeBadge type={item.type} className={badgeClassName} />
                 {item.sharedWith ? (
                   <SharedWithBadge displayName={item.sharedWith.displayName} />
                 ) : null}
-                <StatusBadge status={item.status} />
+                <StatusBadge status={item.status} className={badgeClassName} />
               </div>
-              <p className="text-sm text-muted-foreground">{formatRhythm(item.rhythmDays)}</p>
-              <RelativeTime
-                date={item.lastTendedAt}
-                daysSince={item.daysSinceLastTended}
-                className="block"
-              />
-              {item.lifeArea ? (
-                <p className="text-sm text-muted-foreground">
-                  {t(LIFE_AREA_TRANSLATION_KEYS[item.lifeArea])}
-                </p>
-              ) : null}
+              <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+                <li className="flex items-center gap-2">
+                  <Repeat className="size-3.5 shrink-0" aria-hidden />
+                  <span>{formatRhythm(item.rhythmDays, locale)}</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Clock3 className="size-3.5 shrink-0" aria-hidden />
+                  <RelativeTime date={item.lastTendedAt} daysSince={item.daysSinceLastTended} />
+                </li>
+                {item.lifeArea ? (
+                  <li className="flex items-center gap-2">
+                    <Leaf className="size-3.5 shrink-0" aria-hidden />
+                    <span>{t(LIFE_AREA_TRANSLATION_KEYS[item.lifeArea])}</span>
+                  </li>
+                ) : null}
+              </ul>
             </div>
             <MarkTendedButton itemId={item.id} onTend={handleTend} />
           </CardHeader>
@@ -274,6 +336,47 @@ export function ItemDetailView({ user, initialItem, initialEvents }: ItemDetailV
           </CardContent>
         </Card>
       )}
+
+      <section aria-labelledby="item-calendar-heading" className="mb-8">
+        <div className="mb-4 flex flex-col gap-1">
+          <h2
+            id="item-calendar-heading"
+            className="font-display text-xl font-medium text-foreground"
+          >
+            {t("items.detail.calendar.title")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("items.detail.calendar.description")}</p>
+        </div>
+        <Card>
+          <CardContent className="flex flex-col gap-4 p-4">
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              {regularityCopy().map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <ItemTendCalendar
+              year={visibleMonth.year}
+              month={visibleMonth.month}
+              selectedDate={selectedDate}
+              today={today}
+              tendedDates={tendedDates}
+              onSelect={setSelectedDate}
+              onMonthChange={setVisibleMonth}
+            />
+            {selectedDate ? (
+              <p className="text-sm text-muted-foreground">
+                {tendedDates.has(selectedDate)
+                  ? t("items.detail.calendar.selectedTended", {
+                      date: formatDateInSentence(selectedDate, locale),
+                    })
+                  : t("items.detail.calendar.selectedEmpty", {
+                      date: formatDateInSentence(selectedDate, locale),
+                    })}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      </section>
 
       <section aria-labelledby="recent-events-heading">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">

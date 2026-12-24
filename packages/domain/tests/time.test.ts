@@ -4,6 +4,8 @@ import {
   isCalendarDate,
   isValidTimeZone,
   localDateInTimeZone,
+  zonedCalendarDayEnd,
+  zonedCalendarDayStart,
   zonedLocalDateToInstant,
 } from "../src/time";
 
@@ -38,6 +40,13 @@ describe("calendarDaysBetween", () => {
     const later = new Date("2026-06-16T01:00:00.000Z");
     expect(calendarDaysBetween(earlier, later)).toBe(1);
   });
+
+  it("counts calendar days in a timezone", () => {
+    const earlier = new Date("2026-06-15T22:30:00.000Z");
+    const later = new Date("2026-06-16T00:30:00.000Z");
+    expect(calendarDaysBetween(earlier, later)).toBe(1);
+    expect(calendarDaysBetween(earlier, later, "Europe/Belgrade")).toBe(0);
+  });
 });
 
 describe("timezone helpers", () => {
@@ -60,5 +69,18 @@ describe("timezone helpers", () => {
     const instant = zonedLocalDateToInstant(new Date(2026, 5, 17, 12, 30, 0), "Europe/Belgrade");
 
     expect(instant.toISOString()).toBe("2026-06-17T10:30:00.000Z");
+  });
+
+  it("covers a calendar day in the given timezone", () => {
+    expect(zonedCalendarDayStart("2026-08-01", "UTC").toISOString()).toBe(
+      "2026-08-01T00:00:00.000Z",
+    );
+    expect(zonedCalendarDayEnd("2026-08-01", "UTC").toISOString()).toBe("2026-08-01T23:59:59.999Z");
+    expect(zonedCalendarDayStart("2026-08-01", "Europe/Belgrade").toISOString()).toBe(
+      "2026-07-31T22:00:00.000Z",
+    );
+    expect(zonedCalendarDayEnd("2026-08-01", "Europe/Belgrade").toISOString()).toBe(
+      "2026-08-01T21:59:59.999Z",
+    );
   });
 });

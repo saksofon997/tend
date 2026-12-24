@@ -11,8 +11,8 @@ List recent tending events across all items for the signed-in user. The web and 
 | limit | integer | no | Max events to return (1–100, default 50) |
 | q | string | no | Case-insensitive tend name search (max 100 characters) |
 | type | `"must"` \| `"want"` | no | Filter by tend type |
-| from | `YYYY-MM-DD` | no | Inclusive start date (UTC calendar day) |
-| to | `YYYY-MM-DD` | no | Inclusive end date (UTC calendar day) |
+| from | `YYYY-MM-DD` | no | Inclusive start date (calendar day in the user's timezone) |
+| to | `YYYY-MM-DD` | no | Inclusive end date (calendar day in the user's timezone) |
 
 **Responses**
 

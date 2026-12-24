@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { serializeItem, serializeTendEvent, statusForItem } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
 import { formatZodError, tendItemSchema } from "@/lib/items/validation";
+import { timezoneForUser } from "@/lib/users/timezone";
 import { getItemForUser, tendItemForUser } from "@tend/db";
 
 type RouteContext = {
@@ -42,7 +43,12 @@ export async function POST(request: Request, context: RouteContext) {
 
   const now = new Date();
   const tendedAt = parsed.data.tendedAt ?? now;
-  const status = statusForItem({ lastTendedAt: tendedAt, rhythmDays: existing.rhythmDays }, now);
+  const timeZone = await timezoneForUser(database, userOrError.id);
+  const lastTendedAt =
+    existing.lastTendedAt && existing.lastTendedAt.getTime() > tendedAt.getTime()
+      ? existing.lastTendedAt
+      : tendedAt;
+  const status = statusForItem({ lastTendedAt, rhythmDays: existing.rhythmDays }, now, timeZone);
 
   const result = await tendItemForUser(database, userOrError.id, id, tendedAt, status);
   if (!result) {
@@ -56,6 +62,7 @@ export async function POST(request: Request, context: RouteContext) {
       now,
       sharedUserForItem(result.item, userOrError.id, sharedUserMap),
       userOrError.id,
+      timeZone,
     ),
     event: serializeTendEvent(result.event),
   });

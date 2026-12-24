@@ -24,6 +24,7 @@ Mark onboarding complete. Idempotent — sets `onboarding_completed_at` to now i
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | completed | `true` | yes | Must be literal `true` |
+| timezone | string | no | IANA timezone saved before onboarding is marked complete |
 
 **Responses**
 
@@ -36,5 +37,5 @@ Mark onboarding complete. Idempotent — sets `onboarding_completed_at` to now i
 **Example**
 
 ```json
-{ "completed": true }
+{ "completed": true, "timezone": "Europe/Belgrade" }
 ```

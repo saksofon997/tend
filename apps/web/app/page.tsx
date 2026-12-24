@@ -4,6 +4,7 @@ import { validateSession } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { serializeItem } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
+import { timezoneForUser } from "@/lib/users/timezone";
 import { getUserSettings, isOnboardingComplete, listItemsForUser } from "@tend/db";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -28,6 +29,7 @@ export default async function HomePage() {
   }
 
   const now = new Date();
+  const timeZone = await timezoneForUser(database, user.id);
   const items = await listItemsForUser(database, user.id, {});
   const sharedUserMap = await getSharedUserMapForItems(database, user.id, items);
 
@@ -35,7 +37,13 @@ export default async function HomePage() {
     <HomeView
       user={{ displayName: user.displayName }}
       initialItems={items.map((item) =>
-        serializeItem(item, now, sharedUserForItem(item, user.id, sharedUserMap), user.id),
+        serializeItem(
+          item,
+          now,
+          sharedUserForItem(item, user.id, sharedUserMap),
+          user.id,
+          timeZone,
+        ),
       )}
     />
   );

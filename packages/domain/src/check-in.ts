@@ -1,4 +1,4 @@
-import { MS_PER_DAY } from "./time";
+import { MS_PER_DAY, calendarDateString, weekdayInTimeZone } from "./time";
 import type { LifeArea, TendItemType, TendStatus } from "./types";
 
 export const CHECK_IN_PERIODS = ["week", "month", "ninety", "all"] as const;
@@ -114,6 +114,7 @@ const WEEKDAY_COUNT_TEMPLATE: CheckInWeekdayCount[] = [
 export function buildCheckInSummary(
   items: CheckInItemInput[],
   events: CheckInEventInput[],
+  timeZone?: string,
 ): CheckInSummary {
   const itemById = new Map(items.map((item) => [item.id, item]));
   const itemCounts = new Map<string, CheckInTopItem>();
@@ -154,12 +155,14 @@ export function buildCheckInSummary(
 
     const tendedAt = event.tendedAt instanceof Date ? event.tendedAt : new Date(event.tendedAt);
     if (!Number.isNaN(tendedAt.getTime())) {
-      weekdayCounts[tendedAt.getDay()] = {
-        weekday: tendedAt.getDay(),
-        count: weekdayCounts[tendedAt.getDay()]?.count ?? 0,
+      const weekday = weekdayInTimeZone(tendedAt, timeZone);
+      weekdayCounts[weekday] = {
+        weekday,
+        count: (weekdayCounts[weekday]?.count ?? 0) + 1,
       };
-      weekdayCounts[tendedAt.getDay()].count += 1;
-      careDays.add(tendedAt.toISOString().slice(0, 10));
+      careDays.add(
+        timeZone ? calendarDateString(tendedAt, timeZone) : tendedAt.toISOString().slice(0, 10),
+      );
     }
   }
 

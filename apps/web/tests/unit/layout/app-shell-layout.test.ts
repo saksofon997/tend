@@ -14,8 +14,11 @@ describe("AppShell responsive header layout", () => {
     expect(APP_SHELL_HEADER_ROW_CLASS).toContain("md:flex-nowrap");
     expect(APP_SHELL_NAV_CLASS).toContain("order-3");
     expect(APP_SHELL_NAV_CLASS).toContain("w-full");
+    expect(APP_SHELL_NAV_CLASS.split(" ")).not.toContain("flex-1");
     expect(APP_SHELL_NAV_CLASS).toContain("md:order-none");
     expect(APP_SHELL_NAV_CLASS).toContain("md:w-auto");
+    expect(APP_SHELL_NAV_CLASS).toContain("flex-wrap");
+    expect(APP_SHELL_NAV_CLASS).toContain("md:flex-nowrap");
     expect(APP_SHELL_USER_MENU_SLOT_CLASS).toContain("ml-auto");
     expect(APP_SHELL_USER_MENU_SLOT_CLASS).toContain("shrink-0");
   });

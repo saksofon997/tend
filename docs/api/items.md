@@ -50,8 +50,10 @@ Create a tend item. If `lastTendedAt` is omitted, it defaults to now and an init
 
 ### `GET /api/v1/items/:id`
 
-Fetch one item and its recent tend events. The returned item includes `canDelete`,
-which is `true` only when the signed-in user owns the item.
+Fetch one item, its recent tend events, and a calm regularity summary for the
+item calendar. The returned item includes `canDelete`, which is `true` only when
+the signed-in user owns the item. Status and `daysSinceLastTended` use calendar
+days in the user's timezone.
 
 **Auth:** Session cookie (required)
 
@@ -59,9 +61,13 @@ which is `true` only when the signed-in user owns the item.
 
 | Status | Body | Description |
 |--------|------|-------------|
-| 200 | `{ item: Item, recentEvents: TendEvent[] }` | Found |
+| 200 | `{ item: Item, recentEvents: TendEvent[], regularity: ItemRegularity }` | Found |
 | 404 | `{ error: string }` | Not found |
 | 401 | `{ error: string }` | Not signed in |
+
+`recentEvents` returns the latest 20 events. `regularity` includes `tendedDates`
+(`YYYY-MM-DD` in the user's timezone), `tendedDayCount`, `tendedDaysThisMonth`,
+and `typicalGapDays` (median gap between tended days, or `null`).
 
 ---
 
@@ -80,7 +86,7 @@ The returned item includes `canDelete`, which is `true` only when the signed-in 
 | type | `"must"` \| `"want"` | no | Reminder strictness |
 | rhythmDays | integer | no | Target rhythm in days |
 | lifeArea | string \| null | no | Life area |
-| lastTendedAt | ISO datetime \| null | no | Correct last tended time |
+| lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. The returned `lastTendedAt` is the newest event. |
 | archived | boolean | no | `true` archives; `false` restores |
 | sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing |
 
@@ -114,7 +120,7 @@ Permanently delete an item and its tend history.
 
 ### `POST /api/v1/items/:id/tend`
 
-Mark an item as tended. Appends a tend event and updates `lastTendedAt`. Either participant can mark a shared item as tended.
+Mark an item as tended. Appends a tend event. `lastTendedAt` becomes the later of the current value and `tendedAt`, so a backdated event does not rewind status. Either participant can mark a shared item as tended.
 
 **Auth:** Session cookie (required)
 

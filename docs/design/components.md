@@ -19,6 +19,8 @@ Implementation specs for React components in `apps/web/components/`. Each entry 
 | [TendLogoLink](#tendlogolink) | `layout/tend-logo-link.tsx` | 1, All |
 | [UserMenu](#usermenu) | `layout/user-menu.tsx` | All |
 | [Reset tend](#reset-tend) | `tend/reset-tend-section.tsx` | Settings |
+| [Timezone settings](#timezone-settings) | `tend/timezone-settings-section.tsx` | Settings |
+| [TimezoneSync](#timezonesync) | `tend/timezone-sync.tsx` | All signed-in |
 | [PageHeader](#pageheader) | `layout/page-header.tsx` | All pages |
 | [Button](#button) | `ui/button.tsx` | All |
 | [DropdownMenu](#dropdownmenu) | `ui/dropdown-menu.tsx` | All |
@@ -63,6 +65,7 @@ Implementation specs for React components in `apps/web/components/`. Each entry 
 | [AuthForm](#authform) | `forms/auth-form.tsx` | 1 |
 | [ItemForm](#itemform) | `forms/item-form.tsx` | 3, 4, 8 |
 | [ItemDetailView](#itemdetailview) | `tend/item-detail-view.tsx` | 6, 7, 8, 14 |
+| [ItemTendCalendar](#itemtendcalendar) | `tend/item-tend-calendar.tsx` | 6 |
 | [TendEventRow](#tendeventrow) | `tend/tend-event-row.tsx` | 6, 14 |
 | [OnboardingStep](#onboardingstep) | `layout/onboarding-step.tsx` | 2 |
 | [OnboardingLayout](#onboardinglayout) | `layout/onboarding-layout.tsx` | 2 |
@@ -100,7 +103,7 @@ interface AppShellProps {
 - Header: `--tend-bg-elevated`, bottom border `--tend-border`, full-width bar
 - Header and page body share `.tend-content-column` (`max-width: 640px`, centered, `padding-inline: 16px`)
 - Logo: `TendLogoLink` image (`/promo/tend-logo.png`), `h-7` in the shell header
-- Nav links: centered in the column; `text-sm`, muted default, primary color when active
+- Nav links: centered in the column; `text-sm`, muted default, primary color when active. Compact viewports may wrap; desktop keeps the links on one line.
 - User menu: `UserMenu` dropdown in the header trailing slot (sign out today; expandable)
 
 **Notes:** Hide full nav during onboarding. Auth pages use `AuthLayout` with `SiteFooter`. Page chrome sits on `TendSceneBackground` (parchment painting). On compact web viewports, the header slides away while scrolling down and returns on scroll up; desktop stays pinned.
@@ -302,7 +305,7 @@ Multiline field matching `Input` tokens. Reflections paper leaves override borde
 
 **File:** `components/ui/calendar.tsx` (shadcn + `react-day-picker`)
 
-Single-month DayPicker with Tend tokens, 44px hit targets, Sunday-first weeks, and motion off. Used compact inside `DatePickerField` and with paper-tile day buttons on Reflections.
+Single-month DayPicker with Tend tokens, 44px hit targets, Sunday-first weeks, and motion off. Previous and next month buttons sit on either side of the caption. Used compact inside `DatePickerField` and with paper-tile day buttons on Reflections.
 
 ---
 
@@ -547,8 +550,11 @@ interface TendItemCardProps {
 **Anatomy:**
 ```
 ┌─────────────────────────────────────────────────┐
-│ [Name text-lg medium]                           │
-│ [TypeBadge]  [SharedWithBadge]  [RelativeTime]  │
+│ [Name font-display text-xl]                     │
+│ [TypeBadge]  [SharedWithBadge]                  │
+│ [Clock] Last tended …                           │
+│ [Repeat] Every N days                           │
+│ [Leaf] Life area                                │
 │ [StatusBadge]                     [Mark tended] │
 └─────────────────────────────────────────────────┘
 ```
@@ -703,6 +709,22 @@ Settings control that asks for confirmation, then `POST /api/v1/settings/reset` 
 
 **Stories:** 13
 
+### Timezone settings
+
+**File:** `components/tend/timezone-settings-section.tsx`
+
+Settings control that loads `GET /api/v1/settings` and saves an IANA timezone with `PUT /api/v1/settings`. Calendar days, status, history filters, and availability use this timezone.
+
+**Stories:** 13
+
+### TimezoneSync
+
+**File:** `components/tend/timezone-sync.tsx`
+
+On signed-in pages, if the saved timezone is still the default `UTC` and the browser timezone is different, save the browser timezone once.
+
+**Stories:** All signed-in
+
 ---
 
 ### PresetCard
@@ -718,7 +740,7 @@ interface PresetCardProps {
 }
 ```
 
-**Anatomy:** Tappable card. Name `text-base` medium. Metadata line: `{type} · every {n} days` in `text-sm` muted.
+**Anatomy:** Tappable card. Name `font-display text-lg`. Type badge and rhythm with a repeat icon.
 
 **Stories:** 4
 
@@ -986,13 +1008,24 @@ interface ItemDetailViewProps {
   user: { displayName: string };
   initialItem: ItemResponse;
   initialEvents: TendEventResponse[];
-  todayDate: string;
+  initialRegularity: ItemRegularityResponse;
+  timeZone: string;
 }
 ```
 
-**Purpose:** Item detail screen with view/edit modes, mark tended action, and recent event history with correction.
+**Purpose:** Item detail screen with view/edit modes, mark tended action, a tending calendar with regularity copy, and recent event history with correction.
 
 **Stories:** 6, 7, 8, 14
+
+---
+
+### ItemTendCalendar
+
+**File:** `components/tend/item-tend-calendar.tsx`
+
+Month grid for one tend. Marks days that were tended. Copy stays descriptive: days this month, usual gap, total tended days. No streaks or progress rings.
+
+**Stories:** 6
 
 ---
 

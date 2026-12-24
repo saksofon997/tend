@@ -63,6 +63,34 @@ describe("registerSchema", () => {
 
     expect(result.success).toBe(false);
   });
+
+  it("accepts a valid timezone", () => {
+    const result = registerSchema.safeParse({
+      displayName: "Saki",
+      email: "saki@example.com",
+      password: "password123",
+      timezone: "Europe/Belgrade",
+    });
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.timezone).toBe("Europe/Belgrade");
+    }
+  });
+
+  it("rejects an invalid timezone", () => {
+    const result = registerSchema.safeParse({
+      displayName: "Saki",
+      email: "saki@example.com",
+      password: "password123",
+      timezone: "Not/AZone",
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(formatZodError(result.error)).toBe("Timezone must be a valid IANA timezone");
+    }
+  });
 });
 
 describe("registerFormSchema", () => {

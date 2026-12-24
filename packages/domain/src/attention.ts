@@ -24,7 +24,11 @@ export interface SortedTendItem extends TendItemInput {
   status: TendStatus;
 }
 
-export function sortForAttention(items: TendItemInput[], now: Date): SortedTendItem[] {
+export function sortForAttention(
+  items: TendItemInput[],
+  now: Date,
+  timeZone?: string,
+): SortedTendItem[] {
   return items
     .filter((item) => !item.archivedAt)
     .map((item) => ({
@@ -33,6 +37,7 @@ export function sortForAttention(items: TendItemInput[], now: Date): SortedTendI
         lastTendedAt: item.lastTendedAt,
         rhythmDays: item.rhythmDays,
         now,
+        timeZone,
       }),
     }))
     .sort((left, right) => {
@@ -52,8 +57,8 @@ export function sortForAttention(items: TendItemInput[], now: Date): SortedTendI
     });
 }
 
-export function groupForAttention(items: TendItemInput[], now: Date) {
-  const sorted = sortForAttention(items, now);
+export function groupForAttention(items: TendItemInput[], now: Date, timeZone?: string) {
+  const sorted = sortForAttention(items, now, timeZone);
 
   return {
     needsAttention: sorted.filter((item) => item.status === "needs_attention"),

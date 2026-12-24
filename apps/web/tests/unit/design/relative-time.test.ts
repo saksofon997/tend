@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  formatCalendarMonthLabel,
+  formatDateInSentence,
   formatDatePickerLabel,
   formatEventDate,
   formatRelativeFromDays,
@@ -71,6 +73,12 @@ describe("formatRhythm", () => {
   it("formats custom day counts", () => {
     expect(formatRhythm(3)).toBe("Every 3 days");
   });
+
+  it("formats Serbian rhythms", () => {
+    expect(formatRhythm(1, "sr")).toBe("Svaki dan");
+    expect(formatRhythm(7, "sr")).toBe("Na svakih 7 dana");
+    expect(formatRhythm(3, "sr")).toBe("Na svaka 3 dana");
+  });
 });
 
 describe("formatEventDate", () => {
@@ -84,5 +92,27 @@ describe("formatDatePickerLabel", () => {
   it("formats a YYYY-MM-DD value without a locale-typed placeholder", () => {
     expect(formatDatePickerLabel("2026-02-21", "en")).toBe("Feb 21, 2026");
     expect(formatDatePickerLabel("2026-02-21", "sr")).not.toContain("yyyy");
+  });
+
+  it("formats Serbian dates in Latin script", () => {
+    expect(formatDatePickerLabel("2026-12-24", "sr")).toMatch(/dec/i);
+    expect(formatDatePickerLabel("2026-12-24", "sr")).not.toMatch(/дец/i);
+  });
+});
+
+describe("formatDateInSentence", () => {
+  it("keeps a Serbian date from adding a second period in a sentence", () => {
+    expect(formatDatePickerLabel("2026-12-24", "sr")).toMatch(/\.$/);
+    expect(formatDateInSentence("2026-12-24", "sr")).not.toMatch(/\.$/);
+    expect(`Pobrinuto ${formatDateInSentence("2026-12-24", "sr")}.`).not.toContain("..");
+  });
+});
+
+describe("formatCalendarMonthLabel", () => {
+  it("formats English and Latin Serbian month captions", () => {
+    const december = new Date(2026, 11, 1);
+    expect(formatCalendarMonthLabel(december, "en")).toBe("December 2026");
+    expect(formatCalendarMonthLabel(december, "sr")).toMatch(/decembar 2026/i);
+    expect(formatCalendarMonthLabel(december, "sr")).not.toMatch(/децембар/i);
   });
 });

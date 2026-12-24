@@ -31,6 +31,9 @@ Reference for exposed HTTP endpoints. Update this index and the linked resource 
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | `POST /api/v1/items/:id/tend` keeps `lastTendedAt` at the latest tend time when a backdated event is logged |
+| 2026-12-24 | `GET /api/v1/items/:id` returns item regularity and uses timezone calendar days for status |
+| 2026-12-24 | Register and onboarding accept an optional timezone; activity `from`/`to` use the user's timezone calendar days |
 | 2026-10-15 | Added `POST /api/v1/settings/reset` to remove the signed-in user's tend items and their history |
 | 2026-08-26 | Added Reflections endpoints (`GET /api/v1/reflections`, `GET`/`PUT`/`DELETE /api/v1/reflections/:date`) |
 | 2026-08-24 | Notification job sends at most one push per availability-window occurrence |

@@ -1,4 +1,5 @@
 import { t } from "@i18n";
+import { serbianDayForms } from "@tend/domain";
 
 export function formatRelativeFromDays(daysSince: number | null): string {
   if (daysSince === null) {
@@ -13,5 +14,5 @@ export function formatRelativeFromDays(daysSince: number | null): string {
     return t("relative.lastTendedYesterday");
   }
 
-  return t("relative.lastTendedDaysAgo", { days: daysSince });
+  return t("relative.lastTendedDaysAgo", { days: daysSince, ...serbianDayForms(daysSince) });
 }

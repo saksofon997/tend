@@ -8,12 +8,15 @@ import {
   sharedUserForItem,
 } from "@/lib/items/sharing";
 import { formatZodError, updateItemSchema } from "@/lib/items/validation";
+import { timezoneForUser } from "@/lib/users/timezone";
 import {
+  ITEM_EVENT_LIST_LIMIT,
   deleteItemForUser,
+  getEventsForItem,
   getItemForUser,
-  getRecentEventsForItem,
   updateItemForUser,
 } from "@tend/db";
+import { buildItemRegularity, calendarDaysBetween } from "@tend/domain";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -36,9 +39,10 @@ export async function GET(_request: Request, context: RouteContext) {
     return jsonError("Item not found", 404);
   }
 
-  const [recentEvents, sharedUserMap] = await Promise.all([
-    getRecentEventsForItem(database, userOrError.id, id),
+  const [events, sharedUserMap, timeZone] = await Promise.all([
+    getEventsForItem(database, userOrError.id, id),
     getSharedUserMapForItems(database, userOrError.id, [item]),
+    timezoneForUser(database, userOrError.id),
   ]);
 
   return jsonData({
@@ -47,8 +51,10 @@ export async function GET(_request: Request, context: RouteContext) {
       now,
       sharedUserForItem(item, userOrError.id, sharedUserMap),
       userOrError.id,
+      timeZone,
     ),
-    recentEvents: recentEvents.map(serializeTendEvent),
+    recentEvents: events.slice(0, ITEM_EVENT_LIST_LIMIT).map(serializeTendEvent),
+    regularity: buildItemRegularity(events, now, timeZone),
   });
 }
 
@@ -79,8 +85,16 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const now = new Date();
+  const timeZone = await timezoneForUser(database, userOrError.id);
+  // Forms send a whole date at noon UTC, so the same day means the user left it alone.
+  const keepsLastTendedDay =
+    parsed.data.lastTendedAt &&
+    existing.lastTendedAt &&
+    calendarDaysBetween(existing.lastTendedAt, parsed.data.lastTendedAt, timeZone) === 0;
   const nextLastTendedAt =
-    parsed.data.lastTendedAt !== undefined ? parsed.data.lastTendedAt : existing.lastTendedAt;
+    parsed.data.lastTendedAt === undefined || keepsLastTendedDay
+      ? existing.lastTendedAt
+      : parsed.data.lastTendedAt;
   const nextRhythmDays = parsed.data.rhythmDays ?? existing.rhythmDays;
 
   const updatePayload: {
@@ -106,7 +120,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (parsed.data.lifeArea !== undefined) {
     updatePayload.lifeArea = parsed.data.lifeArea;
   }
-  if (parsed.data.lastTendedAt !== undefined) {
+  if (parsed.data.lastTendedAt !== undefined && !keepsLastTendedDay) {
     updatePayload.lastTendedAt = parsed.data.lastTendedAt;
   }
   if (parsed.data.archived === true) {
@@ -131,6 +145,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   updatePayload.status = statusForItem(
     { lastTendedAt: nextLastTendedAt, rhythmDays: nextRhythmDays },
     now,
+    timeZone,
   );
 
   const item = await updateItemForUser(database, userOrError.id, id, updatePayload);
@@ -145,6 +160,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       now,
       sharedUserForItem(item, userOrError.id, sharedUserMap),
       userOrError.id,
+      timeZone,
     ),
   });
 }

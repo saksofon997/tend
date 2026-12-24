@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { POST as register } from "@/app/api/v1/auth/register/route";
-import { DELETE as deleteItem } from "@/app/api/v1/items/[id]/route";
+import { DELETE as deleteItem, GET as getItem } from "@/app/api/v1/items/[id]/route";
 import { POST as tendItem } from "@/app/api/v1/items/[id]/tend/route";
 import { POST as createItem, GET as getItems } from "@/app/api/v1/items/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
@@ -157,6 +157,7 @@ describe("items integration", () => {
             type: "want",
             rhythmDays: 14,
             lifeArea: "relationships",
+            lastTendedAt: "2026-06-01T10:00:00.000Z",
             sharedWithEmail: friend.email,
           }),
         }),
@@ -220,6 +221,67 @@ describe("items integration", () => {
       await deleteItemsForUser(getDb(), friend.userId);
       await deleteUserByEmail(getDb(), owner.email);
       await deleteUserByEmail(getDb(), friend.email);
+    }
+  });
+
+  it("keeps last tended time when a backdated tend is logged", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const tendedNow = new Date();
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Water plants",
+            type: "want",
+            rhythmDays: 7,
+            lastTendedAt: tendedNow.toISOString(),
+          }),
+        }),
+      );
+      expect(createResponse.status).toBe(201);
+      const created = (await createResponse.json()) as {
+        item: { id: string; lastTendedAt: string; status: string };
+      };
+
+      const backdated = new Date(tendedNow.getTime() - 9 * 24 * 60 * 60 * 1000).toISOString();
+      const tendResponse = await tendItem(
+        authedRequest(`http://localhost/api/v1/items/${created.item.id}/tend`, sessionId, {
+          method: "POST",
+          body: JSON.stringify({ tendedAt: backdated }),
+        }),
+        { params: Promise.resolve({ id: created.item.id }) },
+      );
+      expect(tendResponse.status).toBe(200);
+      const tended = (await tendResponse.json()) as {
+        item: { lastTendedAt: string; status: string };
+        event: { tendedAt: string };
+      };
+      expect(tended.event.tendedAt).toBe(backdated);
+      expect(tended.item.lastTendedAt).toBe(created.item.lastTendedAt);
+      expect(tended.item.status).toBe("fresh");
+
+      const detailResponse = await getItem(
+        authedRequest(`http://localhost/api/v1/items/${created.item.id}`, sessionId),
+        { params: Promise.resolve({ id: created.item.id }) },
+      );
+      expect(detailResponse.status).toBe(200);
+      const detail = (await detailResponse.json()) as {
+        item: { lastTendedAt: string; status: string };
+        recentEvents: Array<{ tendedAt: string }>;
+      };
+      expect(detail.item.lastTendedAt).toBe(created.item.lastTendedAt);
+      expect(detail.item.status).toBe("fresh");
+      expect(detail.recentEvents.some((event) => event.tendedAt === backdated)).toBe(true);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
     }
   });
 });

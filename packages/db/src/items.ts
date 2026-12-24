@@ -123,16 +123,44 @@ export async function updateItemForUser(
   itemId: string,
   input: UpdateItemInput,
 ): Promise<TendItemRow | null> {
-  const [item] = await database
-    .update(tendItems)
-    .set({
-      ...input,
-      updatedAt: new Date(),
-    })
-    .where(itemAccessFilter(userId, itemId))
-    .returning();
+  return database.transaction(async (tx) => {
+    const [item] = await tx
+      .update(tendItems)
+      .set({
+        ...input,
+        updatedAt: new Date(),
+      })
+      .where(itemAccessFilter(userId, itemId))
+      .returning();
 
-  return item ?? null;
+    if (!item) {
+      return null;
+    }
+
+    if (!input.lastTendedAt) {
+      return item;
+    }
+
+    await correctLatestEvent(tx, itemId, input.lastTendedAt);
+    return syncItemLastTendedFromEvents(tx, userId, itemId);
+  });
+}
+
+// A later date is a tend nobody logged yet; an earlier one means the latest log was wrong.
+async function correctLatestEvent(tx: DbClient, itemId: string, tendedAt: Date): Promise<void> {
+  const [latest] = await tx
+    .select({ id: tendEvents.id, tendedAt: tendEvents.tendedAt })
+    .from(tendEvents)
+    .where(eq(tendEvents.itemId, itemId))
+    .orderBy(desc(tendEvents.tendedAt))
+    .limit(1);
+
+  if (latest && tendedAt.getTime() <= latest.tendedAt.getTime()) {
+    await tx.update(tendEvents).set({ tendedAt }).where(eq(tendEvents.id, latest.id));
+    return;
+  }
+
+  await tx.insert(tendEvents).values({ itemId, tendedAt });
 }
 
 export async function deleteItemForUser(
@@ -156,10 +184,25 @@ export async function tendItemForUser(
   status: TendItemRow["status"],
 ): Promise<{ item: TendItemRow; event: TendEventRow } | null> {
   return database.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(tendItems)
+      .where(itemAccessFilter(userId, itemId))
+      .limit(1);
+
+    if (!existing) {
+      return null;
+    }
+
+    const lastTendedAt =
+      existing.lastTendedAt && existing.lastTendedAt.getTime() > tendedAt.getTime()
+        ? existing.lastTendedAt
+        : tendedAt;
+
     const [item] = await tx
       .update(tendItems)
       .set({
-        lastTendedAt: tendedAt,
+        lastTendedAt,
         status,
         updatedAt: new Date(),
       })
@@ -211,11 +254,14 @@ export async function listRecentEventsForUser(
     .limit(limit);
 }
 
+export const ITEM_EVENT_LIST_LIMIT = 20;
+export const ITEM_EVENT_HISTORY_LIMIT = 2000;
+
 export async function getRecentEventsForItem(
   database: Database,
   userId: string,
   itemId: string,
-  limit = 5,
+  limit = ITEM_EVENT_LIST_LIMIT,
 ): Promise<TendEventRow[]> {
   const item = await getItemForUser(database, userId, itemId);
   if (!item) {
@@ -228,6 +274,15 @@ export async function getRecentEventsForItem(
     .where(eq(tendEvents.itemId, itemId))
     .orderBy(desc(tendEvents.tendedAt))
     .limit(limit);
+}
+
+export async function getEventsForItem(
+  database: Database,
+  userId: string,
+  itemId: string,
+  limit = ITEM_EVENT_HISTORY_LIMIT,
+): Promise<TendEventRow[]> {
+  return getRecentEventsForItem(database, userId, itemId, limit);
 }
 
 export async function getEventForUser(

@@ -1,7 +1,10 @@
-import { TYPE_LABELS, typeStyles } from "@/lib/design/status-labels";
+"use client";
+
+import { typeStyles } from "@/lib/design/status-labels";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { TendItemType } from "@tend/domain";
-import { CircleDot } from "lucide-react";
+import { CircleDot, Heart } from "lucide-react";
 
 interface TypeBadgeProps {
   type: TendItemType;
@@ -10,7 +13,9 @@ interface TypeBadgeProps {
 }
 
 export function TypeBadge({ type, size = "sm", className }: TypeBadgeProps) {
+  const { t } = useI18n();
   const styles = typeStyles(type);
+  const Icon = type === "must" ? CircleDot : Heart;
 
   return (
     <span
@@ -22,8 +27,8 @@ export function TypeBadge({ type, size = "sm", className }: TypeBadgeProps) {
         className,
       )}
     >
-      {type === "must" ? <CircleDot className="h-3 w-3" aria-hidden /> : null}
-      {TYPE_LABELS[type]}
+      <Icon className="size-3" aria-hidden />
+      {t(type === "must" ? "type.must" : "type.want")}
     </span>
   );
 }

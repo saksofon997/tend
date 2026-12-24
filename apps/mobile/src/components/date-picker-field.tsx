@@ -2,6 +2,7 @@ import { todayDateInputValue } from "@/constants";
 import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { formatDisplayDate } from "@utils/dates";
 import { Calendar } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -25,14 +26,6 @@ function formatDateInput(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(parseDateInput(value));
 }
 
 export function DatePickerField({

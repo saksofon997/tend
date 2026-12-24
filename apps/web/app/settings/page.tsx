@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { SettingsPageHeader } from "@/components/layout/settings-page-header";
 import { ResetTendSection } from "@/components/tend/reset-tend-section";
+import { TimezoneSettingsSection } from "@/components/tend/timezone-settings-section";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { validateSession } from "@/lib/auth/session";
 import type { Metadata } from "next";
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
             <p className="text-muted-foreground text-sm">{user.email}</p>
           </CardContent>
         </Card>
+        <TimezoneSettingsSection />
         <ResetTendSection />
       </div>
     </AppShell>

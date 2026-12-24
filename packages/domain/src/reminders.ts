@@ -19,11 +19,12 @@ function buildReminder(
   status: TendStatus,
   now: Date,
   visibility: EligibleReminder["visibility"],
+  timeZone?: string,
 ): EligibleReminder {
   return {
     item,
     status,
-    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now),
+    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now, timeZone),
     emphasis: item.type === "must" ? "strong" : "normal",
     visibility,
   };
@@ -33,6 +34,8 @@ export function eligibleReminders(
   items: TendItemInput[],
   availability: AvailabilityWindow[],
   now: Date,
+  timeZone?: string,
+  statusNow: Date = now,
 ): ReminderResult {
   const inWindow = isInAvailabilityWindow(availability, now);
   const nextWindowAt = inWindow ? null : findNextAvailabilityWindow(availability, now);
@@ -43,7 +46,8 @@ export function eligibleReminders(
       const status = computeStatus({
         lastTendedAt: item.lastTendedAt,
         rhythmDays: item.rhythmDays,
-        now,
+        now: statusNow,
+        timeZone,
       });
 
       if (!isReminderEligible(status)) {
@@ -51,14 +55,14 @@ export function eligibleReminders(
       }
 
       if (item.type === "must") {
-        return buildReminder(item, status, now, "now");
+        return buildReminder(item, status, statusNow, "now", timeZone);
       }
 
       if (availability.length === 0) {
-        return buildReminder(item, status, now, "now");
+        return buildReminder(item, status, statusNow, "now", timeZone);
       }
 
-      return buildReminder(item, status, now, inWindow ? "now" : "next_window");
+      return buildReminder(item, status, statusNow, inWindow ? "now" : "next_window", timeZone);
     })
     .filter((reminder): reminder is EligibleReminder => reminder !== null)
     .sort((left, right) => {

@@ -64,7 +64,7 @@ export function ForgotPasswordForm() {
             <AlertDescription>{t("auth.forgotPassword.sent")}</AlertDescription>
           </Alert>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FormField id="email" label={t("auth.email.label")} required error={fieldErrors.email}>
               <Input
                 id="email"

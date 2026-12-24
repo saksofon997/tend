@@ -63,9 +63,11 @@ export function CheckInView({ user, period, summary }: CheckInViewProps) {
             label={t("checkIn.stat.tendingLogged.label")}
             value={summary.totalTends.toString()}
             helper={
-              summary.tendedItemCount > 0
-                ? t("checkIn.stat.tendingLogged.helper", { count: summary.tendedItemCount })
-                : t("checkIn.stat.tendingLogged.empty")
+              summary.tendedItemCount === 1
+                ? t("checkIn.stat.tendingLogged.helperOne")
+                : summary.tendedItemCount > 0
+                  ? t("checkIn.stat.tendingLogged.helper", { count: summary.tendedItemCount })
+                  : t("checkIn.stat.tendingLogged.empty")
             }
           />
           <CheckInStatCard

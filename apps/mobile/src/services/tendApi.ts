@@ -1,6 +1,7 @@
 import type {
   ActivityEntryResponse,
   AvailabilityWindowResponse,
+  ItemDetailResponse,
   ItemResponse,
   OnboardingStatusResponse,
   PushSubscriptionResponse,
@@ -18,6 +19,7 @@ import { isDevMode } from "@utils/devMode";
 import { toNetworkApiError } from "@utils/networkError";
 import { buildReflectionsQuery } from "@utils/reflections";
 import { storage } from "@utils/storage";
+import { deviceTimeZone } from "@utils/timezone";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
@@ -30,7 +32,7 @@ export const PRODUCTION_API_BASE_URL = "https://app.tend.qzz.io";
 function resolveDevApiBaseUrl() {
   if (Platform.OS === "android" && !Constants.isDevice) {
     // Android emulator alias for the host machine's localhost
-    return "http://192.168.1.64:3000";
+    return "http://10.0.2.2:3000";
   }
 
   if (Platform.OS === "ios" && !Constants.isDevice) {
@@ -133,7 +135,7 @@ export class TendApi {
   async register(displayName: string, email: string, password: string) {
     return this.request<{ user: UserResponse }>("/api/v1/auth/register", {
       method: "POST",
-      body: { displayName, email, password },
+      body: { displayName, email, password, timezone: deviceTimeZone() },
     });
   }
 
@@ -144,7 +146,7 @@ export class TendApi {
   async completeOnboarding() {
     return this.request<OnboardingStatusResponse>("/api/v1/onboarding", {
       method: "PUT",
-      body: { completed: true },
+      body: { completed: true, timezone: deviceTimeZone() },
     });
   }
 
@@ -159,6 +161,10 @@ export class TendApi {
 
   async createItem(body: JsonRecord) {
     return this.request<{ item: ItemResponse }>("/api/v1/items", { method: "POST", body });
+  }
+
+  async getItem(itemId: string) {
+    return this.request<ItemDetailResponse>(`/api/v1/items/${itemId}`);
   }
 
   async updateItem(itemId: string, body: JsonRecord) {

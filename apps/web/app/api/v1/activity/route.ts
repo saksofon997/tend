@@ -7,6 +7,7 @@ import {
 import { jsonData, jsonError } from "@/lib/api";
 import { isErrorResponse, requireUser } from "@/lib/auth/require-user";
 import { getDb } from "@/lib/db";
+import { timezoneForUser } from "@/lib/users/timezone";
 import { listRecentEventsForUser } from "@tend/db";
 
 export const runtime = "nodejs";
@@ -31,8 +32,10 @@ export async function GET(request: Request) {
   }
 
   const { limit, q, type, from, to } = parsedQuery.data;
-  const bounds = activityFilterBounds(from, to);
-  const rows = await listRecentEventsForUser(getDb(), userOrError.id, limit, {
+  const database = getDb();
+  const timeZone = await timezoneForUser(database, userOrError.id);
+  const bounds = activityFilterBounds(from, to, timeZone);
+  const rows = await listRecentEventsForUser(database, userOrError.id, limit, {
     query: q,
     type,
     from: bounds.from,

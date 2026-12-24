@@ -60,6 +60,7 @@ import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
   parseTimeToMinutes,
+  sharedWithEmailUpdate,
   weekOrder,
   weeklySupportTone,
 } from "@tend/domain";
@@ -2586,7 +2587,7 @@ function EditItemScreen({
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
+        ...sharedWithEmailUpdate(initialValues.sharedWithEmail, formValues.sharedWithEmail),
       });
       await onSaved();
     } catch (saveError) {

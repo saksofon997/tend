@@ -88,7 +88,7 @@ The returned item includes `canDelete`, which is `true` only when the signed-in 
 | lifeArea | string \| null | no | Life area |
 | lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. The returned `lastTendedAt` is the newest event. |
 | archived | boolean | no | `true` archives; `false` restores |
-| sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing |
+| sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing. Omit it when sharing is unchanged. If the friend sends the owner's email, sharing stays as it is |
 
 **Responses**
 

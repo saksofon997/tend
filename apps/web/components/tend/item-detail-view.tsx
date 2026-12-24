@@ -30,6 +30,7 @@ import {
   calendarDateParts,
   calendarDateString,
   serbianDayForms,
+  sharedWithEmailUpdate,
   zonedCalendarDayNoon,
 } from "@tend/domain";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
@@ -132,7 +133,7 @@ export function ItemDetailView({
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
         lastTendedAt: dateInputToIso(values.lastTendedDate),
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
+        ...sharedWithEmailUpdate(item.sharedWith?.email, values.sharedWithEmail),
       }),
     });
 

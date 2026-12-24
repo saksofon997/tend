@@ -39,6 +39,7 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
 export function ReflectionsScreen({ api }: { api: TendApi }) {
   const today = todayDateInputValue();
   const pagerRef = useRef<PagerView>(null);
+  const pendingJump = useRef<string | null>(null);
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -69,6 +70,24 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
       }),
     [bodies, selectedDate, today],
   );
+
+  const selectedIndex = pages.indexOf(selectedDate);
+
+  useEffect(() => {
+    if (loading || pendingJump.current !== selectedDate || selectedIndex < 0) {
+      return;
+    }
+
+    // A date outside the notebook window can add a native pager child during this commit.
+    const frame = requestAnimationFrame(() => {
+      if (pendingJump.current !== selectedDate) {
+        return;
+      }
+      pendingJump.current = null;
+      pagerRef.current?.setPageWithoutAnimation(selectedIndex);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, selectedDate, selectedIndex]);
 
   const loadReflections = useCallback(async () => {
     setError(null);
@@ -122,10 +141,9 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   }
 
   function jumpToDate(nextDate: string) {
-    setSelectedDate(nextDate);
-    const index = pages.indexOf(nextDate);
-    if (index >= 0) {
-      pagerRef.current?.setPage(index);
+    if (nextDate !== selectedDate) {
+      pendingJump.current = nextDate;
+      setSelectedDate(nextDate);
     }
   }
 
@@ -139,8 +157,6 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     }
     return formatDisplayDate(date);
   }
-
-  const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
 
   return (
     <View style={styles.screen}>
@@ -185,10 +201,10 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
           ref={pagerRef}
           style={styles.pager}
           orientation="vertical"
-          initialPage={selectedIndex}
+          initialPage={Math.max(0, selectedIndex)}
           onPageSelected={(event) => {
             const nextDate = pages[event.nativeEvent.position];
-            if (nextDate) {
+            if (!pendingJump.current && nextDate) {
               setSelectedDate(nextDate);
             }
           }}

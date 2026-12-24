@@ -1,3 +1,4 @@
+import { calendarDateString, instantForCalendarDay } from "@tend/domain";
 import type { LifeArea } from "@tend/domain";
 
 export const ITEM_NAME_MAX_LENGTH = 200;
@@ -69,14 +70,10 @@ export function todayDateInputValue(from = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function dateInputToIso(dateValue: string) {
-  return `${dateValue}T12:00:00.000Z`;
+export function dateInputToIso(dateValue: string, timeZone: string, now = new Date()) {
+  return instantForCalendarDay(dateValue, timeZone, now).toISOString();
 }
 
-export function isoToDateInputValue(iso: string | null | undefined) {
-  if (!iso) {
-    return todayDateInputValue();
-  }
-
-  return todayDateInputValue(new Date(iso));
+export function isoToDateInputValue(iso: string | null | undefined, timeZone: string) {
+  return calendarDateString(iso ? new Date(iso) : new Date(), timeZone);
 }

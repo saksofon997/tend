@@ -4,7 +4,7 @@ import { DatePickerField } from "@/components/forms/date-picker-field";
 import { FormField } from "@/components/forms/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatEventDate } from "@/lib/design/relative-time";
+import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import type { TendEventResponse } from "@/lib/items/serialize";
 import { dateInputToIso, isoToDateInputValue } from "@/lib/onboarding/constants";
@@ -12,25 +12,31 @@ import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 interface TendEventRowProps {
+  timeZone: string;
   event: TendEventResponse;
   onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 
-export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
+export function TendEventRow({ event, timeZone, onUpdate, onDelete }: TendEventRowProps) {
   const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt));
+  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt, timeZone));
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleEdit() {
+    setDateValue(isoToDateInputValue(event.tendedAt, timeZone));
+    setEditing(true);
+  }
 
   async function handleSave() {
     setSaving(true);
     setError(null);
 
     try {
-      await onUpdate(event.id, dateInputToIso(dateValue));
+      await onUpdate(event.id, dateInputToIso(dateValue, timeZone));
       setEditing(false);
     } catch {
       setError(t("errors.activity.update"));
@@ -60,7 +66,6 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
   }
 
   function handleCancel() {
-    setDateValue(isoToDateInputValue(event.tendedAt));
     setEditing(false);
     setError(null);
   }
@@ -101,7 +106,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
       ) : (
         <div className="flex items-center justify-between gap-3">
           <time className="text-sm text-foreground" dateTime={event.tendedAt}>
-            {formatEventDate(event.tendedAt, locale)}
+            {formatDatePickerLabel(isoToDateInputValue(event.tendedAt, timeZone), locale)}
           </time>
 
           <div className="flex items-center ">
@@ -109,7 +114,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
               type="button"
               size="icon"
               variant="ghost"
-              onClick={() => setEditing(true)}
+              onClick={handleEdit}
               disabled={deleting}
               aria-label={t("activity.event.edit")}
             >

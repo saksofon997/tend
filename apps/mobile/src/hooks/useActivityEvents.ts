@@ -1,12 +1,18 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
+import { localDateInTimeZone } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
+export function useActivityEvents(
+  api: TendApi,
+  filters: ActivityListParams,
+  timeZone: string,
+  enabled = true,
+) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +78,10 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
   );
 
   const visibleEvents = enabled ? events : [];
-  const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
+  const groups = useMemo(
+    () => groupEventsByWeek(visibleEvents, timeZone),
+    [visibleEvents, timeZone],
+  );
 
   return {
     deleteActivity,
@@ -94,14 +103,19 @@ export function replaceActivityEvent(
     .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime());
 }
 
-function groupEventsByWeek(events: ActivityEntryResponse[]) {
+export function groupEventsByWeek(
+  events: ActivityEntryResponse[],
+  timeZone: string,
+  now = new Date(),
+) {
+  const today = localDateInTimeZone(now, timeZone);
   const groups = new Map<string, ActivityEntryResponse[]>();
 
   for (const event of events) {
-    const date = new Date(event.tendedAt);
+    const date = localDateInTimeZone(new Date(event.tendedAt), timeZone);
     const start = new Date(date);
     start.setDate(date.getDate() - date.getDay());
-    const label = weekLabel(start);
+    const label = weekLabel(start, today);
     groups.set(label, [...(groups.get(label) ?? []), event]);
   }
 
@@ -111,8 +125,7 @@ function groupEventsByWeek(events: ActivityEntryResponse[]) {
   }));
 }
 
-function weekLabel(start: Date) {
-  const today = new Date();
+function weekLabel(start: Date, today: Date) {
   const currentWeekStart = new Date(today);
   currentWeekStart.setDate(today.getDate() - today.getDay());
 
@@ -127,5 +140,5 @@ function weekLabel(start: Date) {
     return t("activity.group.lastWeek");
   }
 
-  return t("activity.group.weekOf", { date: formatDateInSentence(start.toISOString()) });
+  return t("activity.group.weekOf", { date: formatDateInSentence(start) });
 }

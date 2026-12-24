@@ -227,6 +227,11 @@ export function zonedCalendarDayNoon(date: string, timeZone: string): Date {
   return zonedLocalDateToInstant(new Date(year, month - 1, day, 12, 0, 0, 0), timeZone);
 }
 
+/** Instant to store for a day chosen in `timeZone`. Today is stored as now so it is never in the future. */
+export function instantForCalendarDay(date: string, timeZone: string, now = new Date()): Date {
+  return date === calendarDateString(now, timeZone) ? now : zonedCalendarDayNoon(date, timeZone);
+}
+
 export function zonedLocalDateToInstant(date: Date, timeZone: string): Date {
   const utcGuess = Date.UTC(
     date.getFullYear(),

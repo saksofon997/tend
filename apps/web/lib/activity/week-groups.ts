@@ -1,5 +1,6 @@
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import type { Locale } from "@/lib/i18n/dictionaries";
+import { localDateInTimeZone } from "@tend/domain";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -69,14 +70,16 @@ export function groupActivityEntriesByWeek(
   entries: ActivityEntryResponse[],
   now = new Date(),
   locale: Locale = "en",
+  timeZone?: string,
 ): ActivityWeekGroup[] {
+  const inZone = (date: Date) => (timeZone ? localDateInTimeZone(date, timeZone) : date);
   const groups = new Map<string, ActivityWeekGroup>();
   const sortedEntries = [...entries].sort(
     (a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime(),
   );
 
   for (const entry of sortedEntries) {
-    const weekStart = startOfWeek(new Date(entry.tendedAt));
+    const weekStart = startOfWeek(inZone(new Date(entry.tendedAt)));
     const key = toDateKey(weekStart);
     const existing = groups.get(key);
 
@@ -87,7 +90,7 @@ export function groupActivityEntriesByWeek(
 
     groups.set(key, {
       key,
-      label: formatActivityWeekLabel(weekStart, now, locale),
+      label: formatActivityWeekLabel(weekStart, inZone(now), locale),
       entries: [entry],
     });
   }

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import {
+  calendarDateString,
+  calendarDatesInclusive,
   calendarDaysBetween,
+  instantForCalendarDay,
   isCalendarDate,
   isValidTimeZone,
   localDateInTimeZone,
@@ -47,6 +50,48 @@ describe("calendarDaysBetween", () => {
     expect(calendarDaysBetween(earlier, later)).toBe(1);
     expect(calendarDaysBetween(earlier, later, "Europe/Belgrade")).toBe(0);
   });
+});
+
+describe("instantForCalendarDay", () => {
+  const now = new Date("2027-01-15T00:00:00.000Z");
+  const originalDeviceZone = process.env.TZ;
+
+  afterEach(() => {
+    process.env.TZ = originalDeviceZone;
+  });
+
+  it("keeps Dec 24 on Dec 24 in Auckland", () => {
+    expect(instantForCalendarDay("2026-12-24", "Pacific/Auckland", now).toISOString()).toBe(
+      "2026-12-23T23:00:00.000Z",
+    );
+  });
+
+  it("stores today as now instead of a later noon", () => {
+    const morning = new Date("2026-12-24T14:00:00.000Z");
+    expect(instantForCalendarDay("2026-12-24", "America/Los_Angeles", morning)).toEqual(morning);
+  });
+
+  for (const deviceZone of ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"]) {
+    it(`round-trips every day of a year with the device in ${deviceZone}`, () => {
+      process.env.TZ = deviceZone;
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(deviceZone);
+
+      for (const accountZone of [
+        "Pacific/Auckland",
+        "Pacific/Kiritimati",
+        "Pacific/Pago_Pago",
+        "America/New_York",
+        "Europe/Belgrade",
+        "Australia/Lord_Howe",
+      ]) {
+        for (const day of calendarDatesInclusive("2026-01-01", "2026-12-31")) {
+          expect(
+            calendarDateString(instantForCalendarDay(day, accountZone, now), accountZone),
+          ).toBe(day);
+        }
+      }
+    });
+  }
 });
 
 describe("timezone helpers", () => {

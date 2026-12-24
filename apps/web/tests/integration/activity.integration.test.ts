@@ -2,12 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { DELETE as deleteEvent, PATCH as patchEvent } from "@/app/api/v1/activity/[eventId]/route";
 import { GET as getActivity } from "@/app/api/v1/activity/route";
 import { POST as register } from "@/app/api/v1/auth/register/route";
+import { GET as getItem, PATCH as patchItem } from "@/app/api/v1/items/[id]/route";
 import { POST as tendItem } from "@/app/api/v1/items/[id]/tend/route";
 import { POST as createItem } from "@/app/api/v1/items/route";
 import { PUT as putSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
+import { dateInputToIso } from "@/lib/onboarding/constants";
 import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
 import { unsetEnv } from "../env";
 
@@ -197,5 +199,77 @@ describe("activity list integration", () => {
   it("rejects unauthenticated activity requests", async () => {
     const response = await getActivity(new Request("http://localhost/api/v1/activity"));
     expect(response.status).toBe(401);
+  });
+});
+
+describe("chosen calendar days in the account time zone", () => {
+  it("keeps the chosen day in Auckland through capture, item edit and event edit", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const timeZone = "Pacific/Auckland";
+    const { email, userId, sessionId } = await registerTestUser();
+
+    async function readItem(id: string) {
+      const response = await getItem(
+        authedRequest(`http://localhost/api/v1/items/${id}`, sessionId),
+        { params: Promise.resolve({ id }) },
+      );
+      return (await response.json()) as {
+        recentEvents: Array<{ id: string }>;
+        regularity: { tendedDates: string[] };
+      };
+    }
+
+    try {
+      await putSettings(
+        authedRequest("http://localhost/api/v1/settings", sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ timezone: timeZone }),
+        }),
+      );
+
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Water plants",
+            type: "want",
+            rhythmDays: 7,
+            lastTendedAt: dateInputToIso("2025-12-24", timeZone),
+          }),
+        }),
+      );
+      expect(createResponse.status).toBe(201);
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+      expect((await readItem(item.id)).regularity.tendedDates).toEqual(["2025-12-24"]);
+
+      const patchItemResponse = await patchItem(
+        authedRequest(`http://localhost/api/v1/items/${item.id}`, sessionId, {
+          method: "PATCH",
+          body: JSON.stringify({ lastTendedAt: dateInputToIso("2025-09-28", timeZone) }),
+        }),
+        { params: Promise.resolve({ id: item.id }) },
+      );
+      expect(patchItemResponse.status).toBe(200);
+      const edited = await readItem(item.id);
+      expect(edited.regularity.tendedDates).toEqual(["2025-09-28"]);
+
+      const eventId = edited.recentEvents[0]?.id as string;
+      const patchEventResponse = await patchEvent(
+        authedRequest(`http://localhost/api/v1/activity/${eventId}`, sessionId, {
+          method: "PATCH",
+          body: JSON.stringify({ tendedAt: dateInputToIso("2025-04-06", timeZone) }),
+        }),
+        { params: Promise.resolve({ eventId }) },
+      );
+      expect(patchEventResponse.status).toBe(200);
+      expect((await readItem(item.id)).regularity.tendedDates).toEqual(["2025-04-06"]);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
   });
 });

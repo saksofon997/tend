@@ -35,7 +35,7 @@ Create a tend item. If `lastTendedAt` is omitted, it defaults to now and an init
 | type | `"must"` \| `"want"` | yes | Reminder strictness |
 | rhythmDays | integer | yes | Target rhythm in days (1–365) |
 | lifeArea | string | no | Life area enum value |
-| lastTendedAt | ISO datetime | no | Defaults to now |
+| lastTendedAt | ISO datetime | no | Defaults to now. For a chosen calendar day, send an instant inside that day in the user's timezone |
 | sharedWithEmail | email \| null | no | Existing Tend user's email to share the item with |
 
 **Responses**

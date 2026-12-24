@@ -1,4 +1,4 @@
-import { ITEM_NAME_MAX_LENGTH, todayDateInputValue } from "@/constants";
+import { ITEM_NAME_MAX_LENGTH } from "@/constants";
 import { colors, fonts, radius, spacing } from "@/theme";
 import { DatePickerField } from "@components/date-picker-field";
 import { FormField, formInputStyles } from "@components/form-field";
@@ -7,13 +7,15 @@ import { PrimaryButton } from "@components/primary-button";
 import { RhythmPicker } from "@components/rhythm-picker";
 import { TypeSelector } from "@components/type-selector";
 import { t } from "@i18n";
+import { calendarDateString } from "@tend/domain";
 import type { ItemFormValues } from "@utils/itemFormValidation";
 import { validateItemForm } from "@utils/itemFormValidation";
 import { ChevronDown } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 interface ItemFormProps {
+  timeZone: string;
   values: ItemFormValues;
   onChange: (patch: Partial<ItemFormValues>) => void;
   onSubmit: (values: ItemFormValues) => void | Promise<void>;
@@ -26,6 +28,7 @@ interface ItemFormProps {
 }
 
 export function ItemForm({
+  timeZone,
   values,
   onChange,
   onSubmit,
@@ -35,7 +38,7 @@ export function ItemForm({
   formError = null,
   foldOptional = false,
 }: ItemFormProps) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
+  const todayDate = calendarDateString(new Date(), timeZone);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 

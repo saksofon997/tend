@@ -1,9 +1,12 @@
 "use client";
 
 import { TIMEZONE_AUTOSYNC_KEY, browserTimeZone } from "@/lib/users/browser-timezone";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 export function TimezoneSync() {
+  const router = useRouter();
+
   useEffect(() => {
     if (window.localStorage.getItem(TIMEZONE_AUTOSYNC_KEY)) {
       return;
@@ -31,6 +34,8 @@ export function TimezoneSync() {
           if (!update.ok) {
             return;
           }
+          // Pages rendered before the sync still hold the old zone.
+          router.refresh();
         }
 
         if (!cancelled) {
@@ -47,7 +52,7 @@ export function TimezoneSync() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   return null;
 }

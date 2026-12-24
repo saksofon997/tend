@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { SHARED_PROMO_CAROUSEL_OPTS } from "@/lib/carousel/promo-carousel-config";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
-import { LIFE_AREA_ORDER, dateInputToIso, todayDateInputValue } from "@/lib/onboarding/constants";
+import { LIFE_AREA_ORDER, dateInputToIso } from "@/lib/onboarding/constants";
 import { ONBOARDING_PROMO_SLIDES } from "@/lib/onboarding/promo-slides";
 import { ONBOARDING_STEP_NUMBERS, ONBOARDING_TOTAL_STEPS } from "@/lib/onboarding/steps";
 import { browserTimeZone } from "@/lib/users/browser-timezone";
@@ -28,16 +28,14 @@ interface ItemDraft {
   type: TendItemType;
   rhythmDays: number;
   lifeArea: LifeArea | null;
-  lastTendedDate: string;
 }
 
-const createDefaultDraft = (todayDate: string): ItemDraft => ({
+const DEFAULT_DRAFT: ItemDraft = {
   name: "",
   type: "want",
   rhythmDays: 7,
   lifeArea: null,
-  lastTendedDate: todayDate,
-});
+};
 
 const STEP_MAP: Record<Step, number> = {
   welcome: ONBOARDING_STEP_NUMBERS.welcome,
@@ -49,14 +47,15 @@ const STEP_MAP: Record<Step, number> = {
 export function OnboardingFlow() {
   const router = useRouter();
   const { t } = useI18n();
-  const todayDate = todayDateInputValue();
+  // Finishing onboarding saves this as the account time zone, so the first item must use it too.
+  const [timeZone] = useState(browserTimeZone);
   const [step, setStep] = useState<Step>("welcome");
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [selectedArea, setSelectedArea] = useState<Exclude<LifeArea, "personal">>("self_care");
   const [itemFormOrigin, setItemFormOrigin] = useState<ItemFormOrigin>("choose");
-  const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft(todayDate));
+  const [draft, setDraft] = useState<ItemDraft>(DEFAULT_DRAFT);
 
   async function finishOnboarding() {
     setSubmitting(true);
@@ -65,7 +64,7 @@ export function OnboardingFlow() {
     const response = await fetch("/api/v1/onboarding", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completed: true, timezone: browserTimeZone() }),
+      body: JSON.stringify({ completed: true, timezone: timeZone }),
     });
 
     if (!response.ok) {
@@ -96,7 +95,7 @@ export function OnboardingFlow() {
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
+        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
       }),
     });
 
@@ -116,14 +115,13 @@ export function OnboardingFlow() {
       type: preset.type,
       rhythmDays: preset.rhythmDays,
       lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
     });
     setItemFormOrigin("preset");
     setStep("item-form");
   }
 
   function openCustomItemForm() {
-    setDraft(createDefaultDraft(todayDate));
+    setDraft(DEFAULT_DRAFT);
     setItemFormOrigin("choose");
     setStep("item-form");
   }
@@ -231,6 +229,7 @@ export function OnboardingFlow() {
           }
         >
           <ItemForm
+            timeZone={timeZone}
             initial={draft}
             onSubmit={saveFirstItem}
             submitLabel={t("onboarding.form.save")}

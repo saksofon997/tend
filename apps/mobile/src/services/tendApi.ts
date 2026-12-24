@@ -143,10 +143,10 @@ export class TendApi {
     return this.request<OnboardingStatusResponse>("/api/v1/onboarding");
   }
 
-  async completeOnboarding() {
+  async completeOnboarding(timezone: string) {
     return this.request<OnboardingStatusResponse>("/api/v1/onboarding", {
       method: "PUT",
-      body: { completed: true, timezone: deviceTimeZone() },
+      body: { completed: true, timezone },
     });
   }
 

@@ -5,7 +5,6 @@ import {
   WEEKDAYS,
   dateInputToIso,
   isoToDateInputValue,
-  todayDateInputValue,
 } from "@/constants";
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
@@ -48,6 +47,7 @@ import {
 import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
+import { AccountTimeZoneProvider, useAccountTimeZone } from "@hooks/useAccountTimeZone";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
@@ -59,6 +59,7 @@ import { ReflectionsScreen } from "@screens/reflections-screen";
 import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
+  calendarDateString,
   parseTimeToMinutes,
   weekOrder,
   weeklySupportTone,
@@ -72,14 +73,14 @@ import type {
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
-import { itemFormValuesFromItem } from "@utils/itemFormValues";
+import { itemFormValuesFromItem, withLastTendedDate } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
-import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
+import { deviceTimeZone, markTimezoneChosen } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -268,7 +269,6 @@ function AppBootstrap() {
           if (mounted) {
             setUser(restoredUser);
             if (restoredUser) {
-              void syncDefaultTimezone(client);
               const status = await client.getOnboardingStatus().catch(() => ({ completed: true }));
               if (mounted) {
                 setNeedsOnboarding(!status.completed);
@@ -320,9 +320,6 @@ function AppBootstrap() {
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
     setUser(signedInUser);
-    if (api) {
-      void syncDefaultTimezone(api);
-    }
     try {
       if (forceOnboarding) {
         setNeedsOnboarding(true);
@@ -559,43 +556,45 @@ function AuthedApp({
   }, [activeTab]);
 
   return (
-    <SafeAreaView style={styles.app} edges={["top"]}>
-      <SceneBackground />
-      <AnimatedTabScreen activeTab={activeTab}>
-        {(tab) => {
-          if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
-          }
+    <AccountTimeZoneProvider api={api} refreshKey={activeTab}>
+      <SafeAreaView style={styles.app} edges={["top"]}>
+        <SceneBackground />
+        <AnimatedTabScreen activeTab={activeTab}>
+          {(tab) => {
+            if (tab === "home") {
+              return <HomeScreen api={api} user={user} />;
+            }
 
-          if (tab === "reflections") {
-            return <ReflectionsScreen api={api} />;
-          }
+            if (tab === "reflections") {
+              return <ReflectionsScreen api={api} />;
+            }
 
-          if (tab === "activity") {
-            return <ActivityScreen api={api} onBack={() => setActiveTab("checkIn")} />;
-          }
+            if (tab === "activity") {
+              return <ActivityScreen api={api} onBack={() => setActiveTab("checkIn")} />;
+            }
 
-          if (tab === "add") {
-            return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
-          }
+            if (tab === "add") {
+              return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
+            }
 
-          if (tab === "checkIn") {
-            return <CheckInScreen api={api} onOpenActivity={() => setActiveTab("activity")} />;
-          }
+            if (tab === "checkIn") {
+              return <CheckInScreen api={api} onOpenActivity={() => setActiveTab("activity")} />;
+            }
 
-          return (
-            <SettingsScreen
-              api={api}
-              locale={locale}
-              onLocaleChange={onLocaleChange}
-              user={user}
-              onSignedOut={onSignedOut}
-            />
-          );
-        }}
-      </AnimatedTabScreen>
-      <BottomBar activeTab={activeTab} onChange={setActiveTab} />
-    </SafeAreaView>
+            return (
+              <SettingsScreen
+                api={api}
+                locale={locale}
+                onLocaleChange={onLocaleChange}
+                user={user}
+                onSignedOut={onSignedOut}
+              />
+            );
+          }}
+        </AnimatedTabScreen>
+        <BottomBar activeTab={activeTab} onChange={setActiveTab} />
+      </SafeAreaView>
+    </AccountTimeZoneProvider>
   );
 }
 
@@ -1382,25 +1381,26 @@ const ONBOARDING_STEP_NUMBERS: Record<OnboardingStepKey, number> = {
   itemForm: 4,
 };
 
-function createDefaultDraft(todayDate: string): ItemDraft {
+function createDefaultDraft(): ItemDraft {
   return {
     name: "",
     type: "want",
     rhythmDays: 7,
     lifeArea: null,
-    lastTendedDate: todayDate,
+    lastTendedDate: "",
     sharedWithEmail: "",
   };
 }
 
 function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => void }) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
+  // Finishing onboarding saves this as the account time zone, so the first item must use it too.
+  const [timeZone] = useState(deviceTimeZone);
   const [step, setStep] = useState<OnboardingStepKey>("welcome");
   const [carouselIndex, setCarouselIndex] = useState(0);
   const promoSlides = authPromoSlides();
   const [selectedArea, setSelectedArea] = useState<Exclude<LifeArea, "personal">>("self_care");
   const [itemFormOrigin, setItemFormOrigin] = useState<ItemFormOrigin>("choose");
-  const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft(todayDate));
+  const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -1409,7 +1409,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     setError(null);
 
     try {
-      await api.completeOnboarding();
+      await api.completeOnboarding(timeZone);
       onComplete();
     } catch (finishError) {
       setError(getErrorMessage(finishError, t("onboarding.error.finish")));
@@ -1418,7 +1418,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   }
 
   function openCustomItemForm() {
-    setDraft(createDefaultDraft(todayDate));
+    setDraft(createDefaultDraft());
     setItemFormOrigin("choose");
     setError(null);
     setStep("itemForm");
@@ -1430,7 +1430,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
       type: preset.type,
       rhythmDays: preset.rhythmDays,
       lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
+      lastTendedDate: "",
       sharedWithEmail: "",
     });
     setItemFormOrigin("preset");
@@ -1448,10 +1448,10 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
+        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       });
-      await api.completeOnboarding();
+      await api.completeOnboarding(timeZone);
       onComplete();
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.create")));
@@ -1600,7 +1600,8 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
       }
     >
       <ItemForm
-        values={draft}
+        timeZone={timeZone}
+        values={withLastTendedDate(draft, null, timeZone)}
         onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         onSubmit={saveFirstItem}
         submitLabel={t("onboarding.form.save")}
@@ -1952,9 +1953,12 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     () => resolveActivitySearch({ q: debouncedName, type, from, to }),
     [debouncedName, type, from, to],
   );
+  const { timeZone } = useAccountTimeZone();
+  const today = calendarDateString(new Date(), timeZone);
   const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
     api,
     filters,
+    timeZone,
     canRequest,
   );
 
@@ -2047,6 +2051,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
               <DatePickerField
                 value={from}
                 onChange={setFrom}
+                maxDate={today}
                 placeholder={t("activity.search.anyDate")}
                 accessibilityLabel={t("activity.search.from")}
                 invalid={invertedDates}
@@ -2058,6 +2063,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
               <DatePickerField
                 value={to}
                 onChange={setTo}
+                maxDate={today}
                 placeholder={t("activity.search.anyDate")}
                 accessibilityLabel={t("activity.search.to")}
                 invalid={invertedDates}
@@ -2371,20 +2377,19 @@ function ActivityEventRow({
   onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt));
+  const { timeZone, resolveTimeZone } = useAccountTimeZone();
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const tendedDate = isoToDateInputValue(event.tendedAt, timeZone);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!editing) {
-      setDateValue(isoToDateInputValue(event.tendedAt));
-    }
-  }, [editing, event.tendedAt]);
 
   async function handleSave() {
     setSaving(true);
 
     try {
-      await onUpdate(event.id, dateInputToIso(dateValue));
+      const accountZone = await resolveTimeZone();
+      const date = chosenDate ?? isoToDateInputValue(event.tendedAt, accountZone);
+      await onUpdate(event.id, dateInputToIso(date, accountZone));
+      setChosenDate(null);
       setEditing(false);
     } catch (updateError) {
       Alert.alert(t("errors.activity.update"), getErrorMessage(updateError, t("errors.retry")));
@@ -2394,7 +2399,7 @@ function ActivityEventRow({
   }
 
   function handleCancel() {
-    setDateValue(isoToDateInputValue(event.tendedAt));
+    setChosenDate(null);
     setEditing(false);
   }
 
@@ -2403,13 +2408,13 @@ function ActivityEventRow({
       <View style={[styles.activityRow, styles.activityEditRow]}>
         <View style={styles.activityEditHeader}>
           <Text style={styles.cardTitle}>{event.itemName}</Text>
-          <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
+          <Text style={styles.metaText}>{formatDisplayDate(tendedDate)}</Text>
         </View>
         <Field label={t("activity.tendedOn")}>
           <DatePickerField
-            value={dateValue}
-            onChange={setDateValue}
-            maxDate={todayDateInputValue()}
+            value={chosenDate ?? tendedDate}
+            onChange={setChosenDate}
+            maxDate={calendarDateString(new Date(), timeZone)}
             accessibilityLabel={t("activity.tendedOn")}
           />
         </Field>
@@ -2443,7 +2448,7 @@ function ActivityEventRow({
         <Text style={styles.metaText}>
           {t(event.itemType === "must" ? "type.must" : "type.want")}
         </Text>
-        <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
+        <Text style={styles.metaText}>{formatDisplayDate(tendedDate)}</Text>
       </View>
       <View style={styles.activityActions}>
         <IconButton label={t("activity.editEvent")} onPress={() => setEditing(true)}>
@@ -2458,13 +2463,13 @@ function ActivityEventRow({
 }
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
+  const { timeZone, resolveTimeZone } = useAccountTimeZone();
   const [values, setValues] = useState({
     name: "",
     type: "want" as TendItemType,
     rhythmDays: 7,
     lifeArea: null as LifeArea | null,
-    lastTendedDate: todayDate,
+    lastTendedDate: "",
     sharedWithEmail: "",
   });
   const [formKey, setFormKey] = useState(0);
@@ -2479,7 +2484,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
       type: preset.type,
       rhythmDays: preset.rhythmDays,
       lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
+      lastTendedDate: "",
       sharedWithEmail: "",
     });
     setSelectedPresetName(preset.name);
@@ -2492,12 +2497,14 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
     setError(null);
 
     try {
+      const accountZone = await resolveTimeZone();
+      const { lastTendedDate } = withLastTendedDate(values, null, accountZone);
       await api.createItem({
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(formValues.lastTendedDate),
+        lastTendedAt: dateInputToIso(lastTendedDate, accountZone),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
       setValues({
@@ -2505,7 +2512,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
         type: "want",
         rhythmDays: 7,
         lifeArea: null,
-        lastTendedDate: todayDate,
+        lastTendedDate: "",
         sharedWithEmail: "",
       });
       setSelectedPresetName(undefined);
@@ -2543,7 +2550,8 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
       <View style={styles.settingsCard}>
         <ItemForm
           key={formKey}
-          values={values}
+          timeZone={timeZone}
+          values={withLastTendedDate(values, null, timeZone)}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           onSubmit={saveItem}
           submitLabel={t("items.add.save")}
@@ -2570,6 +2578,7 @@ function EditItemScreen({
   onDeleted: () => void | Promise<void>;
   onSaved: () => void | Promise<void>;
 }) {
+  const { timeZone, resolveTimeZone } = useAccountTimeZone();
   const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
   const [values, setValues] = useState(initialValues);
   const [submitting, setSubmitting] = useState(false);
@@ -2581,12 +2590,14 @@ function EditItemScreen({
     setError(null);
 
     try {
+      const accountZone = await resolveTimeZone();
+      const { lastTendedDate } = withLastTendedDate(values, item.lastTendedAt, accountZone);
       await api.updateItem(item.id, {
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(formValues.lastTendedDate),
+        lastTendedAt: dateInputToIso(lastTendedDate, accountZone),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
       await onSaved();
@@ -2636,7 +2647,8 @@ function EditItemScreen({
         <View style={styles.settingsCard}>
           <ItemForm
             key={item.id}
-            values={values}
+            timeZone={timeZone}
+            values={withLastTendedDate(values, item.lastTendedAt, timeZone)}
             onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
             onSubmit={saveItem}
             submitLabel={t("items.edit.save")}
@@ -2784,6 +2796,7 @@ function SettingsScreen({
   const [apiBaseUrl, setApiBaseUrl] = useState(api.baseUrl);
   const [showAvailability, setShowAvailability] = useState(false);
   const [saved, setSaved] = useState(false);
+  const { setAccountTimeZone } = useAccountTimeZone();
   const [timezone, setTimezone] = useState(deviceTimeZone());
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -2828,6 +2841,7 @@ function SettingsScreen({
     try {
       const response = await api.saveSettings({ timezone: timezone.trim() });
       setTimezone(response.settings.timezone);
+      setAccountTimeZone(response.settings.timezone);
       await markTimezoneChosen();
       setSettingsMessage(t("settings.timezone.saved"));
     } catch (saveError) {

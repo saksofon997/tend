@@ -27,6 +27,8 @@ export interface ItemFormValues {
 }
 
 interface ItemFormProps {
+  /** Zone the calendar day is chosen in: the account's saved one. */
+  timeZone: string;
   initial?: Partial<ItemFormValues>;
   onSubmit: (values: ItemFormValues) => Promise<void>;
   onCancel?: () => void;
@@ -38,6 +40,7 @@ interface ItemFormProps {
 }
 
 export function ItemForm({
+  timeZone,
   initial,
   onSubmit,
   onCancel,
@@ -47,14 +50,15 @@ export function ItemForm({
   foldOptional = false,
 }: ItemFormProps) {
   const { locale, t } = useI18n();
-  const todayDate = React.useMemo(() => todayDateInputValue(), []);
+  const todayDate = todayDateInputValue(timeZone);
   const [name, setName] = React.useState(() =>
     (initial?.name ?? "").slice(0, ITEM_NAME_MAX_LENGTH),
   );
   const [type, setType] = React.useState<TendItemType>(initial?.type ?? "want");
   const [rhythmDays, setRhythmDays] = React.useState(initial?.rhythmDays ?? 7);
   const [lifeArea, setLifeArea] = React.useState<LifeArea | null>(initial?.lifeArea ?? null);
-  const [lastTendedDate, setLastTendedDate] = React.useState(initial?.lastTendedDate ?? todayDate);
+  const [chosenDate, setChosenDate] = React.useState(initial?.lastTendedDate);
+  const lastTendedDate = chosenDate ?? todayDate;
   const [sharedWithEmail, setSharedWithEmail] = React.useState(initial?.sharedWithEmail ?? "");
   const [optionalOpen, setOptionalOpen] = React.useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
@@ -138,7 +142,7 @@ export function ItemForm({
             <DatePickerField
               id="item-last-tended"
               value={lastTendedDate}
-              onChange={setLastTendedDate}
+              onChange={setChosenDate}
               max={todayDate}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />

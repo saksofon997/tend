@@ -7,7 +7,7 @@ import { PresetSuggestions } from "@/components/tend/preset-suggestions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/client";
-import { dateInputToIso, todayDateInputValue } from "@/lib/onboarding/constants";
+import { dateInputToIso } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
 import type { TendPreset } from "@tend/domain";
 import { Lightbulb } from "lucide-react";
@@ -16,22 +16,18 @@ import { useId, useState } from "react";
 
 interface AddItemFormProps {
   user: { displayName: string };
+  timeZone: string;
 }
 
-const createEmptyDraft = (todayDate: string): Partial<ItemFormValues> => ({
-  lastTendedDate: todayDate,
-});
-
-export function AddItemForm({ user }: AddItemFormProps) {
+export function AddItemForm({ user, timeZone }: AddItemFormProps) {
   const router = useRouter();
   const { t } = useI18n();
-  const todayDate = todayDateInputValue();
   const suggestionsId = useId();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [formKey, setFormKey] = useState(0);
-  const [draft, setDraft] = useState<Partial<ItemFormValues>>(() => createEmptyDraft(todayDate));
+  const [draft, setDraft] = useState<Partial<ItemFormValues>>({});
   const [selectedPresetName, setSelectedPresetName] = useState<string | undefined>();
 
   async function handleSubmit(values: ItemFormValues) {
@@ -51,7 +47,7 @@ export function AddItemForm({ user }: AddItemFormProps) {
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
+        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       }),
     });
@@ -73,7 +69,6 @@ export function AddItemForm({ user }: AddItemFormProps) {
       type: preset.type,
       rhythmDays: preset.rhythmDays,
       lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
       sharedWithEmail: "",
     });
     setSelectedPresetName(preset.name);
@@ -127,6 +122,7 @@ export function AddItemForm({ user }: AddItemFormProps) {
       <Card className="p-4 sm:p-6">
         <ItemForm
           key={formKey}
+          timeZone={timeZone}
           initial={draft}
           onSubmit={handleSubmit}
           foldOptional

@@ -47,6 +47,18 @@ describe("formatActivityWeekLabel", () => {
 });
 
 describe("groupActivityEntriesByWeek", () => {
+  it("places an entry in the week of its day in the account time zone", () => {
+    const [group] = groupActivityEntriesByWeek(
+      [event({ id: "sunday", tendedAt: "2026-06-13T23:30:00.000Z" })],
+      new Date("2026-06-17T00:00:00.000Z"),
+      "en",
+      "Pacific/Auckland",
+    );
+
+    expect(group.key).toBe("2026-06-14");
+    expect(group.label).toBe("This week");
+  });
+
   const now = new Date("2026-06-17T12:00:00.000Z");
 
   it("groups entries into calendar weeks in newest-first order", () => {

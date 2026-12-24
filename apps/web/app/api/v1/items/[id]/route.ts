@@ -86,7 +86,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const now = new Date();
   const timeZone = await timezoneForUser(database, userOrError.id);
-  // Forms send a whole date at noon UTC, so the same day means the user left it alone.
+  // Forms send a whole date without its real time, so the same day means the user left it alone.
   const keepsLastTendedDay =
     parsed.data.lastTendedAt &&
     existing.lastTendedAt &&

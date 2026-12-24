@@ -1,4 +1,5 @@
 import type { TendApi } from "@api/tendApi";
+import { isValidTimeZone } from "@tend/domain";
 import { storage } from "@utils/storage";
 
 const TIMEZONE_AUTOSYNC_KEY = "tend.timezone.autosync";
@@ -9,6 +10,12 @@ export function deviceTimeZone() {
 
 export async function markTimezoneChosen() {
   await storage.setString(TIMEZONE_AUTOSYNC_KEY, "1");
+}
+
+export async function loadAccountTimeZone(api: TendApi) {
+  await syncDefaultTimezone(api);
+  const { settings } = await api.getSettings();
+  return isValidTimeZone(settings.timezone) ? settings.timezone : "UTC";
 }
 
 export async function syncDefaultTimezone(api: TendApi) {

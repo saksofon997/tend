@@ -131,7 +131,7 @@ export function ItemDetailView({
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
+        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       }),
     });
@@ -270,6 +270,7 @@ export function ItemDetailView({
         ) : null}
         <Card className="p-4 sm:p-6">
           <ItemForm
+            timeZone={timeZone}
             initial={{
               name: item.name,
               type: item.type,
@@ -451,6 +452,7 @@ export function ItemDetailView({
                   <TendEventRow
                     key={event.id}
                     event={event}
+                    timeZone={timeZone}
                     onUpdate={handleEventUpdate}
                     onDelete={handleEventDelete}
                   />

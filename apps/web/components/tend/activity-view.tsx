@@ -23,9 +23,10 @@ import { useEffect, useRef, useState } from "react";
 interface ActivityViewProps {
   user: { displayName: string };
   initialEvents: ActivityEntryResponse[];
+  timeZone: string;
 }
 
-export function ActivityView({ user, initialEvents }: ActivityViewProps) {
+export function ActivityView({ user, initialEvents, timeZone }: ActivityViewProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const [filters, setFilters] = useState<ActivitySearchFilters>(EMPTY_ACTIVITY_SEARCH_FILTERS);
@@ -33,7 +34,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const skipInitialFetch = useRef(true);
-  const weekGroups = groupActivityEntriesByWeek(events, new Date(), locale);
+  const weekGroups = groupActivityEntriesByWeek(events, new Date(), locale, timeZone);
   const filtersActive = hasActivitySearchFilters(filters);
 
   useEffect(() => {
@@ -130,7 +131,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
     <AppShell user={user} activePath="/history">
       <PageHeader title={t("activity.title")} subtitle={t("activity.subtitle")} />
 
-      <ActivityFilters value={filters} onChange={setFilters} />
+      <ActivityFilters timeZone={timeZone} value={filters} onChange={setFilters} />
 
       {error ? (
         <Alert variant="error" className="mb-6">
@@ -164,6 +165,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
                     <ActivityListItem
                       key={entry.id}
                       entry={entry}
+                      timeZone={timeZone}
                       onUpdate={handleEventUpdate}
                       onDelete={handleEventDelete}
                     />

@@ -7,11 +7,20 @@ import { PrimaryButton } from "@components/primary-button";
 import { RhythmPicker } from "@components/rhythm-picker";
 import { TypeSelector } from "@components/type-selector";
 import { t } from "@i18n";
+import { getItemFormErrorFeedback, getItemFormOptionsSummary } from "@utils/itemFormFeedback";
 import type { ItemFormValues } from "@utils/itemFormValidation";
 import { validateItemForm } from "@utils/itemFormValidation";
 import { ChevronDown } from "lucide-react-native";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 interface ItemFormProps {
   values: ItemFormValues;
@@ -21,6 +30,7 @@ interface ItemFormProps {
   submittingLabel: string;
   submitting?: boolean;
   formError?: string | null;
+  onRevealError?: (target: Text) => void;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
 }
@@ -33,14 +43,33 @@ export function ItemForm({
   submittingLabel,
   submitting = false,
   formError = null,
+  onRevealError,
   foldOptional = false,
 }: ItemFormProps) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const [errorFeedback, setErrorFeedback] =
+    useState<ReturnType<typeof getItemFormErrorFeedback>>(null);
+  const errorRef = useRef<Text>(null);
+  const firstError = errorFeedback?.firstError;
+  const optionsSummary = !optionalOpen ? getItemFormOptionsSummary(values, todayDate) : "";
+
+  useLayoutEffect(() => {
+    if (!firstError) return;
+
+    // Wait for the newly expanded fields and inline error to be laid out.
+    const frame = requestAnimationFrame(() => {
+      if (errorRef.current) onRevealError?.(errorRef.current);
+      AccessibilityInfo.announceForAccessibility(firstError.message);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [firstError, onRevealError]);
+
   function updateField<K extends keyof ItemFormValues>(key: K, nextValue: ItemFormValues[K]) {
     onChange({ [key]: nextValue });
+    if (firstError?.field === key) setErrorFeedback(null);
 
     if (fieldErrors[key]) {
       setFieldErrors((current) => {
@@ -55,11 +84,16 @@ export function ItemForm({
     const validationErrors = validateItemForm(values, todayDate);
 
     if (validationErrors) {
+      const feedback = getItemFormErrorFeedback(validationErrors);
+      Keyboard.dismiss();
       setFieldErrors(validationErrors);
+      setErrorFeedback(feedback);
+      if (feedback?.revealOptions) setOptionalOpen(true);
       return;
     }
 
     setFieldErrors({});
+    setErrorFeedback(null);
     await onSubmit(values);
   }
 
@@ -69,6 +103,7 @@ export function ItemForm({
         label={t("items.add.name.label")}
         required
         error={fieldErrors.name}
+        errorRef={firstError?.field === "name" ? errorRef : undefined}
         counter={{ length: values.name.length, max: ITEM_NAME_MAX_LENGTH }}
       >
         <TextInput
@@ -86,7 +121,11 @@ export function ItemForm({
         <TypeSelector value={values.type} onChange={(type) => updateField("type", type)} />
       </FormField>
 
-      <FormField label={t("items.add.rhythm.label")} error={fieldErrors.rhythmDays}>
+      <FormField
+        label={t("items.add.rhythm.label")}
+        error={fieldErrors.rhythmDays}
+        errorRef={firstError?.field === "rhythmDays" ? errorRef : undefined}
+      >
         <RhythmPicker
           value={values.rhythmDays}
           onChange={(rhythmDays) => updateField("rhythmDays", rhythmDays)}
@@ -101,7 +140,10 @@ export function ItemForm({
           onPress={() => setOptionalOpen((open) => !open)}
           style={styles.moreOptions}
         >
-          <Text style={styles.moreOptionsText}>{t("items.add.moreOptions")}</Text>
+          <View style={styles.moreOptionsLabels}>
+            <Text style={styles.moreOptionsText}>{t("items.add.moreOptions")}</Text>
+            {optionsSummary ? <Text style={styles.optionsSummary}>{optionsSummary}</Text> : null}
+          </View>
           <View style={optionalOpen ? styles.chevronOpen : null}>
             <ChevronDown size={16} strokeWidth={1.5} color={colors.primary} />
           </View>
@@ -118,7 +160,11 @@ export function ItemForm({
             />
           </FormField>
 
-          <FormField label={t("items.add.lastTended.label")} error={fieldErrors.lastTendedDate}>
+          <FormField
+            label={t("items.add.lastTended.label")}
+            error={fieldErrors.lastTendedDate}
+            errorRef={firstError?.field === "lastTendedDate" ? errorRef : undefined}
+          >
             <DatePickerField
               value={values.lastTendedDate}
               onChange={(lastTendedDate) => updateField("lastTendedDate", lastTendedDate)}
@@ -131,6 +177,7 @@ export function ItemForm({
             label={t("items.add.sharedWith.label")}
             helper={t("items.add.sharedWith.helper")}
             error={fieldErrors.sharedWithEmail}
+            errorRef={firstError?.field === "sharedWithEmail" ? errorRef : undefined}
           >
             <TextInput
               autoCapitalize="none"
@@ -174,6 +221,16 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: spacing.md,
     minHeight: 44,
+  },
+  moreOptionsLabels: {
+    flexShrink: 1,
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  optionsSummary: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 13,
   },
   moreOptionsText: {
     color: colors.primary,

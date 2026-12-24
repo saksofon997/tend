@@ -102,7 +102,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -2457,6 +2466,18 @@ function ActivityEventRow({
 }
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
+  const scrollRef = useRef<ScrollView>(null);
+
+  const scrollToError = useCallback((target: Text) => {
+    const scrollView = scrollRef.current;
+    const scrollNode = scrollView?.getNativeScrollRef();
+    if (!scrollView || !scrollNode) return;
+
+    target.measureLayout(scrollNode, (_x, y) => {
+      scrollView.scrollTo({ y: Math.max(0, y - spacing.md), animated: false });
+    });
+  }, []);
+
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [values, setValues] = useState({
     name: "",
@@ -2519,7 +2540,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   }
 
   return (
-    <ScreenScroll keyboardShouldPersistTaps="handled">
+    <ScreenScroll keyboardShouldPersistTaps="handled" scrollRef={scrollRef}>
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2549,6 +2570,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
           submittingLabel={t("items.add.saving")}
           submitting={submitting}
           formError={error}
+          onRevealError={scrollToError}
           foldOptional
         />
       </View>
@@ -3268,15 +3290,18 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollRef,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollRef?: Ref<ScrollView>;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        ref={scrollRef}
         style={styles.screen}
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}

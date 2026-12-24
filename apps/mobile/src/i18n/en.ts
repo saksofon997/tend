@@ -350,6 +350,8 @@ export const en = {
   "home.startWith": "When you have a moment, start with “{{name}}”.",
   "home.swipeHint": "Swipe a card left or right to mark it tended.",
   "items.add.moreOptions": "More options",
+  "items.add.moreOptions.dateSummary": "Last tended {{date}}",
+  "items.add.moreOptions.emailSummary": "Friend email entered",
   "items.tendedNamed": "Tended: {{name}}",
   "items.detail.calendar.addDay": "Add this day",
   "items.detail.calendar.removeDay": "Remove",

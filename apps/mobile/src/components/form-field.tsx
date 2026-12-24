@@ -1,17 +1,26 @@
 import { colors, fonts, radius, spacing } from "@/theme";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 interface FormFieldProps {
   label: string;
   helper?: string;
   error?: string;
+  errorRef?: Ref<Text>;
   required?: boolean;
   counter?: { length: number; max: number };
   children: ReactNode;
 }
 
-export function FormField({ label, helper, error, required, counter, children }: FormFieldProps) {
+export function FormField({
+  label,
+  helper,
+  error,
+  errorRef,
+  required,
+  counter,
+  children,
+}: FormFieldProps) {
   const counterAtMax = counter ? counter.length >= counter.max : false;
 
   return (
@@ -25,7 +34,7 @@ export function FormField({ label, helper, error, required, counter, children }:
       {counter || error ? (
         <View style={[styles.fieldMetaRow, error ? styles.fieldMetaRowWithError : null]}>
           {error ? (
-            <Text accessibilityRole="alert" style={styles.fieldError}>
+            <Text ref={errorRef} accessibilityRole="alert" style={styles.fieldError}>
               {error}
             </Text>
           ) : null}

@@ -12,7 +12,12 @@ import type {
   UserSettingsResponse,
 } from "@/types";
 import { ApiError } from "@api/apiError";
-import type { AvailabilityWindow, CheckInPeriod, CheckInSummary } from "@tend/domain";
+import {
+  type AvailabilityWindow,
+  type CheckInPeriod,
+  type CheckInSummary,
+  createReflectionWriter,
+} from "@tend/domain";
 import { type ActivityListParams, buildActivityListQuery } from "@utils/activitySearch";
 import { resolveStoredApiBaseUrl } from "@utils/apiBaseUrl";
 import { isDevMode } from "@utils/devMode";
@@ -202,12 +207,12 @@ export class TendApi {
     );
   }
 
-  async saveReflection(entryDate: string, body: string) {
-    return this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
+  saveReflection = createReflectionWriter((entryDate, body) =>
+    this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
       method: "PUT",
       body: { body },
-    });
-  }
+    }),
+  );
 
   async listActivity(limitOrOptions?: number | ActivityListParams) {
     return this.request<{ events: ActivityEntryResponse[] }>(

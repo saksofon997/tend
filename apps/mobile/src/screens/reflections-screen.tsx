@@ -4,7 +4,13 @@ import type { ReflectionResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { DatePickerField } from "@components/date-picker-field";
 import { t } from "@i18n";
-import { REFLECTION_BODY_MAX_LENGTH, notebookDates, shiftCalendarDate } from "@tend/domain";
+import {
+  REFLECTION_BODY_MAX_LENGTH,
+  type ReflectionSaveState,
+  createReflectionAutosave,
+  notebookDates,
+  shiftCalendarDate,
+} from "@tend/domain";
 import { formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import {
@@ -39,13 +45,23 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
 export function ReflectionsScreen({ api }: { api: TendApi }) {
   const today = todayDateInputValue();
   const pagerRef = useRef<PagerView>(null);
-  const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedDate, setSelectedDate] = useState(today);
   const [loading, setLoading] = useState(true);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [saveStates, setSaveStates] = useState<Record<string, ReflectionSaveState>>({});
+  const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
+  const [autosave] = useState(() =>
+    createReflectionAutosave({
+      write: api.saveReflection,
+      onSaved: (entryDate, { entry }) => {
+        setEntries((current) => replaceReflectionEntry(current, entry, entryDate));
+      },
+      onStateChange: (entryDate, state) => {
+        setSaveStates((current) => ({ ...current, [entryDate]: state }));
+      },
+    }),
+  );
 
   const bodies = useMemo(() => {
     const map = new Map<string, string>();
@@ -71,12 +87,12 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   );
 
   const loadReflections = useCallback(async () => {
-    setError(null);
+    setLoadErrorMessage(null);
     try {
       const body = await api.listReflections();
       setEntries(body.entries);
     } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.reflections.load")));
+      setLoadErrorMessage(getErrorMessage(loadError, t("errors.reflections.load")));
     } finally {
       setLoading(false);
     }
@@ -86,39 +102,14 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     void loadReflections();
   }, [loadReflections]);
 
-  useEffect(() => {
-    return () => {
-      for (const timer of Object.values(saveTimers.current)) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-
-  const persistLeaf = useCallback(
-    async (entryDate: string, body: string) => {
-      setSaveState("saving");
-      try {
-        const payload = await api.saveReflection(entryDate, body);
-        setEntries((current) => replaceReflectionEntry(current, payload.entry, entryDate));
-        setSaveState("saved");
-      } catch (saveError) {
-        setError(getErrorMessage(saveError, t("errors.reflections.save")));
-        setSaveState("idle");
-      }
-    },
-    [api],
-  );
+  useEffect(() => () => autosave.cancelScheduled(), [autosave]);
 
   function handleBodyChange(entryDate: string, body: string) {
     if (body.length > REFLECTION_BODY_MAX_LENGTH) {
       return;
     }
     setDrafts((current) => ({ ...current, [entryDate]: body }));
-    setSaveState("idle");
-    clearTimeout(saveTimers.current[entryDate]);
-    saveTimers.current[entryDate] = setTimeout(() => {
-      void persistLeaf(entryDate, body);
-    }, 600);
+    autosave.edit(entryDate, body);
   }
 
   function jumpToDate(nextDate: string) {
@@ -141,6 +132,10 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   }
 
   const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
+  const selectedSaveStatus = saveStates[selectedDate]?.status;
+  const saveErrors = Object.entries(saveStates)
+    .flatMap(([date, state]) => (state.status === "error" ? [{ date, error: state.error }] : []))
+    .sort((left, right) => left.date.localeCompare(right.date));
 
   return (
     <View style={styles.screen}>
@@ -166,13 +161,19 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
           </Pressable>
         </View>
         <Text style={styles.saveStatus} accessibilityLiveRegion="polite">
-          {saveState === "saving"
+          {selectedSaveStatus === "saving"
             ? t("reflections.saving")
-            : saveState === "saved"
+            : selectedSaveStatus === "saved"
               ? t("reflections.saved")
               : " "}
         </Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {loadErrorMessage ? <Text style={styles.error}>{loadErrorMessage}</Text> : null}
+        {saveErrors.map(({ date, error }) => (
+          <Text key={date} style={styles.error}>
+            {date === selectedDate ? null : `${labelFor(date)}: `}
+            {getErrorMessage(error, t("errors.reflections.save"))}
+          </Text>
+        ))}
       </View>
 
       {loading ? (

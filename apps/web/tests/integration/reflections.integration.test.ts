@@ -10,7 +10,7 @@ import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import type { ReflectionResponse } from "@/lib/reflections/serialize";
 import { deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
-import { REFLECTION_BODY_MAX_LENGTH } from "@tend/domain";
+import { REFLECTION_BODY_MAX_LENGTH, createReflectionWriter } from "@tend/domain";
 import { unsetEnv } from "../env";
 
 function uniqueEmail(): string {
@@ -165,6 +165,45 @@ describe("reflections integration", () => {
         dateContext("2026-02-31"),
       );
       expect(invalidDate.status).toBe(400);
+    } finally {
+      await deleteUserByEmail((await import("@/lib/db")).getDb(), email);
+    }
+  });
+
+  it("lists the newest writing after a slow first save", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, sessionId } = await registerTestUser();
+    const date = "2026-08-26";
+    const firstRequest = Promise.withResolvers<void>();
+    const write = createReflectionWriter(async (entryDate, body) => {
+      if (body === "first") {
+        await firstRequest.promise;
+      }
+      return putReflection(
+        authedRequest(`http://localhost/api/v1/reflections/${entryDate}`, sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ body }),
+        }),
+        dateContext(entryDate),
+      );
+    });
+
+    try {
+      const first = write(date, "first");
+      const newest = write(date, "first and more");
+      await Promise.race([newest, Bun.sleep(100)]);
+      firstRequest.resolve();
+      await Promise.all([first, newest]);
+
+      const listed = await listReflections(
+        authedRequest("http://localhost/api/v1/reflections", sessionId),
+      );
+      const { entries } = (await listed.json()) as { entries: ReflectionResponse[] };
+      expect(entries.map((entry) => entry.body)).toEqual(["first and more"]);
     } finally {
       await deleteUserByEmail((await import("@/lib/db")).getDb(), email);
     }

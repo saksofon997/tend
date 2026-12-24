@@ -352,7 +352,11 @@ export const en = {
   "home.swipeHint": "Swipe a card left or right to mark it tended.",
   "items.add.moreOptions": "More options",
   "items.tendedNamed": "Tended: {{name}}",
+  "errors.item.removeDay": "Could not remove this day. Please try again.",
   "items.detail.calendar.addDay": "Add this day",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
+  "items.detail.calendar.confirmRemoveDay.title": "Remove this day?",
   "items.detail.calendar.removeDay": "Remove",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",

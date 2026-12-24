@@ -8,8 +8,9 @@ import {
   localDateFromCalendarDate,
   retainMonthIfUnchanged,
 } from "@/lib/design/calendar-date";
-import { formatDatePickerLabel } from "@/lib/design/relative-time";
+import { formatCalendarMonthLabel, formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
+import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import { cn } from "@/lib/utils";
 import { isCalendarDate } from "@tend/domain";
 import { CalendarDays, X } from "lucide-react";
@@ -112,6 +113,11 @@ export function DatePickerField({
             setOpen(false);
           }}
           disabled={disabled.length > 0 ? disabled : undefined}
+          formatters={{
+            formatCaption: (date) => formatCalendarMonthLabel(date, locale),
+            formatWeekdayName: (date) =>
+              t(WEEKDAY_TRANSLATION_KEYS[date.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6]).slice(0, 2),
+          }}
           labels={{
             labelPrevious: () => t("calendar.previousMonth"),
             labelNext: () => t("calendar.nextMonth"),

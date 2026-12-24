@@ -1,5 +1,5 @@
 import type { ItemResponse } from "@/lib/items/serialize";
-import type { TendItemType, TendStatus } from "@tend/domain";
+import { type TendItemType, type TendStatus, compareForHome } from "@tend/domain";
 
 export interface AttentionListItem {
   id: string;
@@ -19,43 +19,6 @@ export interface AttentionGroups {
   lookingGood: AttentionListItem[];
 }
 
-const STATUS_RANK: Record<TendStatus, number> = {
-  needs_attention: 0,
-  getting_stale: 1,
-  fresh: 2,
-};
-
-function attentionRank(status: TendStatus, type: TendItemType): number {
-  const statusBase = STATUS_RANK[status] * 2;
-  if (status === "fresh") {
-    return statusBase;
-  }
-
-  return statusBase + (type === "want" ? 1 : 0);
-}
-
-function lastTendedSortValue(lastTendedAt: string | null): number {
-  return lastTendedAt ? new Date(lastTendedAt).getTime() : 0;
-}
-
-function sortForAttention(items: AttentionListItem[]): AttentionListItem[] {
-  return [...items].sort((left, right) => {
-    const rankDiff =
-      attentionRank(left.status, left.type) - attentionRank(right.status, right.type);
-    if (rankDiff !== 0) {
-      return rankDiff;
-    }
-
-    const lastTendedDiff =
-      lastTendedSortValue(left.lastTendedAt) - lastTendedSortValue(right.lastTendedAt);
-    if (lastTendedDiff !== 0) {
-      return lastTendedDiff;
-    }
-
-    return left.name.localeCompare(right.name);
-  });
-}
-
 export function toAttentionListItem(item: ItemResponse): AttentionListItem {
   return {
     id: item.id,
@@ -72,7 +35,7 @@ export function toAttentionListItem(item: ItemResponse): AttentionListItem {
 
 export function buildAttentionGroups(items: ItemResponse[]): AttentionGroups {
   const active = items.filter((item) => !item.archivedAt);
-  const sorted = sortForAttention(active.map(toAttentionListItem));
+  const sorted = active.map(toAttentionListItem).sort(compareForHome);
 
   return {
     needsAttention: sorted.filter((item) => item.status === "needs_attention"),
@@ -98,6 +61,6 @@ export function getAttentionSectionDefaults(
   return {
     needsAttention: needsAttentionExpanded,
     gettingStale: !needsAttentionExpanded && gettingStaleCount > 0,
-    lookingGood: false,
+    lookingGood: !needsAttentionExpanded && gettingStaleCount === 0,
   } as const;
 }

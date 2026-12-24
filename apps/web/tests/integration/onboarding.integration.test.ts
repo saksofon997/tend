@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { POST as register } from "@/app/api/v1/auth/register/route";
 import { PUT as completeOnboarding, GET as getOnboarding } from "@/app/api/v1/onboarding/route";
+import { GET as getSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { getDb } from "@/lib/db";
 import { deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
@@ -77,6 +78,48 @@ describe("onboarding integration", () => {
       };
       expect(completed.completed).toBe(true);
       expect(completed.onboardingCompletedAt).toBeTruthy();
+    } finally {
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("saves a timezone when onboarding completes", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const email = uniqueEmail();
+    const registerResponse = await register(
+      new Request("http://localhost/api/v1/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: "Onboarding Timezone",
+          email,
+          password: "password123",
+        }),
+      }),
+    );
+
+    const sessionId = getSessionIdFromResponse(registerResponse);
+    expect(sessionId).toBeTruthy();
+
+    try {
+      const completeResponse = await completeOnboarding(
+        authedRequest("http://localhost/api/v1/onboarding", sessionId as string, {
+          method: "PUT",
+          body: JSON.stringify({ completed: true, timezone: "Europe/Belgrade" }),
+        }),
+      );
+      expect(completeResponse.status).toBe(200);
+
+      const settingsResponse = await getSettings(
+        authedRequest("http://localhost/api/v1/settings", sessionId as string),
+      );
+      expect(settingsResponse.status).toBe(200);
+      const settings = (await settingsResponse.json()) as { settings: { timezone: string } };
+      expect(settings.settings.timezone).toBe("Europe/Belgrade");
     } finally {
       await deleteUserByEmail(getDb(), email);
     }

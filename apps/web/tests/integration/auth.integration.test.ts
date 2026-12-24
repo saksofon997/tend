@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { POST as login } from "@/app/api/v1/auth/login/route";
 import { POST as logout } from "@/app/api/v1/auth/logout/route";
 import { POST as register } from "@/app/api/v1/auth/register/route";
+import { GET as getSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
@@ -100,6 +101,47 @@ describe("auth integration", () => {
 
       const invalidated = await validateSessionFromId(loginSessionId);
       expect(invalidated.user).toBeNull();
+    } finally {
+      await cleanupUser(email);
+    }
+  });
+
+  it("stores the timezone sent at registration", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    unsetEnv("ALLOWED_EMAILS");
+
+    const email = uniqueEmail();
+
+    try {
+      const registerResponse = await register(
+        new Request("http://localhost/api/v1/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            displayName: "Timezone User",
+            email,
+            password: "password123",
+            timezone: "Europe/Belgrade",
+          }),
+        }),
+      );
+
+      expect(registerResponse.status).toBe(201);
+      const sessionId = getSessionIdFromResponse(registerResponse);
+      expect(sessionId).toBeTruthy();
+
+      const settingsResponse = await getSettings(
+        new Request("http://localhost/api/v1/settings", {
+          headers: { Cookie: `${SESSION_COOKIE_NAME}=${sessionId}` },
+        }),
+      );
+      expect(settingsResponse.status).toBe(200);
+      const body = (await settingsResponse.json()) as { settings: { timezone: string } };
+      expect(body.settings.timezone).toBe("Europe/Belgrade");
     } finally {
       await cleanupUser(email);
     }

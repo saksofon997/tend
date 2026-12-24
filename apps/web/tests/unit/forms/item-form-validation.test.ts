@@ -33,7 +33,7 @@ describe("validateItemForm", () => {
       todayDate,
     );
 
-    expect(errors?.name).toBe("Name is required");
+    expect(errors?.name).toBe("Give your item a name");
   });
 
   it("rejects future last tended dates", () => {
@@ -98,5 +98,22 @@ describe("validateItemForm", () => {
     );
 
     expect(errors?.sharedWithEmail).toBe("Enter a valid friend email address");
+  });
+
+  it("returns Serbian validation copy when the locale is Serbian", () => {
+    const errors = validateItemForm(
+      {
+        name: "   ",
+        type: "want",
+        rhythmDays: 7,
+        lifeArea: null,
+        lastTendedDate: todayDate,
+        sharedWithEmail: "",
+      },
+      todayDate,
+      "sr",
+    );
+
+    expect(errors?.name).toBe("Unesi naziv stavke");
   });
 });

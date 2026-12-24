@@ -7,11 +7,11 @@ import {
   localDateFromCalendarDate,
   nextVisibleMonth,
 } from "@/lib/design/calendar-date";
-import { formatDatePickerLabel } from "@/lib/design/relative-time";
+import { formatCalendarMonthLabel, formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import { cn } from "@/lib/utils";
-import { previewReflectionBody } from "@tend/domain";
+import { firstWeekday, previewReflectionBody } from "@tend/domain";
 import { createContext, useContext, useMemo } from "react";
 import type { DayButtonProps } from "react-day-picker";
 
@@ -80,6 +80,7 @@ export function ReflectionsMonthGrid({
     >
       <div className="hidden md:block" aria-label={t("reflections.monthGrid")}>
         <Calendar
+          weekStartsOn={firstWeekday(locale)}
           mode="single"
           required
           showOutsideDays={false}
@@ -97,6 +98,7 @@ export function ReflectionsMonthGrid({
             }
           }}
           formatters={{
+            formatCaption: (date) => formatCalendarMonthLabel(date, locale),
             formatWeekdayName: (date) =>
               t(WEEKDAY_TRANSLATION_KEYS[date.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6]).slice(0, 2),
           }}
@@ -107,7 +109,7 @@ export function ReflectionsMonthGrid({
           className="w-full"
           classNames={{
             root: "w-full",
-            month: "w-full gap-2",
+            month: "gap-2",
             month_grid: "w-full",
             week: "mt-1.5 flex w-full gap-1.5",
             weekday: "flex-1 px-0.5 text-center text-muted-foreground text-xs",

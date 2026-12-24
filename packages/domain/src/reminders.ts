@@ -1,4 +1,5 @@
 import { findNextAvailabilityWindow, isInAvailabilityWindow } from "./availability";
+import { compareForHome } from "./home-list";
 import { computeStatus, daysSinceLastTended } from "./status";
 import type {
   AvailabilityWindow,
@@ -14,16 +15,22 @@ function isReminderEligible(status: TendStatus): boolean {
   return REMINDER_STATUSES.has(status);
 }
 
+function toHomeListItem({ item, status, daysSinceLastTended }: EligibleReminder) {
+  const { name, type, rhythmDays } = item;
+  return { name, type, rhythmDays, status, daysSinceLastTended };
+}
+
 function buildReminder(
   item: TendItemInput,
   status: TendStatus,
   now: Date,
   visibility: EligibleReminder["visibility"],
+  timeZone?: string,
 ): EligibleReminder {
   return {
     item,
     status,
-    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now),
+    daysSinceLastTended: daysSinceLastTended(item.lastTendedAt, now, timeZone),
     emphasis: item.type === "must" ? "strong" : "normal",
     visibility,
   };
@@ -33,6 +40,8 @@ export function eligibleReminders(
   items: TendItemInput[],
   availability: AvailabilityWindow[],
   now: Date,
+  timeZone?: string,
+  statusNow: Date = now,
 ): ReminderResult {
   const inWindow = isInAvailabilityWindow(availability, now);
   const nextWindowAt = inWindow ? null : findNextAvailabilityWindow(availability, now);
@@ -43,7 +52,8 @@ export function eligibleReminders(
       const status = computeStatus({
         lastTendedAt: item.lastTendedAt,
         rhythmDays: item.rhythmDays,
-        now,
+        now: statusNow,
+        timeZone,
       });
 
       if (!isReminderEligible(status)) {
@@ -51,14 +61,14 @@ export function eligibleReminders(
       }
 
       if (item.type === "must") {
-        return buildReminder(item, status, now, "now");
+        return buildReminder(item, status, statusNow, "now", timeZone);
       }
 
       if (availability.length === 0) {
-        return buildReminder(item, status, now, "now");
+        return buildReminder(item, status, statusNow, "now", timeZone);
       }
 
-      return buildReminder(item, status, now, inWindow ? "now" : "next_window");
+      return buildReminder(item, status, statusNow, inWindow ? "now" : "next_window", timeZone);
     })
     .filter((reminder): reminder is EligibleReminder => reminder !== null)
     .sort((left, right) => {
@@ -66,17 +76,7 @@ export function eligibleReminders(
         return left.visibility === "now" ? -1 : 1;
       }
 
-      if (left.emphasis !== right.emphasis) {
-        return left.emphasis === "strong" ? -1 : 1;
-      }
-
-      if (left.status !== right.status) {
-        return left.status === "needs_attention" ? -1 : 1;
-      }
-
-      const leftDays = left.daysSinceLastTended ?? Number.MAX_SAFE_INTEGER;
-      const rightDays = right.daysSinceLastTended ?? Number.MAX_SAFE_INTEGER;
-      return rightDays - leftDays;
+      return compareForHome(toHomeListItem(left), toHomeListItem(right));
     });
 
   return {

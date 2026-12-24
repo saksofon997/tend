@@ -12,12 +12,14 @@ interface RelativeTimeProps {
 export function RelativeTime({ date, daysSince, prefix, className }: RelativeTimeProps) {
   const { locale } = useI18n();
   const text =
-    date != null
-      ? formatRelativeTended(typeof date === "string" ? new Date(date) : date, new Date(), {
-          locale,
-          prefix,
-        })
-      : formatRelativeFromDays(daysSince ?? null, { locale, prefix });
+    daysSince !== undefined
+      ? formatRelativeFromDays(daysSince, { locale, prefix })
+      : date != null
+        ? formatRelativeTended(typeof date === "string" ? new Date(date) : date, new Date(), {
+            locale,
+            prefix,
+          })
+        : formatRelativeFromDays(null, { locale, prefix });
 
   return <span className={cn("text-sm text-muted-foreground", className)}>{text}</span>;
 }

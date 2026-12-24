@@ -1,5 +1,5 @@
 import { I18nProvider } from "@/lib/i18n/client";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 
@@ -18,6 +18,11 @@ const body = DM_Sans({
 export const metadata: Metadata = {
   title: "Tend",
   description: "A companion for the recurring care that keeps you well.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f4ede1",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

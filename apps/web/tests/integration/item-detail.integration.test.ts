@@ -103,9 +103,12 @@ describe("item detail and activity integration", () => {
       const detail = (await detailResponse.json()) as {
         item: { name: string; status: string };
         recentEvents: Array<{ id: string }>;
+        regularity: { tendedDayCount: number; tendedDates: string[] };
       };
       expect(detail.item.name).toBe("Bed sheets");
       expect(detail.recentEvents.length).toBeGreaterThan(0);
+      expect(detail.regularity.tendedDayCount).toBeGreaterThan(0);
+      expect(detail.regularity.tendedDates.length).toBeGreaterThan(0);
 
       const patchResponse = await patchItem(
         authedRequest(`http://localhost/api/v1/items/${created.item.id}`, sessionId, {
@@ -152,6 +155,64 @@ describe("item detail and activity integration", () => {
       expect(deleteResponse.status).toBe(200);
       const deleted = (await deleteResponse.json()) as { item: { lastTendedAt: string } };
       expect(deleted.item.lastTendedAt).toBe("2026-06-01T12:00:00.000Z");
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("keeps the calendar in step when the edit form changes last tended", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Water plants",
+            type: "want",
+            rhythmDays: 3,
+            lastTendedAt: "2026-06-10T08:15:00.000Z",
+          }),
+        }),
+      );
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+      const params = { params: Promise.resolve({ id: item.id }) };
+      const url = `http://localhost/api/v1/items/${item.id}`;
+
+      async function editLastTended(lastTendedAt: string) {
+        const response = await patchItem(
+          authedRequest(url, sessionId, {
+            method: "PATCH",
+            body: JSON.stringify({ name: "Water the plants", lastTendedAt }),
+          }),
+          params,
+        );
+        expect(response.status).toBe(200);
+
+        const detail = await getItem(authedRequest(url, sessionId), params);
+        return (await detail.json()) as {
+          item: { lastTendedAt: string };
+          regularity: { tendedDates: string[] };
+        };
+      }
+
+      const renamed = await editLastTended("2026-06-10T12:00:00.000Z");
+      expect(renamed.item.lastTendedAt).toBe("2026-06-10T08:15:00.000Z");
+      expect(renamed.regularity.tendedDates).toEqual(["2026-06-10"]);
+
+      const later = await editLastTended("2026-06-14T12:00:00.000Z");
+      expect(later.item.lastTendedAt).toBe("2026-06-14T12:00:00.000Z");
+      expect(later.regularity.tendedDates).toEqual(["2026-06-10", "2026-06-14"]);
+
+      const earlier = await editLastTended("2026-06-12T12:00:00.000Z");
+      expect(earlier.item.lastTendedAt).toBe("2026-06-12T12:00:00.000Z");
+      expect(earlier.regularity.tendedDates).toEqual(["2026-06-10", "2026-06-12"]);
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);

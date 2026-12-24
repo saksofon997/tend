@@ -1,14 +1,20 @@
 "use client";
 
+import { LifeAreaTile } from "@/components/tend/life-area-tile";
 import { MarkTendedButton } from "@/components/tend/mark-tended-button";
-import { RelativeTime } from "@/components/tend/relative-time";
 import { SharedWithBadge } from "@/components/tend/shared-with-badge";
-import { StatusBadge } from "@/components/tend/status-badge";
+import { SwipeToTend } from "@/components/tend/swipe-to-tend";
 import { TypeBadge } from "@/components/tend/type-badge";
 import { Card } from "@/components/ui/card";
+import {
+  formatRelativeFromDays,
+  formatRelativeShort,
+  formatRhythm,
+} from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { LifeArea, TendItemType, TendStatus } from "@tend/domain";
+import { Clock3, Repeat } from "lucide-react";
 import Link from "next/link";
 
 export interface TendItemCardData {
@@ -16,16 +22,14 @@ export interface TendItemCardData {
   name: string;
   type: TendItemType;
   status: TendStatus;
-  lastTendedAt: string | null;
-  daysSinceLastTended?: number | null;
+  daysSinceLastTended: number | null;
   rhythmDays: number;
   lifeArea?: LifeArea | null;
   sharedWith?: { displayName: string } | null;
 }
 
 interface TendItemCardProps extends TendItemCardData {
-  onTend?: (id: string) => Promise<void>;
-  subdued?: boolean;
+  onTend: (id: string) => Promise<boolean>;
 }
 
 export function TendItemCard({
@@ -33,46 +37,62 @@ export function TendItemCard({
   name,
   type,
   status,
-  lastTendedAt,
   daysSinceLastTended,
+  rhythmDays,
+  lifeArea,
   sharedWith,
   onTend,
-  subdued = false,
 }: TendItemCardProps) {
-  const { t } = useI18n();
+  const { locale } = useI18n();
   const isMustAttention = type === "must" && status === "needs_attention";
+  const raisedClassName = isMustAttention ? "bg-[var(--tend-bg-raised)]" : undefined;
 
   return (
-    <Card
-      className={cn(
-        "overflow-hidden transition-colors duration-[var(--tend-duration-normal)] hover:bg-[var(--tend-bg-subtle)]",
-        isMustAttention &&
-          "border-l-4 border-l-[var(--tend-type-must-border)] bg-[var(--tend-type-must-bg)]",
-        subdued && "opacity-85",
-      )}
-    >
-      <div className="flex flex-col gap-4 p-4">
-        <Link
-          href={`/items/${id}`}
-          className="min-w-0 flex-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <p className="text-pretty break-words text-lg font-medium text-foreground">{name}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <TypeBadge type={type} />
-            {sharedWith ? <SharedWithBadge displayName={sharedWith.displayName} /> : null}
-            <RelativeTime
-              date={lastTendedAt}
-              daysSince={daysSinceLastTended}
-              prefix={t("items.lastActivityPrefix")}
-            />
-          </div>
-        </Link>
+    <SwipeToTend onTend={() => onTend(id)}>
+      <Card
+        className={cn(
+          "relative flex items-center gap-3 p-4 transition-colors duration-[var(--tend-duration-normal)] hover:bg-[var(--tend-bg-raised)]",
+          isMustAttention && "bg-[var(--tend-type-must-bg)] hover:bg-[var(--tend-type-must-bg)]",
+        )}
+      >
+        <LifeAreaTile area={lifeArea} status={status} className={raisedClassName} />
 
-        <div className="flex shrink-0 items-center justify-between gap-2">
-          <StatusBadge status={status} />
-          {onTend ? <MarkTendedButton itemId={id} onTend={onTend} size="sm" /> : null}
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/items/${id}`}
+            draggable={false}
+            className="block text-pretty break-words font-display text-lg font-medium leading-snug text-foreground after:absolute after:inset-0 after:rounded-[var(--tend-radius-xl)] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            {name}
+          </Link>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.8125rem] text-muted-foreground md:gap-x-3 md:text-sm">
+            <TypeBadge type={type} className={raisedClassName} />
+            <span className="inline-flex items-center gap-1">
+              <Clock3 className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+              <span className="sr-only">
+                {formatRelativeFromDays(daysSinceLastTended, { locale })}
+              </span>
+              <span aria-hidden>{formatRelativeShort(daysSinceLastTended, locale)}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Repeat className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+              {formatRhythm(rhythmDays, locale)}
+            </span>
+            {sharedWith ? <SharedWithBadge displayName={sharedWith.displayName} /> : null}
+          </div>
         </div>
-      </div>
-    </Card>
+
+        {/* Touch swipes instead, but the button stays reachable for screen readers and keyboards. */}
+        <div className="relative z-10 shrink-0 pointer-coarse:sr-only">
+          <MarkTendedButton
+            itemId={id}
+            onTend={onTend}
+            size="sm"
+            variant={status === "fresh" ? "secondary" : "default"}
+            className="h-9 text-sm"
+          />
+        </div>
+      </Card>
+    </SwipeToTend>
   );
 }

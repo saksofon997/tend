@@ -38,7 +38,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     const storedLocale = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (isLocale(storedLocale)) {
       setLocaleState(storedLocale);
-      document.documentElement.lang = storedLocale;
+      document.documentElement.lang = storedLocale === "sr" ? "sr-Latn" : storedLocale;
     }
   }, []);
 
@@ -48,7 +48,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       setLocale(nextLocale) {
         setLocaleState(nextLocale);
         window.localStorage.setItem(LOCALE_STORAGE_KEY, nextLocale);
-        document.documentElement.lang = nextLocale;
+        document.documentElement.lang = nextLocale === "sr" ? "sr-Latn" : nextLocale;
       },
       t(key, params) {
         return translate(locale, key, params);

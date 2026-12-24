@@ -5,7 +5,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const DATE_LOCALES: Record<Locale, string> = {
   en: "en-US",
-  sr: "sr-RS",
+  sr: "sr-Latn-RS",
 };
 
 export interface ActivityWeekGroup {

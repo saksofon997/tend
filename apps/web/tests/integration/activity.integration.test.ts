@@ -4,6 +4,7 @@ import { GET as getActivity } from "@/app/api/v1/activity/route";
 import { POST as register } from "@/app/api/v1/auth/register/route";
 import { POST as tendItem } from "@/app/api/v1/items/[id]/tend/route";
 import { POST as createItem } from "@/app/api/v1/items/route";
+import { PUT as putSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
@@ -128,6 +129,65 @@ describe("activity list integration", () => {
       expect(missedResponse.status).toBe(200);
       const missed = (await missedResponse.json()) as { events: unknown[] };
       expect(missed.events).toEqual([]);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("filters history by the user's timezone calendar day", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const timezoneResponse = await putSettings(
+        authedRequest("http://localhost/api/v1/settings", sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ timezone: "Europe/Belgrade" }),
+        }),
+      );
+      expect(timezoneResponse.status).toBe(200);
+
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Water plants",
+            type: "want",
+            rhythmDays: 7,
+          }),
+        }),
+      );
+      expect(createResponse.status).toBe(201);
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+
+      const tendResponse = await tendItem(
+        authedRequest(`http://localhost/api/v1/items/${item.id}/tend`, sessionId, {
+          method: "POST",
+          body: JSON.stringify({ tendedAt: "2026-08-01T22:30:00.000Z" }),
+        }),
+        { params: Promise.resolve({ id: item.id }) },
+      );
+      expect(tendResponse.status).toBe(200);
+
+      const localDayResponse = await getActivity(
+        authedRequest("http://localhost/api/v1/activity?from=2026-08-02&to=2026-08-02", sessionId),
+      );
+      expect(localDayResponse.status).toBe(200);
+      const localDay = (await localDayResponse.json()) as { events: Array<{ itemId: string }> };
+      expect(localDay.events).toHaveLength(1);
+      expect(localDay.events[0]?.itemId).toBe(item.id);
+
+      const utcDayResponse = await getActivity(
+        authedRequest("http://localhost/api/v1/activity?from=2026-08-01&to=2026-08-01", sessionId),
+      );
+      expect(utcDayResponse.status).toBe(200);
+      const utcDay = (await utcDayResponse.json()) as { events: unknown[] };
+      expect(utcDay.events).toEqual([]);
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);

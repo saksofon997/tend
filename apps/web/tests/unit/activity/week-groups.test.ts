@@ -40,6 +40,9 @@ describe("formatActivityWeekLabel", () => {
     expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now, "sr")).toContain(
       "Nedelja od",
     );
+    expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now, "sr")).not.toMatch(
+      /мај|нед/i,
+    );
   });
 });
 

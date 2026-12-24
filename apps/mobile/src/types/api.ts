@@ -57,6 +57,19 @@ export interface TendEventResponse {
   createdAt: string;
 }
 
+export interface ItemRegularityResponse {
+  tendedDates: string[];
+  tendedDayCount: number;
+  tendedDaysThisMonth: number;
+  typicalGapDays: number | null;
+}
+
+export interface ItemDetailResponse {
+  item: ItemResponse;
+  recentEvents: TendEventResponse[];
+  regularity: ItemRegularityResponse;
+}
+
 export interface AvailabilityWindowResponse {
   id: string;
   userId: string;

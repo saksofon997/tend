@@ -27,4 +27,8 @@ describe("rhythmDaysFieldError", () => {
     expect(rhythmDaysFieldError(366)).toBe("Rhythm must be 365 days or fewer");
     expect(rhythmDaysFieldError(7.5)).toBe("Use a whole number of days");
   });
+
+  it("returns Serbian rhythm errors", () => {
+    expect(rhythmDaysFieldError(0, "sr")).toBe("Ritam mora biti najmanje 1 dan");
+  });
 });

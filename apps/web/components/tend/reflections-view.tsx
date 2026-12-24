@@ -40,7 +40,6 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
   const [notebookApi, setNotebookApi] = useState<CarouselApi>();
   const saveTimers = useRef<Record<string, number>>({});
   const selectedDateRef = useRef(selectedDate);
-  const didScrollNotebookToToday = useRef(false);
   selectedDateRef.current = selectedDate;
 
   const storedBodies = useMemo(() => {
@@ -135,29 +134,33 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
       return;
     }
 
-    if (!didScrollNotebookToToday.current) {
-      const todayIndex = notebookPages.indexOf(today);
-      if (todayIndex >= 0) {
-        notebookApi.scrollTo(todayIndex, true);
-        didScrollNotebookToToday.current = true;
+    // Hidden on desktop, where it measures every page at 0 and would report the oldest day.
+    const isHidden = (api: NonNullable<CarouselApi>) => api.rootNode().offsetParent === null;
+
+    function showSelected(api: NonNullable<CarouselApi>) {
+      const index = notebookPages.indexOf(selectedDateRef.current);
+      if (!isHidden(api) && index >= 0) {
+        api.scrollTo(index, true);
       }
     }
 
     function syncSelectedFromNotebook(api: NonNullable<CarouselApi>) {
       const date = notebookPages[api.selectedScrollSnap()];
-      if (date && date !== selectedDateRef.current) {
+      if (!isHidden(api) && date && date !== selectedDateRef.current) {
         setSelectedDate(date);
         setVisibleMonth(reflectionMonthLabelParts(date));
       }
     }
 
-    syncSelectedFromNotebook(notebookApi);
+    showSelected(notebookApi);
+    notebookApi.on("reInit", showSelected);
     notebookApi.on("select", syncSelectedFromNotebook);
 
     return () => {
+      notebookApi.off("reInit", showSelected);
       notebookApi.off("select", syncSelectedFromNotebook);
     };
-  }, [notebookApi, notebookPages, today]);
+  }, [notebookApi, notebookPages]);
 
   function dayLabel(date: string) {
     const kind = reflectionDayKind(date, today);

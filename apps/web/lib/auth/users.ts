@@ -14,5 +14,6 @@ export async function createUser(input: RegisterInput) {
     displayName: input.displayName,
     email: input.email,
     passwordHash,
+    timezone: input.timezone,
   });
 }

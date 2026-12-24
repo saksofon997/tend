@@ -66,7 +66,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
   }
 
   return (
-    <li className="rounded-lg border border-border bg-card px-4 py-3">
+    <li className={editing ? "p-4" : "py-0.5 pl-4 pr-1"}>
       {editing ? (
         <div className="flex flex-col gap-3">
           <FormField id={`event-date-${event.id}`} label={t("activity.event.tendedOn")}>
@@ -104,10 +104,10 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
             {formatEventDate(event.tendedAt, locale)}
           </time>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center ">
             <Button
               type="button"
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={() => setEditing(true)}
               disabled={deleting}
@@ -117,7 +117,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
             </Button>
             <Button
               type="button"
-              size="sm"
+              size="icon"
               variant="ghost"
               onClick={handleDelete}
               disabled={deleting}

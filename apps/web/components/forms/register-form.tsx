@@ -3,6 +3,7 @@
 import { AuthForm } from "@/components/forms/auth-form";
 import { readApiError } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n/client";
+import { browserTimeZone } from "@/lib/users/browser-timezone";
 import { useRouter } from "next/navigation";
 
 export function RegisterForm() {
@@ -17,7 +18,7 @@ export function RegisterForm() {
     const response = await fetch("/api/v1/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, timezone: browserTimeZone() }),
     });
 
     if (!response.ok) {

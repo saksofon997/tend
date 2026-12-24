@@ -10,6 +10,7 @@ import {
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
   DEW_DROP_TRAVEL_MS,
@@ -17,11 +18,10 @@ import {
   dewDropLeft,
   dewDropLift,
 } from "@/utils/dewDrop";
+import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
-import { formatRelativeFromDays } from "@/utils/relativeTime";
-import { reminderItemIdsKey, selectReminderBannerItems } from "@/utils/reminderBanner";
 import {
   type AppScreenKey,
   type TabKey,
@@ -29,37 +29,38 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { BackLink } from "@components/back-link";
+import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
-import { HandsGivingIcon } from "@components/hands-giving-icon";
+import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
-import { Chip } from "@components/life-area-picker";
+import { LifeAreaFilter } from "@components/life-area-filter";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
+import { SecondaryButton } from "@components/secondary-button";
 import {
   ActivitySkeleton,
   AvailabilitySkeleton,
   CheckInSkeleton,
   HomeItemsSkeleton,
 } from "@components/skeleton";
+import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
+import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
-import {
-  LOCALE_STORAGE_KEY,
-  type Locale,
-  getLocale,
-  lifeAreaFilterToggleLabel,
-  lifeAreaLabel,
-  t,
-} from "@i18n";
+import { useSwipeHint } from "@hooks/useSwipeHint";
+import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
+import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
 import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
   parseTimeToMinutes,
+  weekOrder,
   weeklySupportTone,
 } from "@tend/domain";
 import type {
@@ -68,7 +69,6 @@ import type {
   LifeArea,
   TendItemType,
   TendPreset,
-  TendStatus,
 } from "@tend/domain";
 import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
@@ -78,6 +78,7 @@ import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
+import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -89,17 +90,17 @@ import {
   ChevronDown,
   HeartHandshake,
   Home,
+  Lightbulb,
   ListChecks,
   LogOut,
   type LucideIcon,
+  MoveHorizontal,
   Pencil,
   Plus,
   Settings,
   SlidersHorizontal,
   Sprout,
-  SunMedium,
   Trash2,
-  Users,
 } from "lucide-react-native";
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -195,49 +196,6 @@ const TIMEZONE_OPTIONS = [
   "Australia/Sydney",
 ] as const;
 
-function deviceTimeZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-}
-
-function freeTimePhrase(now: Date) {
-  const hour = now.getHours();
-  if (hour < 12) {
-    return t("notifications.headline.morning");
-  }
-
-  if (hour < 17) {
-    return t("notifications.headline.afternoon");
-  }
-
-  return t("notifications.headline.evening");
-}
-
-type FreeTimeHeadlineBuilder = (timePhrase: string, plural: boolean) => string;
-
-const FREE_TIME_HEADLINE_VARIANTS: FreeTimeHeadlineBuilder[] = [
-  (_timePhrase, plural) =>
-    plural ? t("notifications.headline.upForItPlural") : t("notifications.headline.upForItSingle"),
-  (timePhrase) => t("notifications.headline.quietMoment", { time: timePhrase }),
-  (_timePhrase, plural) =>
-    plural
-      ? t("notifications.headline.whenMomentPlural")
-      : t("notifications.headline.whenMomentSingle"),
-  (timePhrase, plural) =>
-    plural
-      ? t("notifications.headline.spareMomentPlural", { time: timePhrase })
-      : t("notifications.headline.spareMomentSingle", { time: timePhrase }),
-];
-
-function pickFreeTimeHeadlineVariantIndex(now: Date, variantCount: number) {
-  const dayNumber = Math.floor(now.getTime() / 86_400_000);
-  return ((dayNumber % variantCount) + variantCount) % variantCount;
-}
-
-function reminderBannerHeadline(reminderCount: number, now = new Date()) {
-  const variantIndex = pickFreeTimeHeadlineVariantIndex(now, FREE_TIME_HEADLINE_VARIANTS.length);
-  return FREE_TIME_HEADLINE_VARIANTS[variantIndex](freeTimePhrase(now), reminderCount > 1);
-}
-
 type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
 
 export default function App() {
@@ -309,6 +267,7 @@ function AppBootstrap() {
           if (mounted) {
             setUser(restoredUser);
             if (restoredUser) {
+              void syncDefaultTimezone(client);
               const status = await client.getOnboardingStatus().catch(() => ({ completed: true }));
               if (mounted) {
                 setNeedsOnboarding(!status.completed);
@@ -360,6 +319,9 @@ function AppBootstrap() {
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
     setUser(signedInUser);
+    if (api) {
+      void syncDefaultTimezone(api);
+    }
     try {
       if (forceOnboarding) {
         setNeedsOnboarding(true);
@@ -1778,9 +1740,11 @@ function PromoPager({
 }
 
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
-  const [bannerReminders, setBannerReminders] = useState<ReminderResponse[]>([]);
+  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+  const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
+  const swipeHint = useSwipeHint();
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
-  const bannerReminderSetKeyRef = useRef("");
+  const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
   const {
     error,
     groups,
@@ -1798,32 +1762,24 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     [groups.needsAttention.length, groups.gettingStale.length],
   );
 
-  const updateBannerReminders = useCallback((surfaceNow: ReminderResponse[]) => {
-    const selectedReminders = selectReminderBannerItems(surfaceNow);
-    const nextKey = reminderItemIdsKey(selectedReminders);
+  const allFresh =
+    groups.lookingGood.length > 0 &&
+    groups.needsAttention.length === 0 &&
+    groups.gettingStale.length === 0;
+  const subtitle = highlight
+    ? t("home.startWith", { name: highlight.name })
+    : allFresh
+      ? t("home.allFresh.title")
+      : null;
 
-    if (nextKey === bannerReminderSetKeyRef.current) {
-      return;
+  const fetchReminders = useCallback(async () => {
+    try {
+      const reminders = await api.listReminders();
+      setHighlight(pickHighlight(reminders.surfaceNow));
+    } catch {
+      // Home still has the item list if reminder surfacing is temporarily unavailable.
     }
-
-    bannerReminderSetKeyRef.current = nextKey;
-    setBannerReminders(selectedReminders);
-  }, []);
-
-  const fetchReminders = useCallback(
-    async (options?: { force?: boolean }) => {
-      try {
-        const reminders = await api.listReminders();
-        if (options?.force) {
-          bannerReminderSetKeyRef.current = "";
-        }
-        updateBannerReminders(reminders.surfaceNow);
-      } catch {
-        // Home still has the item list if reminder surfacing is temporarily unavailable.
-      }
-    },
-    [api, updateBannerReminders],
-  );
+  }, [api]);
 
   useEffect(() => {
     fetchReminders();
@@ -1832,12 +1788,26 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     return () => clearInterval(interval);
   }, [fetchReminders]);
 
-  async function handleMarkTended(itemId: string) {
+  async function handleMarkTended(itemId: string): Promise<boolean> {
     try {
-      await markTendedItem(itemId);
-      await fetchReminders();
+      const { event, item } = await markTendedItem(itemId);
+      setUndoable({ eventId: event.id, name: item.name });
+      swipeHint.markLearned();
+      void fetchReminders();
+      return true;
     } catch (tendError) {
       Alert.alert(t("errors.item.mark"), getErrorMessage(tendError, t("errors.retry")));
+      return false;
+    }
+  }
+
+  async function handleUndo(eventId: string) {
+    setUndoable(null);
+    try {
+      await api.deleteActivity(eventId);
+      await Promise.all([loadItems(), fetchReminders()]);
+    } catch (undoError) {
+      Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));
     }
   }
 
@@ -1846,92 +1816,122 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   }
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
-      <View style={styles.pageHeader}>
-        <View style={styles.pageHeaderRow}>
-          <View style={styles.pageHeaderText}>
-            <Text style={styles.pageTitle}>{t("home.title", { name: user.displayName })}</Text>
-          </View>
+    <View style={styles.screenFrame}>
+      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
+        <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
             resizeMode="contain"
             source={require("./assets/tend-logo.png")}
             style={styles.homeLogo}
           />
+          <Text style={styles.pageTitle}>{t("home.title", { name: user.displayName })}</Text>
+          {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
         </View>
-      </View>
 
-      {error ? <AlertBox message={error} tone="error" /> : null}
-      {bannerReminders.length > 0 ? (
-        <ReminderBanner reminders={bannerReminders} onTend={handleMarkTended} />
-      ) : null}
-      {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
+        {error ? <AlertBox message={error} tone="error" /> : null}
+        {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
 
-      {!loading && items.length === 0 ? (
-        <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
-      ) : null}
-
-      {!loading && items.length > 0 ? (
-        <>
-          <LifeAreaFilter selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
-          <AttentionSection
-            key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
-            title={t("sections.needsAttention")}
-            count={groups.needsAttention.length}
-            defaultOpen={sectionDefaults.needsAttention}
-            emptyMessage={t("sections.empty.needsAttention")}
-            items={groups.needsAttention}
-            onEdit={setEditingItem}
-            onTend={handleMarkTended}
-          />
-          <AttentionSection
-            key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
-            title={t("sections.gettingStale")}
-            count={groups.gettingStale.length}
-            defaultOpen={sectionDefaults.gettingStale}
-            emptyMessage={t("sections.empty.gettingStale")}
-            items={groups.gettingStale}
-            onEdit={setEditingItem}
-            onTend={handleMarkTended}
-          />
-          <AttentionSection
-            title={t("sections.lookingGood")}
-            count={groups.lookingGood.length}
-            defaultOpen={sectionDefaults.lookingGood}
-            emptyMessage={t("sections.empty.lookingGood")}
-            items={groups.lookingGood}
-            onEdit={setEditingItem}
-            onTend={handleMarkTended}
-            subdued
-          />
-        </>
-      ) : null}
-
-      <Modal
-        animationType="slide"
-        presentationStyle="pageSheet"
-        visible={editingItem !== null}
-        onRequestClose={() => setEditingItem(null)}
-      >
-        {editingItem ? (
-          <EditItemScreen
-            api={api}
-            item={editingItem}
-            onClose={() => setEditingItem(null)}
-            onSaved={async () => {
-              setEditingItem(null);
-              await loadItems();
-              await fetchReminders();
-            }}
-            onDeleted={async () => {
-              setEditingItem(null);
-              await loadItems();
-              await fetchReminders();
-            }}
-          />
+        {!loading && items.length === 0 ? (
+          <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
         ) : null}
-      </Modal>
-    </ScreenScroll>
+
+        {!loading && items.length > 0 ? (
+          <>
+            <LifeAreaFilter items={items} selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
+            {swipeHint.visible ? (
+              <View style={styles.swipeHint}>
+                <MoveHorizontal size={16} strokeWidth={1.5} color={colors.textMuted} />
+                <Text style={styles.swipeHintText}>{t("home.swipeHint")}</Text>
+              </View>
+            ) : null}
+            <AttentionSection
+              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
+              title={t("sections.needsAttention")}
+              count={groups.needsAttention.length}
+              defaultOpen={sectionDefaults.needsAttention}
+              items={groups.needsAttention}
+              onOpen={setDetailItem}
+              onTend={handleMarkTended}
+            />
+            <AttentionSection
+              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
+              title={t("sections.gettingStale")}
+              count={groups.gettingStale.length}
+              defaultOpen={sectionDefaults.gettingStale}
+              items={groups.gettingStale}
+              onOpen={setDetailItem}
+              onTend={handleMarkTended}
+            />
+            <AttentionSection
+              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
+              title={t("sections.lookingGood")}
+              count={groups.lookingGood.length}
+              defaultOpen={sectionDefaults.lookingGood}
+              items={groups.lookingGood}
+              onOpen={setDetailItem}
+              onTend={handleMarkTended}
+            />
+          </>
+        ) : null}
+
+        <Modal
+          animationType="slide"
+          presentationStyle="pageSheet"
+          visible={detailItem !== null}
+          onRequestClose={() => setDetailItem(null)}
+        >
+          {detailItem ? (
+            <ItemDetailScreen
+              api={api}
+              item={detailItem}
+              onClose={() => setDetailItem(null)}
+              onEdit={(item) => {
+                setDetailItem(null);
+                setEditingItem(item);
+              }}
+              onChanged={async () => {
+                await loadItems();
+                await fetchReminders();
+              }}
+            />
+          ) : null}
+        </Modal>
+
+        <Modal
+          animationType="slide"
+          presentationStyle="pageSheet"
+          visible={editingItem !== null}
+          onRequestClose={() => setEditingItem(null)}
+        >
+          {editingItem ? (
+            <EditItemScreen
+              api={api}
+              item={editingItem}
+              onClose={() => setEditingItem(null)}
+              onSaved={async () => {
+                setEditingItem(null);
+                await loadItems();
+                await fetchReminders();
+              }}
+              onDeleted={async () => {
+                setEditingItem(null);
+                await loadItems();
+                await fetchReminders();
+              }}
+            />
+          ) : null}
+        </Modal>
+      </ScreenScroll>
+      {undoable ? (
+        <UndoToast
+          key={undoable.eventId}
+          message={t("items.tendedNamed", { name: undoable.name })}
+          onUndo={() => void handleUndo(undoable.eventId)}
+          onDismiss={() => setUndoable(null)}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -2158,21 +2158,18 @@ function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: 
   return (
     <ScreenScroll refreshing={refreshing} onRefresh={() => loadCheckIn(true)}>
       <View style={styles.pageHeader}>
-        <Text style={styles.pageTitle}>{t("checkIn.title")}</Text>
-        <Text style={styles.pageSubtitle}>{t("checkIn.subtitle")}</Text>
-      </View>
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={onOpenActivity}
-        style={styles.activityLinkButton}
-      >
-        <ListChecks size={18} color={colors.primary} />
-        <View style={styles.activityLinkCopy}>
-          <Text style={styles.activityLinkTitle}>{t("checkIn.openActivity")}</Text>
-          <Text style={styles.activityLinkHint}>{t("checkIn.openActivity.hint")}</Text>
+        <View style={styles.pageHeaderRow}>
+          <View style={styles.pageHeaderText}>
+            <Text style={styles.pageTitle}>{t("checkIn.title")}</Text>
+            <Text style={styles.pageSubtitle}>{t("checkIn.subtitle")}</Text>
+          </View>
+          <SecondaryButton
+            Icon={ListChecks}
+            label={t("checkIn.openActivity")}
+            onPress={onOpenActivity}
+          />
         </View>
-      </Pressable>
+      </View>
 
       <View
         accessibilityRole="tablist"
@@ -2225,41 +2222,18 @@ function CheckInSummaryContent({ summary }: { summary: CheckInSummary }) {
 
   return (
     <View style={styles.checkInStack}>
-      <Text style={styles.pageSubtitle}>{t(noteKey)}</Text>
-      <View style={styles.checkInStatsGrid}>
-        <CheckInStatCard
-          icon={<Sprout size={17} color={colors.primary} />}
-          label={t("checkIn.stat.tendingLogged.label")}
-          value={String(summary.totalTends)}
-          helper={
-            summary.tendedItemCount > 0
-              ? t("checkIn.stat.tendingLogged.helper", { count: summary.tendedItemCount })
-              : t("checkIn.stat.tendingLogged.empty")
-          }
+      <View style={styles.checkInCard}>
+        <StatRow
+          stats={[
+            { label: t("checkIn.stat.tendingLogged.label"), value: String(summary.totalTends) },
+            { label: t("checkIn.stat.careDays.label"), value: String(summary.careDays) },
+            { label: t("checkIn.stat.shared.label"), value: String(summary.sharedItemCount) },
+          ]}
         />
-        <CheckInStatCard
-          icon={<SunMedium size={17} color={colors.primary} />}
-          label={t("checkIn.stat.careDays.label")}
-          value={String(summary.careDays)}
-          helper={
-            summary.careDays > 0
-              ? t("checkIn.stat.careDays.helper")
-              : t("checkIn.stat.careDays.empty")
-          }
-        />
-        <CheckInStatCard
-          icon={<HeartHandshake size={17} color={colors.primary} />}
-          label={t("checkIn.stat.shared.label")}
-          value={String(summary.sharedItemCount)}
-          helper={
-            summary.mostTendedWith
-              ? t("checkIn.stat.shared.helper", { name: summary.mostTendedWith.displayName })
-              : t("checkIn.stat.shared.empty")
-          }
-        />
+        <Text style={styles.checkInNote}>{t(noteKey)}</Text>
       </View>
 
-      <View style={styles.settingsCard}>
+      <View style={styles.checkInCard}>
         <Text style={styles.cardTitle}>{t("checkIn.patterns.title")}</Text>
         <View style={styles.checkInPatternList}>
           <CheckInPatternRow
@@ -2313,10 +2287,10 @@ function CheckInSummaryContent({ summary }: { summary: CheckInSummary }) {
         </View>
       </View>
 
-      <View style={styles.settingsCard}>
+      <View style={styles.checkInCard}>
         <Text style={styles.cardTitle}>{t("checkIn.weekday.title")}</Text>
         <View style={styles.weekdayGrid} accessibilityLabel={t("checkIn.weekday.label")}>
-          {summary.weekdayCounts.map((entry) => (
+          {weekOrder(summary.weekdayCounts, getLocale()).map((entry) => (
             <View key={entry.weekday} style={styles.weekdayCell}>
               <View
                 style={[styles.weekdayCount, entry.count > 0 ? styles.weekdayCountActive : null]}
@@ -2341,43 +2315,24 @@ function CheckInSummaryContent({ summary }: { summary: CheckInSummary }) {
         ) : null}
       </View>
 
-      <View style={styles.settingsCard}>
+      <View style={styles.checkInCard}>
         <Text style={styles.cardTitle}>{t("checkIn.rightNow.title")}</Text>
         <View style={styles.attentionStatsRow}>
-          <AttentionStat
-            label={t("sections.needsAttention")}
-            value={summary.attentionCounts.needsAttention}
+          <StatRow
+            stats={[
+              {
+                label: t("sections.needsAttention"),
+                value: String(summary.attentionCounts.needsAttention),
+              },
+              {
+                label: t("sections.gettingStale"),
+                value: String(summary.attentionCounts.gettingStale),
+              },
+              { label: t("status.fresh"), value: String(summary.attentionCounts.fresh) },
+            ]}
           />
-          <AttentionStat
-            label={t("sections.gettingStale")}
-            value={summary.attentionCounts.gettingStale}
-          />
-          <AttentionStat label={t("status.fresh")} value={summary.attentionCounts.fresh} />
         </View>
       </View>
-    </View>
-  );
-}
-
-function CheckInStatCard({
-  helper,
-  icon,
-  label,
-  value,
-}: {
-  helper: string;
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={styles.checkInStatCard}>
-      <View style={styles.checkInStatLabelRow}>
-        {icon}
-        <Text style={styles.checkInStatLabel}>{label}</Text>
-      </View>
-      <Text style={styles.checkInStatValue}>{value}</Text>
-      <Text style={styles.metaText}>{helper}</Text>
     </View>
   );
 }
@@ -2398,18 +2353,9 @@ function CheckInPatternRow({
       <View style={styles.checkInPatternIcon}>{icon}</View>
       <View style={styles.activityText}>
         <Text style={styles.checkInPatternLabel}>{label}</Text>
-        <Text style={styles.cardTitle}>{value}</Text>
-        <Text style={styles.metaText}>{detail}</Text>
+        <Text style={styles.checkInPatternValue}>{value}</Text>
+        <Text style={styles.checkInPatternLabel}>{detail}</Text>
       </View>
-    </View>
-  );
-}
-
-function AttentionStat({ label, value }: { label: string; value: number }) {
-  return (
-    <View style={styles.attentionStat}>
-      <Text style={styles.attentionStatValue}>{value}</Text>
-      <Text style={styles.attentionStatLabel}>{label}</Text>
     </View>
   );
 }
@@ -2456,7 +2402,7 @@ function ActivityEventRow({
       <View style={[styles.activityRow, styles.activityEditRow]}>
         <View style={styles.activityEditHeader}>
           <Text style={styles.cardTitle}>{event.itemName}</Text>
-          <Text style={styles.metaText}>{formatEventDate(event.tendedAt)}</Text>
+          <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
         </View>
         <Field label={t("activity.tendedOn")}>
           <DatePickerField
@@ -2496,7 +2442,7 @@ function ActivityEventRow({
         <Text style={styles.metaText}>
           {t(event.itemType === "must" ? "type.must" : "type.want")}
         </Text>
-        <Text style={styles.metaText}>{formatEventDate(event.tendedAt)}</Text>
+        <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
       </View>
       <View style={styles.activityActions}>
         <IconButton label={t("activity.editEvent")} onPress={() => setEditing(true)}>
@@ -2505,48 +2451,6 @@ function ActivityEventRow({
         <IconButton label={t("activity.removeEvent")} onPress={onDelete}>
           <Trash2 size={18} color={colors.textMuted} />
         </IconButton>
-      </View>
-    </View>
-  );
-}
-
-function ReminderBanner({
-  reminders,
-  onTend,
-}: {
-  reminders: ReminderResponse[];
-  onTend: (id: string) => void;
-}) {
-  const hasMust = reminders.some((reminder) => reminder.type === "must");
-
-  if (reminders.length === 0) {
-    return null;
-  }
-
-  return (
-    <View style={[styles.reminderBanner, hasMust ? styles.reminderBannerMust : null]}>
-      <Text style={styles.reminderBannerTitle}>{reminderBannerHeadline(reminders.length)}</Text>
-      <View style={styles.reminderList}>
-        {reminders.map((reminder) => (
-          <View key={reminder.itemId} style={styles.reminderRow}>
-            <View style={styles.reminderText}>
-              <Text style={styles.reminderName}>{reminder.name}</Text>
-            </View>
-            <View style={styles.reminderActions}>
-              <TypeBadge type={reminder.type} />
-              {reminder.sharedWith ? (
-                <SharedWithBadge displayName={reminder.sharedWith.displayName} />
-              ) : null}
-              <TouchableOpacity
-                style={styles.markButtonCompact}
-                onPress={() => onTend(reminder.itemId)}
-              >
-                <HandsGivingIcon size={15} color={colors.inverse} />
-                <Text style={styles.markButtonText}>{t("items.markTended")}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
       </View>
     </View>
   );
@@ -2622,14 +2526,12 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
             <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
             <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showSuggestions }}
-            style={styles.secondaryButtonSmall}
+          <SecondaryButton
+            Icon={Lightbulb}
+            label={t("items.add.suggestions.button")}
+            expanded={showSuggestions}
             onPress={() => setShowSuggestions((open) => !open)}
-          >
-            <Text style={styles.secondaryButtonText}>{t("items.add.suggestions.button")}</Text>
-          </TouchableOpacity>
+          />
         </View>
       </View>
 
@@ -2637,16 +2539,19 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
         <PresetSuggestions onSelect={applyPreset} selectedPresetName={selectedPresetName} />
       ) : null}
 
-      <ItemForm
-        key={formKey}
-        values={values}
-        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-        onSubmit={saveItem}
-        submitLabel={t("items.add.save")}
-        submittingLabel={t("items.add.saving")}
-        submitting={submitting}
-        formError={error}
-      />
+      <View style={styles.settingsCard}>
+        <ItemForm
+          key={formKey}
+          values={values}
+          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+          onSubmit={saveItem}
+          submitLabel={t("items.add.save")}
+          submittingLabel={t("items.add.saving")}
+          submitting={submitting}
+          formError={error}
+          foldOptional
+        />
+      </View>
     </ScreenScroll>
   );
 }
@@ -2715,52 +2620,49 @@ function EditItemScreen({
 
   return (
     <SafeAreaView style={styles.modalScreen}>
+      <SceneBackground />
       <ScreenScroll keyboardShouldPersistTaps="handled">
         <View style={styles.pageHeader}>
           <View style={styles.pageHeaderRow}>
             <View style={styles.pageHeaderText}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={onClose}
-                style={styles.modalBackButton}
-              >
-                <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-              </Pressable>
+              <BackLink label={t("onboarding.back")} onPress={onClose} />
               <Text style={styles.pageTitle}>{t("items.edit.title")}</Text>
               <Text style={styles.pageSubtitle}>{t("items.edit.subtitle")}</Text>
             </View>
           </View>
         </View>
 
-        <ItemForm
-          key={item.id}
-          values={values}
-          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-          onSubmit={saveItem}
-          submitLabel={t("items.edit.save")}
-          submittingLabel={t("items.edit.saving")}
-          submitting={submitting}
-          formError={error}
-        />
-        {item.canDelete ? (
-          <View style={styles.deleteItemSection}>
-            <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              disabled={submitting || deleting}
-              style={[
-                styles.deleteItemButton,
-                submitting || deleting ? styles.buttonDisabled : null,
-              ]}
-              onPress={confirmDelete}
-            >
-              {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
-              <Text style={styles.deleteItemButtonText}>
-                {deleting ? t("items.delete.deleting") : t("items.delete.action")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
+        <View style={styles.settingsCard}>
+          <ItemForm
+            key={item.id}
+            values={values}
+            onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+            onSubmit={saveItem}
+            submitLabel={t("items.edit.save")}
+            submittingLabel={t("items.edit.saving")}
+            submitting={submitting}
+            formError={error}
+          />
+          {item.canDelete ? (
+            <View style={styles.deleteItemSection}>
+              <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={submitting || deleting}
+                style={[
+                  styles.deleteItemButton,
+                  submitting || deleting ? styles.buttonDisabled : null,
+                ]}
+                onPress={confirmDelete}
+              >
+                {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
+                <Text style={styles.deleteItemButtonText}>
+                  {deleting ? t("items.delete.deleting") : t("items.delete.action")}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
       </ScreenScroll>
     </SafeAreaView>
   );
@@ -2925,6 +2827,7 @@ function SettingsScreen({
     try {
       const response = await api.saveSettings({ timezone: timezone.trim() });
       setTimezone(response.settings.timezone);
+      await markTimezoneChosen();
       setSettingsMessage(t("settings.timezone.saved"));
     } catch (saveError) {
       setSettingsError(getErrorMessage(saveError, t("errors.settings.save")));
@@ -3112,22 +3015,22 @@ function AttentionSection({
   title,
   count,
   defaultOpen = true,
-  emptyMessage = t("sections.empty.needsAttention"),
   items,
-  onEdit,
+  onOpen,
   onTend,
-  subdued = false,
 }: {
   title: string;
   count: number;
   defaultOpen?: boolean;
-  emptyMessage?: string;
   items: ItemResponse[];
-  onEdit: (item: ItemResponse) => void;
-  onTend: (id: string) => void;
-  subdued?: boolean;
+  onOpen: (item: ItemResponse) => void;
+  onTend: (id: string) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+
+  if (count === 0) {
+    return null;
+  }
 
   return (
     <View style={styles.section}>
@@ -3144,98 +3047,13 @@ function AttentionSection({
         </View>
       </Pressable>
       {open ? (
-        count > 0 ? (
-          <View style={styles.listStack}>
-            {items.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                onEdit={() => onEdit(item)}
-                onTend={() => onTend(item.id)}
-                subdued={subdued}
-              />
-            ))}
-          </View>
-        ) : (
-          <Text style={styles.emptyInlineText}>{emptyMessage}</Text>
-        )
-      ) : null}
-    </View>
-  );
-}
-
-function ItemCard({
-  item,
-  onEdit,
-  onTend,
-  subdued,
-}: { item: ItemResponse; onEdit: () => void; onTend: () => void; subdued?: boolean }) {
-  const mustAttention = item.type === "must" && item.status === "needs_attention";
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={item.name}
-      accessibilityHint={t("items.edit.title")}
-      onPress={onEdit}
-      style={[
-        styles.itemCard,
-        mustAttention ? styles.mustAttentionCard : null,
-        subdued ? styles.subduedCard : null,
-      ]}
-    >
-      <Text style={styles.itemTitle}>{item.name}</Text>
-      <View style={styles.itemMetaRow}>
-        <TypeBadge type={item.type} />
-        {item.sharedWith ? <SharedWithBadge displayName={item.sharedWith.displayName} /> : null}
-        <Text style={styles.relativeTimeText}>{relativeTendedLabel(item)}</Text>
-      </View>
-      <View style={styles.itemFooter}>
-        <StatusBadge status={item.status} />
-        <TouchableOpacity style={styles.markButton} onPress={onTend}>
-          <HandsGivingIcon size={16} color={colors.inverse} />
-          <Text style={styles.markButtonText}>{t("items.markTended")}</Text>
-        </TouchableOpacity>
-      </View>
-    </Pressable>
-  );
-}
-
-function LifeAreaFilter({
-  selected,
-  onChange,
-  defaultOpen = false,
-}: {
-  selected: LifeArea | null;
-  onChange: (area: LifeArea | null) => void;
-  defaultOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-
-  return (
-    <View style={[styles.filterSection, !open ? styles.filterSectionCollapsed : null]}>
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.filterToggle}
-        onPress={() => setOpen((current) => !current)}
-      >
-        <Text style={styles.filterToggleText}>{lifeAreaFilterToggleLabel(selected)}</Text>
-      </TouchableOpacity>
-
-      {open ? (
-        <View style={[styles.chipRow, styles.filterChipRow]}>
-          <Chip
-            label={t("common.all")}
-            selected={selected === null}
-            onPress={() => onChange(null)}
-          />
-          {LIFE_AREA_ORDER.map((area) => (
-            <Chip
-              key={area}
-              label={lifeAreaLabel(area)}
-              selected={selected === area}
-              onPress={() => onChange(area)}
+        <View style={styles.listStack}>
+          {items.map((item) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              onOpen={() => onOpen(item)}
+              onTend={() => onTend(item.id)}
             />
           ))}
         </View>
@@ -3423,38 +3241,6 @@ function IconButton({
   );
 }
 
-function StatusBadge({ status }: { status: TendStatus }) {
-  const style =
-    status === "fresh"
-      ? styles.statusFresh
-      : status === "getting_stale"
-        ? styles.statusStale
-        : styles.statusAttention;
-
-  return <Text style={[styles.badge, style]}>{statusLabel(status)}</Text>;
-}
-
-function TypeBadge({ type }: { type: TendItemType }) {
-  return (
-    <Text style={[styles.badge, type === "must" ? styles.typeMust : styles.typeWant]}>
-      {type === "must" ? t("type.must") : t("type.want")}
-    </Text>
-  );
-}
-
-function SharedWithBadge({ displayName }: { displayName: string }) {
-  const label = t("items.sharedWith", { name: displayName });
-
-  return (
-    <View accessibilityLabel={label} style={styles.sharedWithBadge}>
-      <Users size={12} color={colors.shared} />
-      <Text numberOfLines={1} style={styles.sharedWithBadgeText}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }) {
   return (
     <View style={[styles.alertBox, tone === "error" ? styles.alertError : styles.alertInfo]}>
@@ -3523,30 +3309,6 @@ function KeyboardAwareScreen({ children }: { children: ReactNode }) {
   );
 }
 
-function relativeTendedLabel(item: ItemResponse) {
-  return formatRelativeFromDays(item.daysSinceLastTended);
-}
-
-function statusLabel(status: TendStatus) {
-  if (status === "fresh") {
-    return t("status.fresh");
-  }
-
-  if (status === "getting_stale") {
-    return t("status.gettingStale");
-  }
-
-  return t("status.needsAttention");
-}
-
-function formatEventDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
 const styles = StyleSheet.create({
   root: {
     backgroundColor: colors.bg,
@@ -3581,12 +3343,6 @@ const styles = StyleSheet.create({
   screenContent: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
-  },
-  centeredScreen: {
-    alignItems: "center",
-    backgroundColor: colors.bg,
-    flex: 1,
-    justifyContent: "center",
   },
   bootScreen: {
     alignItems: "center",
@@ -3689,6 +3445,42 @@ const styles = StyleSheet.create({
   pageHeader: {
     marginBottom: spacing.xl,
   },
+  swipeHint: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  swipeHintText: {
+    color: colors.textMuted,
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  checkInCard: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    ...thoughtRadius,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  checkInNote: {
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    textAlign: "center",
+  },
+  checkInPatternValue: {
+    color: colors.text,
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 24,
+  },
   pageHeaderRow: {
     alignItems: "center",
     flexDirection: "row",
@@ -3701,6 +3493,7 @@ const styles = StyleSheet.create({
   },
   homeLogo: {
     height: 24,
+    marginBottom: spacing.md,
     width: 82,
   },
   pageTitle: {
@@ -3716,43 +3509,15 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: spacing.xs,
   },
-  activityLinkButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  activityLinkCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  activityLinkTitle: {
-    color: colors.text,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
-  },
-  activityLinkHint: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: spacing.xs,
-  },
   section: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.lg,
   },
   sectionHeaderButton: {
     alignItems: "center",
     flexDirection: "row",
     gap: spacing.sm,
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
+    minHeight: 44,
   },
   sectionHeader: {
     alignItems: "center",
@@ -3764,11 +3529,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 22,
+    lineHeight: 28,
   },
   sectionCount: {
-    backgroundColor: colors.muted,
+    backgroundColor: colors.card,
     borderRadius: radius.round,
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
@@ -3784,222 +3549,18 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "180deg" }],
   },
   listStack: {
-    gap: spacing.md,
-  },
-  reminderBanner: {
-    backgroundColor: colors.staleBg,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-    padding: spacing.lg,
-  },
-  reminderBannerMust: {
-    borderColor: colors.mustBorder,
-  },
-  reminderBannerTitle: {
-    color: colors.text,
-    fontFamily: fonts.display,
-    fontSize: 19,
-    lineHeight: 25,
-  },
-  reminderList: {
-    gap: spacing.sm,
-  },
-  reminderRow: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    gap: spacing.md,
-    padding: spacing.md,
-  },
-  reminderText: {
-    gap: spacing.xs,
-  },
-  reminderName: {
-    color: colors.text,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 15,
-    lineHeight: 21,
-  },
-  reminderActions: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    justifyContent: "flex-start",
-  },
-  itemCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    ...thoughtRadius,
-    borderWidth: 1,
-    padding: spacing.lg,
-  },
-  mustAttentionCard: {
-    borderLeftColor: colors.mustBorder,
-    borderLeftWidth: 4,
-  },
-  subduedCard: {
-    opacity: 0.85,
-  },
-  itemTitle: {
-    color: colors.text,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 18,
-    lineHeight: 24,
-  },
-  itemMetaRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  relativeTimeText: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
+    gap: 10,
   },
   cardTitle: {
     color: colors.text,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  badge: {
-    alignSelf: "flex-start",
-    borderRadius: radius.sm,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    overflow: "hidden",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  statusFresh: {
-    backgroundColor: colors.freshBg,
-    color: colors.fresh,
-  },
-  statusStale: {
-    backgroundColor: colors.staleBg,
-    color: colors.stale,
-  },
-  statusAttention: {
-    backgroundColor: colors.attentionBg,
-    color: colors.attention,
-  },
-  typeMust: {
-    backgroundColor: colors.mustBg,
-    color: colors.must,
-  },
-  typeWant: {
-    backgroundColor: colors.wantBg,
-    color: colors.want,
-  },
-  sharedWithBadge: {
-    alignItems: "center",
-    alignSelf: "flex-start",
-    backgroundColor: colors.sharedBg,
-    borderColor: colors.sharedBorder,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: spacing.xs,
-    maxWidth: "100%",
-    overflow: "hidden",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  sharedWithBadgeText: {
-    color: colors.shared,
-    flexShrink: 1,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  itemFooter: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: spacing.lg,
-  },
-  markButton: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    flexDirection: "row",
-    gap: spacing.xs,
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-  },
-  markButtonCompact: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    flexDirection: "row",
-    gap: spacing.xs,
-    marginLeft: "auto",
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-  },
-  markButtonText: {
-    color: colors.inverse,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 13,
-  },
-  emptyInlineText: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
-  filterSection: {
-    marginBottom: spacing.lg,
-  },
-  filterSectionCollapsed: {
-    marginBottom: spacing.xl,
-  },
-  filterToggle: {
-    alignSelf: "flex-start",
-    ...dewSoft,
-    borderRadius: radius.chip,
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  filterToggleText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 14,
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 26,
   },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-  },
-  filterChipRow: {
-    paddingTop: spacing.md,
-  },
-  chip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.sage,
-  },
-  chipText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  chipTextSelected: {
-    color: colors.primaryPressed,
-    fontFamily: fonts.bodySemibold,
   },
   field: {
     gap: spacing.sm,
@@ -4083,10 +3644,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fonts.bodySemibold,
   },
-  inputInset: {
-    marginTop: spacing.sm,
-    width: 120,
-  },
   segmented: {
     backgroundColor: colors.muted,
     borderRadius: radius.md,
@@ -4109,19 +3666,6 @@ const styles = StyleSheet.create({
   },
   segmentTextSelected: {
     color: colors.primary,
-  },
-  primaryButton: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    minHeight: 50,
-    justifyContent: "center",
-    paddingHorizontal: spacing.lg,
-  },
-  primaryButtonText: {
-    color: colors.inverse,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 15,
   },
   secondaryButtonSmall: {
     alignItems: "center",
@@ -4376,18 +3920,22 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   periodRow: {
+    ...dewSoft,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.chip,
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginBottom: spacing.md,
+    gap: spacing.xs,
+    marginBottom: spacing.lg,
+    padding: spacing.xs,
   },
   periodChip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    minHeight: 44,
+    alignItems: "center",
+    borderColor: "transparent",
+    borderRadius: 14,
+    borderWidth: 1,
+    flex: 1,
     justifyContent: "center",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
   },
   periodChipSelected: {
     backgroundColor: colors.primaryMuted,
@@ -4401,54 +3949,24 @@ const styles = StyleSheet.create({
   periodChipTextSelected: {
     color: colors.primaryPressed,
   },
-  checkInStatsGrid: {
-    gap: spacing.md,
-  },
-  checkInStatCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    ...thoughtRadius,
-    borderWidth: 1,
-    padding: spacing.lg,
-  },
-  checkInStatLabelRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  checkInStatLabel: {
-    color: colors.primary,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 14,
-  },
-  checkInStatValue: {
-    color: colors.text,
-    fontFamily: fonts.display,
-    fontSize: 40,
-    lineHeight: 46,
-    marginTop: spacing.sm,
-  },
   checkInPatternList: {
-    gap: spacing.md,
     marginTop: spacing.md,
   },
   checkInPatternRow: {
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
-    ...thoughtRadius,
-    borderWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
     flexDirection: "row",
     gap: spacing.md,
-    padding: spacing.md,
+    paddingVertical: spacing.md,
   },
   checkInPatternIcon: {
     paddingTop: spacing.xs,
   },
   checkInPatternLabel: {
     color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
+    fontFamily: fonts.body,
     fontSize: 12,
-    marginBottom: spacing.xs,
+    lineHeight: 18,
   },
   weekdayGrid: {
     flexDirection: "row",
@@ -4491,25 +4009,6 @@ const styles = StyleSheet.create({
   attentionStatsRow: {
     gap: spacing.sm,
     marginTop: spacing.md,
-  },
-  attentionStat: {
-    backgroundColor: colors.muted,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    padding: spacing.md,
-  },
-  attentionStatValue: {
-    color: colors.text,
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
-  },
-  attentionStatLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 13,
-    marginTop: spacing.xs,
   },
   signOutButton: {
     alignItems: "center",

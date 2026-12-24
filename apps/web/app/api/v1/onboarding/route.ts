@@ -2,7 +2,12 @@ import { jsonData, jsonError } from "@/lib/api";
 import { isErrorResponse, requireUser } from "@/lib/auth/require-user";
 import { getDb } from "@/lib/db";
 import { completeOnboardingSchema, formatZodError } from "@/lib/onboarding/validation";
-import { completeOnboarding, getUserSettings, isOnboardingComplete } from "@tend/db";
+import {
+  completeOnboarding,
+  getUserSettings,
+  isOnboardingComplete,
+  updateUserTimezone,
+} from "@tend/db";
 
 export const runtime = "nodejs";
 
@@ -38,7 +43,11 @@ export async function PUT(request: Request) {
     return jsonError(formatZodError(parsed.error), 400);
   }
 
-  const settings = await completeOnboarding(getDb(), userOrError.id);
+  const database = getDb();
+  if (parsed.data.timezone) {
+    await updateUserTimezone(database, userOrError.id, parsed.data.timezone);
+  }
+  const settings = await completeOnboarding(database, userOrError.id);
 
   return jsonData({
     completed: true,

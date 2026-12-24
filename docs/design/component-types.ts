@@ -111,12 +111,11 @@ export interface TendItemCardProps {
   name: string;
   type: TendItemType;
   status: TendStatus;
-  lastTendedAt: Date | string | null;
+  daysSinceLastTended: number | null;
   rhythmDays: number;
   lifeArea?: LifeArea | null;
-  onTend?: (id: string) => void;
-  onClick?: (id: string) => void;
-  loading?: boolean;
+  sharedWith?: { displayName: string } | null;
+  onTend: (id: string) => Promise<boolean>;
 }
 
 export interface AttentionSectionProps {
@@ -128,7 +127,7 @@ export interface AttentionSectionProps {
 
 export interface MarkTendedButtonProps {
   itemId: string;
-  onTend: (id: string) => Promise<void>;
+  onTend: (id: string) => Promise<boolean | undefined>;
   size?: "sm" | "default" | "lg";
   className?: string;
 }
@@ -140,9 +139,9 @@ export interface LifeAreaChipProps {
 }
 
 export interface LifeAreaFilterProps {
+  areas: LifeArea[];
   selected: LifeArea | null;
   onChange: (area: LifeArea | null) => void;
-  defaultOpen?: boolean;
 }
 
 export interface PresetCardProps {
@@ -152,15 +151,15 @@ export interface PresetCardProps {
   onSelect: () => void;
 }
 
-export interface ReminderBannerProps {
-  reminders: Array<{
-    itemId: string;
-    name: string;
-    type: TendItemType;
-    copy: string;
-  }>;
-  onTend: (id: string) => void;
-  onDismiss?: () => void;
+export interface SwipeToTendProps {
+  onTend: () => Promise<boolean>;
+  children: React.ReactNode;
+}
+
+export interface UndoToastProps {
+  message: string;
+  onUndo: () => void;
+  onDismiss: () => void;
 }
 
 export interface EmptyStateProps {

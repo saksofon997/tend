@@ -5,10 +5,12 @@ import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { PresetSuggestions } from "@/components/tend/preset-suggestions";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/client";
 import { dateInputToIso, todayDateInputValue } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
 import type { TendPreset } from "@tend/domain";
+import { Lightbulb } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -90,7 +92,7 @@ export function AddItemForm({ user }: AddItemFormProps) {
   }
 
   return (
-    <AppShell user={user} activePath="/">
+    <AppShell user={user} activePath="/items/new">
       <PageHeader
         title={t("items.add.title")}
         subtitle={t("items.add.subtitle")}
@@ -98,12 +100,11 @@ export function AddItemForm({ user }: AddItemFormProps) {
           <Button
             type="button"
             variant="secondary"
-            size="sm"
-            className="text-[var(--tend-text-muted)] hover:text-foreground"
             aria-expanded={showSuggestions}
             aria-controls={suggestionsId}
             onClick={() => setShowSuggestions((open) => !open)}
           >
+            <Lightbulb className="size-4" strokeWidth={1.5} aria-hidden />
             {t("items.add.suggestions.button")}
           </Button>
         }
@@ -123,15 +124,17 @@ export function AddItemForm({ user }: AddItemFormProps) {
           </div>
         </div>
       </div>
-      <ItemForm
-        key={formKey}
-        initial={draft}
-        onSubmit={handleSubmit}
-        onCancel={() => router.push("/")}
-        submitLabel={t("items.add.save")}
-        error={error}
-        submitting={submitting}
-      />
+      <Card className="p-4 sm:p-6">
+        <ItemForm
+          key={formKey}
+          initial={draft}
+          onSubmit={handleSubmit}
+          foldOptional
+          submitLabel={t("items.add.save")}
+          error={error}
+          submitting={submitting}
+        />
+      </Card>
     </AppShell>
   );
 }

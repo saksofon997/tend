@@ -58,6 +58,7 @@ Compute reminders for items that could use attention, using domain eligibility r
 **Notes**
 
 - Fresh items are excluded.
+- Order: `visibility: "now"` first, then status, then how late each item is for its own rhythm. Musts get a head start, so a want leads only when it has drifted clearly further.
 - Musts needing attention always have `visibility: "now"` so attention banners can surface them.
 - Wants outside availability windows have `visibility: "next_window"` and are omitted from `surfaceNow`.
 - Notification clients should still defer scheduled notifications until `nextWindowAt` when `inAvailabilityWindow` is false.

@@ -113,7 +113,7 @@ Status communicates drift, not failure. Wants never look "broken."
 | Getting stale | `--tend-status-stale` | `--tend-status-stale-bg` | Past half rhythm, within full rhythm |
 | Needs attention | `--tend-status-attention` | `--tend-status-attention-bg` | Past full rhythm |
 
-**Must + needs attention:** Use status colors *plus* a left border accent in `--tend-type-must-border` (4px). This is the strongest emphasis in the app — still not red.
+**Must + needs attention:** Tint the whole card with `--tend-type-must-bg`, keep the normal 1px border, and let the Must badge say the rest. No side stripes on any card. This is the strongest emphasis in the app, and still not red.
 
 ### Type colors
 
@@ -122,7 +122,17 @@ Status communicates drift, not failure. Wants never look "broken."
 | Want | `--tend-type-want` | `--tend-type-want-bg` | `--tend-type-want-border` |
 | Must | `--tend-type-must` | `--tend-type-must-bg` | `--tend-type-must-border` |
 
-Must items sort above wants when both need attention. Visual weight follows that rule.
+### What comes first
+
+One rule orders home and picks the item named under the greeting (`attentionPriority` in `@tend/domain`):
+
+1. Status first: needs attention, then getting stale, then looking good.
+2. Within a status, how late something is **for its own rhythm**: `days past rhythm / (rhythm + 3)`. Two weeks late on a weekly tend counts for more than two weeks late on a yearly one.
+3. Musts get a head start of 0.5. Want lateness stops counting at 1.
+
+So a must normally leads. A want leads when it has clearly drifted and the must only just came due. A must that is truly late always leads. Something never tended counts as a full 1.
+
+Phone notifications keep their own stricter order, in `docs/api/notifications.md`.
 
 ### Life area chips (optional filter)
 
@@ -204,7 +214,7 @@ Subtle and functional. No bounce, no confetti.
 | Card hover bg | 200ms | `--tend-ease` |
 | Section expand | 200ms | `--tend-ease` |
 | Compact header fold | 200ms | `--tend-ease` |
-| Mark tended success | 320ms | opacity fade on card (optional) |
+| Swipe to tend | 240ms out, 180ms close | `--tend-ease`; follows the finger while dragging |
 
 Honor `prefers-reduced-motion: reduce` — tokens zero out durations.
 
@@ -248,6 +258,8 @@ Maps to routes in `docs/pre-alpha-development-plan.md`.
 ### Home (`/`)
 
 ```
+Greeting + one thing to start with
+LifeAreaFilter chips
 ─────────────────────────────────────
 Needs attention          [count]
   TendItemCard × n
@@ -256,9 +268,6 @@ Getting stale            [count]
 Looking good             [count]
   TendItemCard × n (collapsed by default if >3)
 ─────────────────────────────────────
-ReminderBanner (if eligible)
-LifeAreaFilter chips
-FAB or header "Add" → /items/new
 ```
 
 ### Item detail (`/items/[id]`)

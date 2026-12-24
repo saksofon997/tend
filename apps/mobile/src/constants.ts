@@ -37,13 +37,13 @@ export const LIFE_AREA_LABELS: Record<LifeArea, string> = {
 };
 
 export const RHYTHM_OPTIONS = [
-  { label: "Daily", days: 1 },
-  { label: "Weekly", days: 7 },
-  { label: "Every 2 weeks", days: 14 },
-  { label: "Monthly", days: 30 },
+  { labelKey: "items.add.rhythm.daily", days: 1 },
+  { labelKey: "items.add.rhythm.weekly", days: 7 },
+  { labelKey: "items.add.rhythm.everyTwoWeeks", days: 14 },
+  { labelKey: "items.add.rhythm.monthly", days: 30 },
 ] as const;
 
-export type RhythmOption = { label: string; days: number };
+export type RhythmOption = (typeof RHYTHM_OPTIONS)[number];
 
 export function isPresetRhythm(
   days: number,

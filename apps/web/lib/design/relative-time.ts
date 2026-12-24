@@ -1,10 +1,11 @@
 import type { Locale } from "@/lib/i18n/dictionaries";
+import { serbianDayForms } from "@tend/domain";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const DATE_LOCALES: Record<Locale, string> = {
   en: "en-US",
-  sr: "sr-RS",
+  sr: "sr-Latn-RS",
 };
 
 interface RelativeFormatOptions {
@@ -57,14 +58,34 @@ export function formatRelativeFromDays(
   }
 
   if (prefix) {
-    return locale === "sr" ? `${prefix} pre ${daysSince} dana` : `${prefix} ${daysSince} days ago`;
+    return locale === "sr"
+      ? `${prefix} pre ${daysSince} ${serbianDayForms(daysSince).dana}`
+      : `${prefix} ${daysSince} days ago`;
   }
 
   if (locale === "sr") {
-    return `Poslednji put pobrinuto pre ${daysSince} dana`;
+    return `Poslednji put pobrinuto pre ${daysSince} ${serbianDayForms(daysSince).dana}`;
   }
 
   return `Last tended ${daysSince} days ago`;
+}
+
+/** For rows where a clock icon already says "last tended". */
+export function formatRelativeShort(daysSince: number | null, locale: Locale = "en"): string {
+  const sr = locale === "sr";
+  if (daysSince === null) {
+    return sr ? "Još nije" : "Not yet";
+  }
+
+  if (daysSince === 0) {
+    return sr ? "Danas" : "Today";
+  }
+
+  if (daysSince === 1) {
+    return sr ? "Juče" : "Yesterday";
+  }
+
+  return sr ? `Pre ${daysSince} ${serbianDayForms(daysSince).dana}` : `${daysSince} days ago`;
 }
 
 export function formatRelativeTended(
@@ -84,21 +105,26 @@ export function formatRelativeTended(
   return formatRelativeFromDays(days, options);
 }
 
-export function formatRhythm(days: number): string {
+export function formatRhythm(days: number, locale: Locale = "en"): string {
   if (days === 1) {
-    return "Every day";
+    return locale === "sr" ? "Svaki dan" : "Every day";
   }
 
   if (days === 7) {
-    return "Every 7 days";
+    return locale === "sr" ? "Na svakih 7 dana" : "Every 7 days";
   }
 
   if (days === 14) {
-    return "Every 2 weeks";
+    return locale === "sr" ? "Na svake 2 nedelje" : "Every 2 weeks";
   }
 
   if (days === 30) {
-    return "Every month";
+    return locale === "sr" ? "Jednom mesečno" : "Every month";
+  }
+
+  if (locale === "sr") {
+    const { svaki, dana } = serbianDayForms(days);
+    return `Na ${svaki} ${days} ${dana}`;
   }
 
   return `Every ${days} days`;
@@ -121,4 +147,15 @@ export function formatDatePickerLabel(value: string, locale: Locale = "en"): str
     month: "short",
     day: "numeric",
   });
+}
+
+export function formatDateInSentence(value: string, locale: Locale = "en"): string {
+  return formatDatePickerLabel(value, locale).replace(/\.$/, "");
+}
+
+export function formatCalendarMonthLabel(date: Date, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(DATE_LOCALES[locale], {
+    month: "long",
+    year: "numeric",
+  }).format(date);
 }

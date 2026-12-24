@@ -2,6 +2,7 @@ import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import type { ActivityListParams } from "@utils/activitySearch";
+import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -117,13 +118,5 @@ function weekLabel(start: Date) {
     return t("activity.group.lastWeek");
   }
 
-  return t("activity.group.weekOf", { date: formatEventDate(start.toISOString()) });
-}
-
-function formatEventDate(iso: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(iso));
+  return t("activity.group.weekOf", { date: formatDateInSentence(start.toISOString()) });
 }

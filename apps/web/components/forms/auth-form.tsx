@@ -107,7 +107,7 @@ export function AuthForm({ mode, onSubmit }: AuthFormProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
           {isRegister ? (
             <FormField
               id="displayName"

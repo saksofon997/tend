@@ -1,10 +1,12 @@
 import { LIFE_AREA_ORDER } from "@/constants";
-import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
+import { colors, fonts, radius, spacing } from "@/theme";
+import { Chip } from "@components/chip";
+import { lifeAreaIcon } from "@components/life-area-icon";
 import { lifeAreaLabel, t } from "@i18n";
 import { PRESETS_BY_AREA } from "@tend/domain";
 import type { LifeArea, TendPreset } from "@tend/domain";
 import { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 interface PresetSuggestionsProps {
   onSelect: (preset: TendPreset) => void;
@@ -19,42 +21,32 @@ export function PresetSuggestions({ onSelect, selectedPresetName }: PresetSugges
     <View accessibilityLabel={t("items.add.suggestions.label")} style={styles.container}>
       <Text style={styles.hint}>{t("items.add.suggestions.hint")}</Text>
 
-      <View style={styles.chipRow}>
+      <ScrollView
+        horizontal
+        contentContainerStyle={styles.areaRowContent}
+        showsHorizontalScrollIndicator={false}
+        style={styles.areaRow}
+      >
         {LIFE_AREA_ORDER.map((area) => (
-          <TouchableOpacity
+          <Chip
             key={area}
-            accessibilityRole="button"
-            accessibilityState={{ selected: selectedArea === area }}
-            style={[styles.chip, selectedArea === area ? styles.chipSelected : null]}
+            label={lifeAreaLabel(area)}
+            Icon={lifeAreaIcon(area)}
+            selected={selectedArea === area}
             onPress={() => setSelectedArea(area)}
-          >
-            <Text style={[styles.chipText, selectedArea === area ? styles.chipTextSelected : null]}>
-              {lifeAreaLabel(area)}
-            </Text>
-          </TouchableOpacity>
+          />
         ))}
-      </View>
+      </ScrollView>
 
       <View style={styles.chipRow}>
-        {presets.map((preset) => {
-          const isSelected = selectedPresetName === preset.name;
-
-          return (
-            <TouchableOpacity
-              key={preset.name}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              style={[styles.presetChip, isSelected ? styles.presetChipSelected : null]}
-              onPress={() => onSelect(preset)}
-            >
-              <Text
-                style={[styles.presetChipText, isSelected ? styles.presetChipTextSelected : null]}
-              >
-                {preset.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        {presets.map((preset) => (
+          <Chip
+            key={preset.name}
+            label={preset.name}
+            selected={selectedPresetName === preset.name}
+            onPress={() => onSelect(preset)}
+          />
+        ))}
       </View>
     </View>
   );
@@ -76,51 +68,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
+  areaRow: {
+    flexGrow: 0,
+    marginHorizontal: -spacing.lg,
+  },
+  areaRowContent: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-  },
-  chip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.sage,
-  },
-  chipText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  chipTextSelected: {
-    color: colors.primaryPressed,
-    fontFamily: fonts.bodySemibold,
-  },
-  presetChip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  presetChipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.sage,
-  },
-  presetChipText: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 13,
-  },
-  presetChipTextSelected: {
-    color: colors.primaryPressed,
-    fontFamily: fonts.bodyMedium,
   },
 });

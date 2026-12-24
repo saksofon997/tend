@@ -7,17 +7,15 @@ import {
   APP_SHELL_USER_MENU_SLOT_CLASS,
   NAV_ITEMS,
 } from "@/components/layout/app-shell";
+import { BOTTOM_NAV_ITEMS } from "@/components/layout/bottom-nav";
 
 describe("AppShell responsive header layout", () => {
-  it("keeps the account menu pinned to the right before the nav wraps below", () => {
-    expect(APP_SHELL_HEADER_ROW_CLASS).toContain("flex-wrap");
-    expect(APP_SHELL_HEADER_ROW_CLASS).toContain("md:flex-nowrap");
-    expect(APP_SHELL_NAV_CLASS).toContain("order-3");
-    expect(APP_SHELL_NAV_CLASS).toContain("w-full");
-    expect(APP_SHELL_NAV_CLASS).toContain("md:order-none");
-    expect(APP_SHELL_NAV_CLASS).toContain("md:w-auto");
-    expect(APP_SHELL_USER_MENU_SLOT_CLASS).toContain("ml-auto");
-    expect(APP_SHELL_USER_MENU_SLOT_CLASS).toContain("shrink-0");
+  it("leaves navigation to the bottom bar on phones", () => {
+    expect(APP_SHELL_NAV_CLASS.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
+    expect(APP_SHELL_USER_MENU_SLOT_CLASS.split(" ")).toEqual(
+      expect.arrayContaining(["hidden", "md:flex", "shrink-0"]),
+    );
+    expect(APP_SHELL_HEADER_ROW_CLASS).not.toContain("flex-wrap");
   });
 
   it("slides the compact header off-screen while scrolling down", () => {
@@ -28,7 +26,7 @@ describe("AppShell responsive header layout", () => {
     expect(APP_SHELL_HEADER_COLLAPSED_CLASS).toContain("pointer-events-none");
   });
 
-  it("puts Reflections in primary nav and keeps History for desktop", () => {
+  it("offers every section in the desktop header", () => {
     expect(NAV_ITEMS.map((item) => item.href)).toEqual([
       "/",
       "/check-in",
@@ -36,7 +34,15 @@ describe("AppShell responsive header layout", () => {
       "/history",
       "/settings/availability",
     ]);
-    const history = NAV_ITEMS.find((item) => item.href === "/history");
-    expect(history && "hideOnMobile" in history && history.hideOnMobile).toBe(true);
+  });
+
+  it("mirrors the app's tab bar on phones", () => {
+    expect(BOTTOM_NAV_ITEMS.map((item) => item.href)).toEqual([
+      "/",
+      "/reflections",
+      "/items/new",
+      "/check-in",
+      "/settings",
+    ]);
   });
 });

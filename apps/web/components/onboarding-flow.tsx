@@ -13,6 +13,7 @@ import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import { LIFE_AREA_ORDER, dateInputToIso, todayDateInputValue } from "@/lib/onboarding/constants";
 import { ONBOARDING_PROMO_SLIDES } from "@/lib/onboarding/promo-slides";
 import { ONBOARDING_STEP_NUMBERS, ONBOARDING_TOTAL_STEPS } from "@/lib/onboarding/steps";
+import { browserTimeZone } from "@/lib/users/browser-timezone";
 import { cn } from "@/lib/utils";
 import { PRESETS_BY_AREA } from "@tend/domain";
 import type { LifeArea, TendItemType, TendPreset } from "@tend/domain";
@@ -64,7 +65,7 @@ export function OnboardingFlow() {
     const response = await fetch("/api/v1/onboarding", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completed: true }),
+      body: JSON.stringify({ completed: true, timezone: browserTimeZone() }),
     });
 
     if (!response.ok) {

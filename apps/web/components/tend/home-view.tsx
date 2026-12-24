@@ -5,8 +5,9 @@ import { PageHeader } from "@/components/layout/page-header";
 import { AttentionSection } from "@/components/tend/attention-section";
 import { EmptyState, EmptyStatePreset } from "@/components/tend/empty-state";
 import { LifeAreaFilter } from "@/components/tend/life-area-filter";
-import { ReminderBanner } from "@/components/tend/reminder-banner";
+import { SwipeHint } from "@/components/tend/swipe-hint";
 import { TendItemCard } from "@/components/tend/tend-item-card";
+import { UndoToast } from "@/components/tend/undo-toast";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,14 +17,21 @@ import {
   shouldShowAllFreshBanner,
 } from "@/lib/design/home-groups";
 import { useI18n } from "@/lib/i18n/client";
-import type { ItemResponse } from "@/lib/items/serialize";
+import type { ItemResponse, TendEventResponse } from "@/lib/items/serialize";
+import { LIFE_AREA_ORDER } from "@/lib/onboarding/constants";
 import { REMINDER_POLL_MS } from "@/lib/reminders/polling";
 import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
-import { reminderItemIdsKey, selectReminderBannerItems } from "@/lib/reminders/surface-reminders";
-import type { LifeArea } from "@tend/domain";
+import { pickHighlight } from "@/lib/reminders/surface-reminders";
+import { type LifeArea, lifeAreasInUse } from "@tend/domain";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+interface Undoable {
+  eventId: string;
+  name: string;
+}
 
 interface HomeViewProps {
   user: { displayName: string };
@@ -34,23 +42,10 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
   const router = useRouter();
   const { t } = useI18n();
   const [items, setItems] = useState(initialItems);
-  const [bannerReminders, setBannerReminders] = useState<ReminderResponse[]>([]);
-  const bannerReminderSetKeyRef = useRef("");
-
+  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+  const [undoable, setUndoable] = useState<Undoable | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
   const [tendError, setTendError] = useState<string | null>(null);
-
-  const updateBannerReminders = useCallback((surfaceNow: ReminderResponse[]) => {
-    const selectedReminders = selectReminderBannerItems(surfaceNow);
-    const nextKey = reminderItemIdsKey(selectedReminders);
-
-    if (nextKey === bannerReminderSetKeyRef.current) {
-      return;
-    }
-
-    bannerReminderSetKeyRef.current = nextKey;
-    setBannerReminders(selectedReminders);
-  }, []);
 
   const fetchReminders = useCallback(async () => {
     const response = await fetch("/api/v1/reminders");
@@ -60,8 +55,8 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     }
 
     const body = (await response.json()) as RemindersApiResponse;
-    updateBannerReminders(body.surfaceNow);
-  }, [updateBannerReminders]);
+    setHighlight(pickHighlight(body.surfaceNow));
+  }, []);
 
   useEffect(() => {
     fetchReminders();
@@ -84,23 +79,53 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     [groups.needsAttention.length, groups.gettingStale.length],
   );
 
-  async function handleTend(itemId: string) {
+  const lifeAreas = useMemo(() => lifeAreasInUse(items, LIFE_AREA_ORDER), [items]);
+  const subtitle = highlight
+    ? t("home.startWith", { name: highlight.name })
+    : shouldShowAllFreshBanner(groups)
+      ? t("home.allFresh.title")
+      : undefined;
+
+  function replaceItem(next: ItemResponse) {
+    setItems((current) => current.map((item) => (item.id === next.id ? next : item)));
+  }
+
+  async function handleTend(itemId: string): Promise<boolean> {
     setTendError(null);
 
     const response = await fetch(`/api/v1/items/${itemId}/tend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
-    });
+    }).catch(() => null);
 
-    if (!response.ok) {
+    if (!response?.ok) {
       setTendError(t("errors.item.mark"));
+      return false;
+    }
+
+    const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
+    replaceItem(body.item);
+    setUndoable({ eventId: body.event.id, name: body.item.name });
+    void fetchReminders();
+    router.refresh();
+    return true;
+  }
+
+  async function handleUndo({ eventId }: Undoable) {
+    setUndoable(null);
+    const response = await fetch(`/api/v1/activity/${eventId}`, { method: "DELETE" }).catch(
+      () => null,
+    );
+
+    if (!response?.ok) {
+      setTendError(t("errors.item.undo"));
       return;
     }
 
     const body = (await response.json()) as { item: ItemResponse };
-    setItems((current) => current.map((item) => (item.id === itemId ? body.item : item)));
-    await fetchReminders();
+    replaceItem(body.item);
+    void fetchReminders();
     router.refresh();
   }
 
@@ -112,13 +137,11 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
         name={item.name}
         type={item.type}
         status={item.status}
-        lastTendedAt={item.lastTendedAt}
         daysSinceLastTended={item.daysSinceLastTended}
         rhythmDays={item.rhythmDays}
         lifeArea={item.lifeArea}
         sharedWith={item.sharedWith}
         onTend={handleTend}
-        subdued={item.status === "fresh"}
       />
     );
   }
@@ -127,9 +150,13 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     <AppShell user={user} activePath="/">
       <PageHeader
         title={t("home.title", { name: user.displayName })}
+        subtitle={subtitle}
         action={
-          <Button asChild>
-            <Link href="/items/new">{t("home.addItem")}</Link>
+          <Button asChild className="hidden md:inline-flex">
+            <Link href="/items/new">
+              <Plus className="size-4" strokeWidth={1.75} aria-hidden />
+              {t("home.addItem")}
+            </Link>
           </Button>
         }
       />
@@ -138,10 +165,6 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
         <Alert variant="error" className="mb-6">
           {tendError}
         </Alert>
-      ) : null}
-
-      {bannerReminders.length > 0 ? (
-        <ReminderBanner reminders={bannerReminders} onTend={handleTend} />
       ) : null}
 
       {items.length === 0 ? (
@@ -155,7 +178,11 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
         />
       ) : filteredItems.length === 0 ? (
         <>
-          <LifeAreaFilter selected={lifeAreaFilter} onChange={setLifeAreaFilter} defaultOpen />
+          <LifeAreaFilter
+            areas={lifeAreas}
+            selected={lifeAreaFilter}
+            onChange={setLifeAreaFilter}
+          />
           <EmptyState
             title={t("home.areaEmpty.title")}
             description={t("home.areaEmpty.body")}
@@ -168,18 +195,18 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
         </>
       ) : (
         <>
-          <LifeAreaFilter selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
-
-          {shouldShowAllFreshBanner(groups) ? (
-            <EmptyStatePreset preset="all-fresh" className="mb-8" />
-          ) : null}
+          <LifeAreaFilter
+            areas={lifeAreas}
+            selected={lifeAreaFilter}
+            onChange={setLifeAreaFilter}
+          />
+          <SwipeHint />
 
           <AttentionSection
             key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
             title={t("sections.needsAttention")}
             count={groups.needsAttention.length}
             defaultOpen={sectionDefaults.needsAttention}
-            emptyMessage={t("sections.empty.needsAttention")}
           >
             {groups.needsAttention.map(renderItemCard)}
           </AttentionSection>
@@ -189,21 +216,28 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
             title={t("sections.gettingStale")}
             count={groups.gettingStale.length}
             defaultOpen={sectionDefaults.gettingStale}
-            emptyMessage={t("sections.empty.gettingStale")}
           >
             {groups.gettingStale.map(renderItemCard)}
           </AttentionSection>
 
           <AttentionSection
+            key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
             title={t("sections.lookingGood")}
             count={groups.lookingGood.length}
             defaultOpen={sectionDefaults.lookingGood}
-            emptyMessage={t("sections.empty.lookingGood")}
           >
             {groups.lookingGood.map(renderItemCard)}
           </AttentionSection>
         </>
       )}
+      {undoable ? (
+        <UndoToast
+          key={undoable.eventId}
+          message={t("items.tendedNamed", { name: undoable.name })}
+          onUndo={() => void handleUndo(undoable)}
+          onDismiss={() => setUndoable(null)}
+        />
+      ) : null}
     </AppShell>
   );
 }

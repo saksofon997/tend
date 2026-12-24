@@ -13,6 +13,7 @@ Create a local pre-alpha account and start a session.
 | displayName | string | yes | What Tend should call you |
 | email | string | yes | Used for local sign-in; normalized to lowercase |
 | password | string | yes | Minimum 8 characters |
+| timezone | string | no | IANA timezone saved for calendar days, status, and reminders |
 
 **Responses**
 
@@ -29,7 +30,8 @@ Create a local pre-alpha account and start a session.
 {
   "displayName": "Saki",
   "email": "saki@example.com",
-  "password": "password123"
+  "password": "password123",
+  "timezone": "Europe/Belgrade"
 }
 ```
 

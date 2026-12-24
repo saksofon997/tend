@@ -60,11 +60,3 @@ export function t(key: TranslationKey, params: Record<string, string | number> =
 export function lifeAreaLabel(area: LifeArea): string {
   return t(LIFE_AREA_KEYS[area]);
 }
-
-export function lifeAreaFilterToggleLabel(selected: LifeArea | null): string {
-  if (selected === null) {
-    return t("filter.byArea.prompt");
-  }
-
-  return t("filter.byArea.selected", { area: lifeAreaLabel(selected) });
-}

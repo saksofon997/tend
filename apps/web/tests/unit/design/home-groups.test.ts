@@ -134,11 +134,11 @@ describe("getAttentionSectionDefaults", () => {
     });
   });
 
-  it("keeps Getting stale collapsed when it is empty", () => {
+  it("opens Looking good when nothing else is asking for attention", () => {
     expect(getAttentionSectionDefaults(0, 0)).toEqual({
       needsAttention: false,
       gettingStale: false,
-      lookingGood: false,
+      lookingGood: true,
     });
   });
 });

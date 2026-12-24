@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { LOCALE_OPTIONS, getLocale, lifeAreaFilterToggleLabel, setLocale, t } from "../../src/i18n";
+import { LOCALE_OPTIONS, getLocale, setLocale, t } from "../../src/i18n";
 import { en } from "../../src/i18n/en";
 import { sr } from "../../src/i18n/sr";
 
@@ -25,19 +25,13 @@ describe("mobile i18n", () => {
     expect(t("activity.empty.filtered.title")).toBe("Nothing matches that look-up");
   });
 
-  it("formats life area filter toggle labels like web", () => {
-    setLocale("en");
-    expect(lifeAreaFilterToggleLabel(null)).toBe("Filter by area?");
-    expect(lifeAreaFilterToggleLabel("health")).toBe("Filter by area · Health");
-  });
-
   it("uses web-aligned add item copy", () => {
     setLocale("en");
     expect(t("items.add.suggestions.button")).toBe("Need ideas?");
     expect(t("items.add.type.must.hint")).toBe(
       "Use must sparingly for things that truly cannot drift.",
     );
-    expect(t("items.add.rhythm.custom")).toBe("Custom interval");
+    expect(t("items.add.rhythm.custom")).toBe("Custom");
     expect(t("items.add.sharedWith.helper")).toBe("Optional. Enter the email they use for Tend.");
   });
 
@@ -83,7 +77,6 @@ describe("mobile i18n", () => {
     expect(getLocale()).toBe("sr");
     expect(t("activity.search.title")).toBe("Pronađi tend");
     expect(t("activity.search.namePlaceholder")).toBe("Pretraži tend");
-    expect(lifeAreaFilterToggleLabel("health")).toBe("Filtriranje po oblasti · Zdravlje");
 
     setLocale("en");
   });

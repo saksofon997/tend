@@ -1,8 +1,7 @@
 "use client";
 
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { RHYTHM_CUSTOM_SELECT_VALUE } from "@/lib/forms/rhythm";
 import { useI18n } from "@/lib/i18n/client";
 import { RHYTHM_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import {
@@ -40,15 +39,14 @@ export function RhythmSelect({ value, onChange, options }: RhythmSelectProps) {
     setCustomDaysInput(String(value));
   }, [value, rhythmOptions]);
 
-  function handlePresetChange(nextValue: string) {
-    if (nextValue === RHYTHM_CUSTOM_SELECT_VALUE) {
-      setIsCustomMode(true);
-      setCustomDaysInput(String(value));
-      return;
-    }
-
+  function selectPreset(days: number) {
     setIsCustomMode(false);
-    onChange(Number(nextValue));
+    onChange(days);
+  }
+
+  function selectCustom() {
+    setIsCustomMode(true);
+    setCustomDaysInput(String(value));
   }
 
   function handleCustomDaysChange(rawValue: string) {
@@ -60,24 +58,28 @@ export function RhythmSelect({ value, onChange, options }: RhythmSelectProps) {
     }
   }
 
-  const selectValue = isCustomMode ? RHYTHM_CUSTOM_SELECT_VALUE : String(value);
-
   return (
     <div className="flex flex-col gap-2">
-      <Select
+      <fieldset
         id="item-rhythm"
-        value={selectValue}
-        onChange={(event) => handlePresetChange(event.target.value)}
+        aria-label={t("items.add.rhythm.label")}
+        className="flex min-w-0 flex-wrap gap-2 border-0 p-0"
       >
         {rhythmOptions.map((option) => (
-          <option key={option.days} value={option.days}>
+          <Chip
+            key={option.days}
+            selected={!isCustomMode && value === option.days}
+            onClick={() => selectPreset(option.days)}
+          >
             {RHYTHM_TRANSLATION_KEYS[option.days]
               ? t(RHYTHM_TRANSLATION_KEYS[option.days])
               : option.label}
-          </option>
+          </Chip>
         ))}
-        <option value={RHYTHM_CUSTOM_SELECT_VALUE}>{t("items.add.rhythm.custom")}</option>
-      </Select>
+        <Chip selected={isCustomMode} onClick={selectCustom}>
+          {t("items.add.rhythm.custom")}
+        </Chip>
+      </fieldset>
 
       {isCustomMode ? (
         <div className="flex flex-col gap-1">
@@ -88,6 +90,7 @@ export function RhythmSelect({ value, onChange, options }: RhythmSelectProps) {
             min={RHYTHM_MIN_DAYS}
             max={RHYTHM_MAX_DAYS}
             step={1}
+            className="w-32"
             value={customDaysInput}
             onChange={(event) => handleCustomDaysChange(event.target.value)}
             aria-label={t("items.add.rhythm.customLabel")}

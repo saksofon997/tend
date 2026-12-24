@@ -8,6 +8,7 @@ import {
   sharedUserForItem,
 } from "@/lib/items/sharing";
 import { createItemSchema, formatZodError, listItemsQuerySchema } from "@/lib/items/validation";
+import { timezoneForUser } from "@/lib/users/timezone";
 import { createItemForUser, listItemsForUser } from "@tend/db";
 
 export const runtime = "nodejs";
@@ -30,7 +31,10 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const database = getDb();
-  const items = await listItemsForUser(database, userOrError.id, parsedQuery.data);
+  const [items, timeZone] = await Promise.all([
+    listItemsForUser(database, userOrError.id, parsedQuery.data),
+    timezoneForUser(database, userOrError.id),
+  ]);
   const sharedUserMap = await getSharedUserMapForItems(database, userOrError.id, items);
 
   return jsonData({
@@ -40,6 +44,7 @@ export async function GET(request: Request) {
         now,
         sharedUserForItem(item, userOrError.id, sharedUserMap),
         userOrError.id,
+        timeZone,
       ),
     ),
   });
@@ -65,8 +70,9 @@ export async function POST(request: Request) {
 
   const now = new Date();
   const lastTendedAt = parsed.data.lastTendedAt ?? now;
-  const status = statusForItem({ lastTendedAt, rhythmDays: parsed.data.rhythmDays }, now);
   const database = getDb();
+  const timeZone = await timezoneForUser(database, userOrError.id);
+  const status = statusForItem({ lastTendedAt, rhythmDays: parsed.data.rhythmDays }, now, timeZone);
 
   let sharedWithUserId: string | null | undefined;
   try {
@@ -97,6 +103,7 @@ export async function POST(request: Request) {
         now,
         sharedUserForItem(item, userOrError.id, sharedUserMap),
         userOrError.id,
+        timeZone,
       ),
     },
     201,

@@ -1,3 +1,4 @@
+import { isValidTimeZone } from "@tend/domain";
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH } from "./password";
 
@@ -17,6 +18,11 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+  timezone: z
+    .string()
+    .trim()
+    .refine((value) => isValidTimeZone(value), "Timezone must be a valid IANA timezone")
+    .optional(),
 });
 
 export const loginSchema = z.object({

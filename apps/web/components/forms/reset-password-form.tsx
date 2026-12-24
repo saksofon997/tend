@@ -82,7 +82,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <AlertDescription>{t("auth.resetPassword.missingToken")}</AlertDescription>
           </Alert>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-4">
             <FormField
               id="password"
               label={t("auth.password.label")}

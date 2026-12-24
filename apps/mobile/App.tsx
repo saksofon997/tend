@@ -22,6 +22,7 @@ import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
+import { flushReflectionEdits } from "@/utils/reflectionAutosave";
 import {
   type AppScreenKey,
   type TabKey,
@@ -568,7 +569,7 @@ function AuthedApp({
           }
 
           if (tab === "reflections") {
-            return <ReflectionsScreen api={api} />;
+            return <ReflectionsScreen api={api} userId={user.id} />;
           }
 
           if (tab === "activity") {
@@ -2866,6 +2867,7 @@ function SettingsScreen({
   }
 
   async function signOut() {
+    await flushReflectionEdits();
     await api.logout();
     onSignedOut();
   }

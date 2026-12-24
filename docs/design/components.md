@@ -771,6 +771,8 @@ Mobile: Embla vertical carousel of full leaves
 
 Lined paper (`tend-paper-leaf`) with a faint grain. Rules sit on the writing baseline and scroll with the text. Copy stays invitational — never overdue, streaks, or missed-day language. Max 1000 characters.
 
+Writing autosaves after a 600 ms pause, and straight away when the writer leaves the route or the page is hidden. Drafts live in `ReflectionAutosave` (`@tend/domain`), not in the view, so a draft that could not be saved is still on its leaf when Reflections reopens and is retried then. Drafts are held in memory only.
+
 ### ReflectionLeaf
 
 **File:** `components/tend/reflection-leaf.tsx`

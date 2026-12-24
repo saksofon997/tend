@@ -109,9 +109,6 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
 
   const shownEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
   const selectedTended = tendedDates.has(selectedDate);
-  const selectedEvents = events.filter(
-    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
-  );
   const sentenceDate = formatDateInSentence(selectedDate);
   const mustAttention = currentItem.type === "must" && currentItem.status === "needs_attention";
 
@@ -137,20 +134,38 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
   }
 
-  function confirmRemove(eventIds: string[]) {
-    Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
+  function confirmRemove(
+    title: string,
+    message: string,
+    remove: () => Promise<unknown>,
+    fallback: string,
+  ) {
+    Alert.alert(title, message, [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("items.detail.calendar.removeDay"),
         style: "destructive",
-        onPress: () =>
-          void change(async () => {
-            for (const eventId of eventIds) {
-              await api.deleteActivity(eventId);
-            }
-          }, t("errors.activity.delete")),
+        onPress: () => void change(remove, fallback),
       },
     ]);
+  }
+
+  function confirmRemoveEvent(eventId: string) {
+    confirmRemove(
+      t("activity.deleteConfirm.title"),
+      t("activity.deleteConfirm.message"),
+      () => api.deleteActivity(eventId),
+      t("errors.activity.delete"),
+    );
+  }
+
+  function confirmRemoveSelectedDay() {
+    confirmRemove(
+      t("items.detail.calendar.confirmRemoveDay.title"),
+      t("items.detail.calendar.confirmRemoveDay.message", { date: sentenceDate }),
+      () => api.removeItemDay(currentItem.id, selectedDate),
+      t("errors.item.removeDay"),
+    );
   }
 
   const leadingBlanks =
@@ -335,12 +350,12 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                 disabled={pending}
                 onPress={addSelectedDay}
               />
-            ) : selectedEvents.length > 0 ? (
+            ) : selectedTended ? (
               <SecondaryButton
                 Icon={Trash2}
                 label={t("items.detail.calendar.removeDay")}
                 disabled={pending}
-                onPress={() => confirmRemove(selectedEvents.map((event) => event.id))}
+                onPress={confirmRemoveSelectedDay}
               />
             ) : null}
           </View>
@@ -366,7 +381,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                     accessibilityRole="button"
                     accessibilityLabel={`${t("items.detail.calendar.removeDay")}: ${date}`}
                     disabled={pending}
-                    onPress={() => confirmRemove([event.id])}
+                    onPress={() => confirmRemoveEvent(event.id)}
                     style={styles.monthNav}
                   >
                     <Trash2 size={16} strokeWidth={1.5} color={colors.textMuted} />

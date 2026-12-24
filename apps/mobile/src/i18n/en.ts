@@ -1,5 +1,7 @@
 export const en = {
   "app.logo": "Tend",
+  "app.startup.error": "Tend couldn’t start. Please try again.",
+  "app.startup.retry": "Try again",
   "auth.apiUrl.label": "API URL",
   "auth.apiUrl.placeholder": "http://192.168.1.64:3000",
   "auth.backToWelcome": "Back to welcome",

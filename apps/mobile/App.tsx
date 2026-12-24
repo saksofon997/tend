@@ -28,7 +28,7 @@ import {
   getTabTransitionTarget,
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
-import { TendApi } from "@api/tendApi";
+import type { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -72,10 +72,10 @@ import type {
 } from "@tend/domain";
 import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
-import { applyLocale, localeFromStorage } from "@utils/localePreference";
+import { loadStartup } from "@utils/loadStartup";
+import { applyLocale } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
-import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
@@ -209,7 +209,7 @@ export default function App() {
   );
 }
 
-function BootLoader() {
+function BootScreen({ onRetry }: { onRetry?: () => void }) {
   return (
     <SafeAreaView style={styles.bootScreen}>
       <Image
@@ -218,7 +218,20 @@ function BootLoader() {
         source={require("./assets/tend-logo.png")}
         style={styles.bootLogo}
       />
-      <ActivityIndicator color={colors.primary} />
+      {onRetry ? (
+        <View style={styles.bootRecovery}>
+          <Text
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+            style={styles.bootMessage}
+          >
+            {t("app.startup.error")}
+          </Text>
+          <PrimaryButton label={t("app.startup.retry")} onPress={onRetry} />
+        </View>
+      ) : (
+        <ActivityIndicator color={colors.primary} />
+      )}
     </SafeAreaView>
   );
 }
@@ -242,56 +255,43 @@ function AppBootstrap() {
   }, []);
 
   useEffect(() => {
+    if (!booting) {
+      return;
+    }
+
     let mounted = true;
 
     async function boot() {
       try {
-        const savedLocale = localeFromStorage(await storage.getString(LOCALE_STORAGE_KEY));
-        if (savedLocale) {
-          applyLocale(savedLocale);
+        const startup = await loadStartup((savedLocale) => {
           if (mounted) {
+            applyLocale(savedLocale);
             setLocaleState(savedLocale);
           }
-        }
-
-        const client = await TendApi.load();
-        if (!mounted) {
+        });
+        if (!mounted || !startup) {
           return;
         }
 
-        setApi(client);
-
-        if (client.hasSession) {
-          setCheckingSession(true);
-          const restoredUser = await restoreSession(client);
-          if (mounted) {
-            setUser(restoredUser);
-            if (restoredUser) {
-              void syncDefaultTimezone(client);
-              const status = await client.getOnboardingStatus().catch(() => ({ completed: true }));
-              if (mounted) {
-                setNeedsOnboarding(!status.completed);
-              }
-            }
-            if (mounted) {
-              setCheckingSession(false);
-            }
-          }
+        setApi(startup.api);
+        setUser(startup.user);
+        setNeedsOnboarding(startup.needsOnboarding);
+        if (startup.user) {
+          void syncDefaultTimezone(startup.api);
         }
-      } catch {
-        // Boot errors surface on the sign-in screen after startup.
       } finally {
         if (mounted) {
+          setCheckingSession(false);
           setBooting(false);
         }
       }
     }
 
-    boot();
+    void boot();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [booting]);
 
   useEffect(() => {
     function applyResetUrl(url: string | null) {
@@ -347,8 +347,12 @@ function AppBootstrap() {
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
   }
 
-  if (booting || !api || !fontsReady || checkingSession) {
-    return <BootLoader />;
+  if (booting || !fontsReady || checkingSession) {
+    return <BootScreen />;
+  }
+
+  if (!api) {
+    return <BootScreen onRetry={() => setBooting(true)} />;
   }
 
   if (!user) {
@@ -3350,6 +3354,18 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xxl,
     justifyContent: "center",
+  },
+  bootRecovery: {
+    alignItems: "center",
+    gap: spacing.lg,
+    maxWidth: 360,
+    paddingHorizontal: spacing.lg,
+  },
+  bootMessage: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    textAlign: "center",
   },
   bootLogo: {
     height: 44,

@@ -1,25 +1,10 @@
 import { LIFE_AREA_ORDER } from "@/constants";
-import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
+import { spacing } from "@/theme";
+import { Chip } from "@components/chip";
+import { lifeAreaIcon } from "@components/life-area-icon";
 import { lifeAreaLabel, t } from "@i18n";
 import type { LifeArea } from "@tend/domain";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-
-export function Chip({
-  label,
-  selected,
-  onPress,
-}: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[styles.chip, selected ? styles.chipSelected : null]}
-      onPress={onPress}
-    >
-      <Text style={[styles.chipText, selected ? styles.chipTextSelected : null]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
+import { StyleSheet, View } from "react-native";
 
 export function LifeAreaPicker({
   selected,
@@ -43,6 +28,7 @@ export function LifeAreaPicker({
         <Chip
           key={area}
           label={lifeAreaLabel(area)}
+          Icon={lifeAreaIcon(area)}
           selected={selected === area}
           onPress={() => onChange(area)}
         />
@@ -56,26 +42,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-  },
-  chip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.sage,
-  },
-  chipText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  chipTextSelected: {
-    color: colors.primaryPressed,
-    fontFamily: fonts.bodySemibold,
   },
 });

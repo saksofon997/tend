@@ -11,10 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSignOut } from "@/lib/auth/use-sign-out";
 import { useI18n } from "@/lib/i18n/client";
 import { ChevronDown, User } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 interface UserMenuProps {
   onOpenChange?: (open: boolean) => void;
@@ -23,14 +23,7 @@ interface UserMenuProps {
 export function UserMenu({ onOpenChange }: UserMenuProps) {
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    await fetch("/api/v1/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
-  }
+  const { signOut, signingOut } = useSignOut();
 
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
@@ -61,7 +54,7 @@ export function UserMenu({ onOpenChange }: UserMenuProps) {
         <DropdownMenuItem onSelect={() => router.push("/settings")}>
           {t("settings.open")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={signingOut} onSelect={() => void handleSignOut()}>
+        <DropdownMenuItem disabled={signingOut} onSelect={() => void signOut()}>
           {signingOut ? t("settings.signingOut") : t("settings.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>

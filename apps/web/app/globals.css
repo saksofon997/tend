@@ -52,6 +52,14 @@
     padding-inline: var(--tend-space-4);
   }
 
+  .tend-wide-column {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--tend-content-page);
+    margin-inline: auto;
+    padding-inline: var(--tend-space-4);
+  }
+
   .tend-marketing-column {
     box-sizing: border-box;
     width: 100%;
@@ -198,6 +206,26 @@
     position: absolute;
     inset: 0;
     display: block;
+  }
+
+  /* Quiets the painting where text sits on it; wide screens keep it clear at the edges. */
+  .tend-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--tend-scene-veil);
+  }
+
+  @media (min-width: 64rem) {
+    .tend-scene::after {
+      background: linear-gradient(
+        to right,
+        transparent,
+        var(--tend-scene-veil) calc(50% - 24rem),
+        var(--tend-scene-veil) calc(50% + 24rem),
+        transparent
+      );
+    }
   }
 
   .tend-scene__art {

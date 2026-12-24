@@ -19,6 +19,8 @@
   --tend-border-subtle: #ddd2c1; /* light separators */
   --tend-border-focus: #75876d; /* sage focus */
 
+  --tend-scene-veil: rgba(232, 221, 202, 0.72); /* page color over the painting */
+
   /* ── Color: text (ink) ─────────────────────────────────── */
   --tend-text: #3f382f; /* primary text, headings */
   --tend-text-muted: #696154; /* descriptions, metadata */
@@ -143,6 +145,7 @@
   /* ── Layout ────────────────────────────────────────────── */
   --tend-content-max: 40rem; /* 640px — main column */
   --tend-content-wide: 48rem; /* 768px — forms with side-by-side fields */
+  --tend-content-page: 60rem; /* 960px — app header, item detail, Check In */
   --tend-content-marketing: 68rem; /* 1088px — landing and marketing hero */
   --tend-nav-height: 3.5rem; /* 56px */
 

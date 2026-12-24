@@ -7,6 +7,6 @@ export function getAttentionSectionDefaults(
   return {
     needsAttention: needsAttentionExpanded,
     gettingStale: !needsAttentionExpanded && gettingStaleCount > 0,
-    lookingGood: false,
+    lookingGood: !needsAttentionExpanded && gettingStaleCount === 0,
   } as const;
 }

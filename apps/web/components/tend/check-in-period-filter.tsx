@@ -21,7 +21,11 @@ export function CheckInPeriodFilter({ period, onChange }: CheckInPeriodFilterPro
   const { t } = useI18n();
 
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("checkIn.period.label")}>
+    <div
+      className="tend-dew-soft grid grid-cols-4 gap-1 rounded-[var(--tend-radius-chip)] p-1 sm:max-w-md"
+      role="tablist"
+      aria-label={t("checkIn.period.label")}
+    >
       {CHECK_IN_PERIODS.map((entry) => {
         const selected = entry === period;
         return (
@@ -32,10 +36,8 @@ export function CheckInPeriodFilter({ period, onChange }: CheckInPeriodFilterPro
             aria-selected={selected}
             onClick={() => onChange(entry)}
             className={cn(
-              "min-h-11 rounded-[var(--tend-radius-chip)] px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--tend-duration-fast)]",
-              selected
-                ? "tend-dew-selected"
-                : "tend-dew-soft text-[var(--tend-text-muted)] hover:text-foreground",
+              "min-h-10 rounded-[0.875rem] border border-transparent px-1 text-[0.8125rem] font-medium transition-colors duration-[var(--tend-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected ? "tend-dew-selected" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {t(PERIOD_LABEL_KEYS[entry])}

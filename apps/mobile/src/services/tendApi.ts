@@ -180,11 +180,14 @@ export class TendApi {
     });
   }
 
-  async tendItem(itemId: string) {
-    return this.request<{ item: ItemResponse }>(`/api/v1/items/${itemId}/tend`, {
-      method: "POST",
-      body: {},
-    });
+  async tendItem(itemId: string, tendedAt?: string) {
+    return this.request<{ item: ItemResponse; event: TendEventResponse }>(
+      `/api/v1/items/${itemId}/tend`,
+      {
+        method: "POST",
+        body: tendedAt ? { tendedAt } : {},
+      },
+    );
   }
 
   async listCheckIn(period: CheckInPeriod = "week") {

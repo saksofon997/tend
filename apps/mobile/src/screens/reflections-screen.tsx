@@ -384,12 +384,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    paddingTop: spacing.lg,
   },
   leafDate: {
     color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 16,
+    fontSize: 18,
   },
   leafCount: {
     color: colors.textMuted,

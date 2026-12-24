@@ -9,8 +9,10 @@ import { useEffect, useRef, useState } from "react";
 
 interface MarkTendedButtonProps {
   itemId: string;
-  onTend: (id: string) => Promise<void>;
+  /** Resolving to `false` means it did not save. */
+  onTend: (id: string) => Promise<boolean | undefined>;
   size?: "sm" | "default" | "lg";
+  variant?: "default" | "secondary";
   className?: string;
 }
 
@@ -40,6 +42,7 @@ export function MarkTendedButton({
   itemId,
   onTend,
   size = "default",
+  variant = "default",
   className,
 }: MarkTendedButtonProps) {
   const { t } = useI18n();
@@ -60,7 +63,10 @@ export function MarkTendedButton({
     setLoading(true);
     setConfirmed(false);
     try {
-      await onTend(itemId);
+      if ((await onTend(itemId)) === false) {
+        return;
+      }
+
       setConfirmed(true);
       confirmationTimeout.current = window.setTimeout(() => {
         setConfirmed(false);
@@ -75,9 +81,11 @@ export function MarkTendedButton({
     <Button
       type="button"
       size={size}
+      variant={variant}
       className={cn(
         "group transition-[background-color,color,transform] hover:-translate-y-0.5 active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-colors",
-        confirmed && "bg-[var(--tend-success)] hover:bg-[var(--tend-success)]",
+        confirmed &&
+          "border-transparent bg-[var(--tend-success)] text-primary-foreground hover:bg-[var(--tend-success)]",
         className,
       )}
       onClick={handleClick}

@@ -5,11 +5,12 @@ import {
   type RhythmOption,
   isPresetRhythm,
 } from "@/constants";
-import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
+import { colors, fonts, radius, spacing } from "@/theme";
 import { RHYTHM_CUSTOM_SELECT_VALUE } from "@/utils/rhythm";
+import { Chip } from "@components/chip";
 import { t } from "@i18n";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 
 interface RhythmPickerProps {
   value: number;
@@ -62,36 +63,14 @@ export function RhythmPicker({
     <View style={styles.container}>
       <View style={styles.chipRow}>
         {options.map((option) => (
-          <TouchableOpacity
+          <Chip
             key={option.days}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !isCustomMode && value === option.days }}
-            style={[
-              styles.chip,
-              !isCustomMode && value === option.days ? styles.chipSelected : null,
-            ]}
+            label={t(option.labelKey)}
+            selected={!isCustomMode && value === option.days}
             onPress={() => selectPreset(option.days)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                !isCustomMode && value === option.days ? styles.chipTextSelected : null,
-              ]}
-            >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
+          />
         ))}
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityState={{ selected: isCustomMode }}
-          style={[styles.chip, isCustomMode ? styles.chipSelected : null]}
-          onPress={selectCustom}
-        >
-          <Text style={[styles.chipText, isCustomMode ? styles.chipTextSelected : null]}>
-            {t("items.add.rhythm.custom")}
-          </Text>
-        </TouchableOpacity>
+        <Chip label={t("items.add.rhythm.custom")} selected={isCustomMode} onPress={selectCustom} />
       </View>
 
       {isCustomMode ? (
@@ -123,27 +102,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-  },
-  chip: {
-    ...dewSoft,
-    borderRadius: radius.chip,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.sage,
-  },
-  chipText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  chipTextSelected: {
-    color: colors.primaryPressed,
-    fontFamily: fonts.bodySemibold,
   },
   customField: {
     gap: spacing.xs,

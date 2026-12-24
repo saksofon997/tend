@@ -6,10 +6,11 @@ import { TendLogoLink } from "@/components/layout/tend-logo-link";
 import { TendSceneBackground } from "@/components/layout/tend-scene-background";
 import { LandingPromoPreview } from "@/components/marketing/landing-promo-preview";
 import { Button } from "@/components/ui/button";
+import { StatRow } from "@/components/ui/stat-row";
 import { appUrl } from "@/lib/canonical-host";
 import { useI18n } from "@/lib/i18n/client";
 import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
-import { CalendarDays, HeartHandshake, Leaf, ListChecks, Sprout, SunMedium } from "lucide-react";
+import { CalendarDays, HeartHandshake, Leaf, ListChecks } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -269,26 +270,13 @@ function LandingCheckInScreenshot() {
             </span>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <CheckInPreviewStat
-              icon={<Sprout className="size-4" />}
-              label={t("checkIn.stat.tendingLogged.label")}
-              value="12"
-              helper={t("checkIn.stat.tendingLogged.helper", { count: 5 })}
-            />
-            <CheckInPreviewStat
-              icon={<SunMedium className="size-4" />}
-              label={t("checkIn.stat.careDays.label")}
-              value="6"
-              helper={t("checkIn.stat.careDays.helper")}
-            />
-            <CheckInPreviewStat
-              icon={<HeartHandshake className="size-4" />}
-              label={t("checkIn.stat.shared.label")}
-              value="3"
-              helper={t("checkIn.stat.shared.helper", {
-                name: t("landing.checkIn.preview.shared"),
-              })}
+          <div className="tend-thought-card mt-4 border border-border bg-card px-2 py-4">
+            <StatRow
+              stats={[
+                { label: t("checkIn.stat.tendingLogged.label"), value: "12" },
+                { label: t("checkIn.stat.careDays.label"), value: "6" },
+                { label: t("checkIn.stat.shared.label"), value: "3" },
+              ]}
             />
           </div>
 
@@ -356,31 +344,6 @@ function LandingCheckInScreenshot() {
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function CheckInPreviewStat({
-  helper,
-  icon,
-  label,
-  value,
-}: {
-  helper: string;
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="tend-thought-card border border-border bg-card p-4">
-      <div className="flex items-center gap-2 font-medium text-primary text-xs">
-        {icon}
-        <span>{label}</span>
-      </div>
-      <div className="mt-2 font-display text-[length:var(--tend-text-stat)] leading-none text-foreground">
-        {value}
-      </div>
-      <p className="mt-1 text-muted-foreground text-xs">{helper}</p>
     </div>
   );
 }

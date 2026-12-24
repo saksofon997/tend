@@ -1,6 +1,5 @@
 "use client";
 
-import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +9,6 @@ interface AttentionSectionProps {
   count: number;
   defaultOpen?: boolean;
   children: React.ReactNode;
-  emptyMessage?: string;
 }
 
 export function AttentionSection({
@@ -18,21 +16,23 @@ export function AttentionSection({
   count,
   defaultOpen = true,
   children,
-  emptyMessage,
 }: AttentionSectionProps) {
-  const { t } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
 
+  if (count === 0) {
+    return null;
+  }
+
   return (
-    <section className="mb-8">
+    <section className="mb-6">
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="mb-3 flex w-full items-center gap-2 text-left"
+        className="mb-2 flex min-h-11 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
       >
         <h2 className="font-display text-xl font-medium text-foreground">{title}</h2>
-        <span className="rounded-full bg-[var(--tend-bg-muted)] px-2 py-0.5 text-xs text-muted-foreground">
+        <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted-foreground">
           {count}
         </span>
         <ChevronDown
@@ -44,15 +44,7 @@ export function AttentionSection({
         />
       </button>
 
-      {open ? (
-        count > 0 ? (
-          <div className="flex flex-col gap-2">{children}</div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {emptyMessage ?? t("sections.empty.default")}
-          </p>
-        )
-      ) : null}
+      {open ? <div className="flex flex-col gap-2.5">{children}</div> : null}
     </section>
   );
 }

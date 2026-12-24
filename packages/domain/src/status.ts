@@ -8,6 +8,12 @@ export interface StatusInput {
   timeZone?: string;
 }
 
+export const STATUS_RANK: Record<TendStatus, number> = {
+  needs_attention: 0,
+  getting_stale: 1,
+  fresh: 2,
+};
+
 export function stalenessWindowDays(rhythmDays: number): number {
   if (rhythmDays <= 0) {
     return 0;

@@ -51,7 +51,9 @@ Implementation specs for React components in `apps/web/components/`. Each entry 
 | [PresetCard](#presetcard) | `tend/preset-card.tsx` | 4 |
 | [PresetSuggestions](#presetsuggestions) | `tend/preset-suggestions.tsx` | 3, 4 |
 | [TabList](#tablist) | `ui/tabs.tsx` | 4 |
-| [ReminderBanner](#reminderbanner) | `tend/reminder-banner.tsx` | 11 |
+| [SwipeToTend](#swipetotend) | `tend/swipe-to-tend.tsx` | 7 |
+| [Home highlight](#home-highlight) | `tend/home-view.tsx` | 11 |
+| [Shared pieces](#shared-pieces) | `ui/`, `tend/`, `layout/` | All |
 | [EmptyState](#emptystate) | `tend/empty-state.tsx` | 5, 14 |
 | [CheckInView](#checkinview) | `tend/check-in-view.tsx` | Check In |
 | [CheckInPeriodFilter](#checkinperiodfilter) | `tend/check-in-period-filter.tsx` | Check In |
@@ -103,6 +105,8 @@ interface AppShellProps {
 - Header: `--tend-bg-elevated`, bottom border `--tend-border`, full-width bar
 - Header and page body share `.tend-content-column` (`max-width: 640px`, centered, `padding-inline: 16px`)
 - Logo: `TendLogoLink` image (`/promo/tend-logo.png`), `h-7` in the shell header
+- `width="wide"` uses `.tend-wide-column` for two-column pages (item detail, Check In) on desktop
+- Below `md`, the header links are replaced by `BottomNav`
 - Nav links: centered in the column; `text-sm`, muted default, primary color when active. Compact viewports may wrap; desktop keeps the links on one line.
 - User menu: `UserMenu` dropdown in the header trailing slot (sign out today; expandable)
 
@@ -527,48 +531,15 @@ export function formatRelativeTended(date: Date | null, now: Date): string;
 
 ### TendItemCard
 
-**File:** `components/tend/tend-item-card.tsx`
+**File:** `components/tend/tend-item-card.tsx` (mobile: `src/components/item-card.tsx`)
 
-The primary list unit on home and reminders.
+One tend on home. A `LifeAreaTile` tinted by status, the full name, then type, last tended and rhythm on one quiet line. Names wrap; they are never cut off.
 
-```tsx
-interface TendItemCardProps {
-  id: string;
-  name: string;
-  type: TendItemType;
-  status: TendStatus;
-  lastTendedAt: Date | string | null;
-  rhythmDays: number;
-  lifeArea?: LifeArea | null;
-  sharedWith?: { displayName: string } | null;
-  onTend?: (id: string) => void;
-  onClick?: (id: string) => void;
-  loading?: boolean;
-}
-```
-
-**Anatomy:**
-```
-┌─────────────────────────────────────────────────┐
-│ [Name font-display text-xl]                     │
-│ [TypeBadge]  [SharedWithBadge]                  │
-│ [Clock] Last tended …                           │
-│ [Repeat] Every N days                           │
-│ [Leaf] Life area                                │
-│ [StatusBadge]                     [Mark tended] │
-└─────────────────────────────────────────────────┘
-```
-
-**Layout:** Single-column stack. Name and metadata are grouped first; status and action sit in a second row below, with status left and `MarkTendedButton` right.
-
-**Variants:**
-- **Default:** Thought-bubble card border, white bg
-- **Must + needs_attention:** Add `border-l-4 border-l-[--tend-type-must-border]` and `--tend-type-must-bg` tint
-- **Looking good section:** Slightly reduced opacity (0.85) optional
-
-**Interaction:**
-- Whole card clickable → `/items/[id]` except Mark tended button
-- Mark tended: `MarkTendedButton` inline, stops propagation
+- **Touch:** no visible button. The card sits in `SwipeToTend`; swipe left or right to mark it tended.
+- **Mouse:** `MarkTendedButton` on the right.
+- **Not swiping:** on web the button stays in the page for screen readers. In the app the card exposes a "Mark tended" accessibility action. Item detail always has the button.
+- **Must + needs attention:** whole card tinted `--tend-type-must-bg`, normal border. No side stripe.
+- The whole card opens `/items/[id]`.
 
 **Stories:** 5, 7, 11
 
@@ -578,19 +549,9 @@ interface TendItemCardProps {
 
 **File:** `components/tend/attention-section.tsx`
 
-```tsx
-interface AttentionSectionProps {
-  title: string; // "Needs attention" | "Getting stale" | "Looking good"
-  count: number;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}
-```
+Collapsible group on home: display title, count pill, cards. Renders nothing when empty. "Looking good" starts open only when nothing else is asking for attention.
 
-**Styles:**
-- Header: `text-xl` display font + count in `text-sm` muted pill
-- Collapsible when `count === 0` — show muted empty line instead of hiding section entirely on home
-- `32px` margin below section
+**Stories:** 5
 
 ---
 
@@ -601,7 +562,7 @@ interface AttentionSectionProps {
 ```tsx
 interface MarkTendedButtonProps {
   itemId: string;
-  onTend: (id: string) => Promise<void>;
+  onTend: (id: string) => Promise<boolean | undefined>; // false: it did not save
   size?: "sm" | "default" | "lg";
   className?: string;
 }
@@ -627,28 +588,16 @@ Palms-up-together glyph used only on `MarkTendedButton`. Converted filled silhou
 
 ### TypeSelector
 
-**File:** `components/forms/type-selector.tsx`
+**File:** `components/forms/type-selector.tsx` (mobile: `src/components/type-selector.tsx`)
 
-```tsx
-interface TypeSelectorProps {
-  value: TendItemType;
-  onChange: (type: TendItemType) => void;
-}
-```
+Asks what happens **if this slips for a while**, because people can answer that more easily than "must or want?".
 
-**Anatomy:** Two side-by-side selectable cards (not a bare `<select>` on create/edit flows):
+| Answer | Means |
+|--------|-------|
+| Want | Nothing breaks. A walk, a call, a hobby. |
+| Must | Something goes wrong. Bills, medicine, pets. |
 
-```
-┌─────────────────────┐  ┌─────────────────────┐
-│ Want                │  │ Must                │
-│ Flexible, no guilt  │  │ Important, stronger │
-│ if it drifts        │  │ reminders           │
-└─────────────────────┘  └─────────────────────┘
-```
-
-Selected state: border `2px` type accent color, tinted background.
-
-Below both: `Alert` variant `info` — "Use must sparingly for things that truly can't drift."
+Two tiles side by side with the type icon. Choosing Must shows one line asking to keep musts sparse.
 
 **Stories:** 3, 8, 12
 
@@ -656,19 +605,9 @@ Below both: `Alert` variant `info` — "Use must sparingly for things that truly
 
 ### RhythmSelect
 
-**File:** `components/forms/rhythm-select.tsx`
+**File:** `components/forms/rhythm-select.tsx` (mobile: `src/components/rhythm-picker.tsx`)
 
-```tsx
-interface RhythmSelectProps {
-  value: number; // rhythmDays
-  onChange: (days: number) => void;
-  options?: { days: number; label: string }[];
-}
-```
-
-Default options from `@/lib/onboarding/constants` `RHYTHM_OPTIONS` (Daily through Monthly). Includes a **Custom interval** option that reveals a day-count input for values like preset catalog rhythms (90, 180, 365) or any whole number from 1–365.
-
-Use `Select` for common rhythms; custom input uses factual helper copy: "How often, in days? (1–365)".
+`Chip` row for the common rhythms in `RHYTHM_OPTIONS`, plus **Custom**, which reveals a day count from 1 to 365.
 
 ---
 
@@ -692,38 +631,7 @@ Small pill: `text-xs`, `padding 6px 12px`, `radius-full`. Selected: `--tend-prim
 
 **File:** `components/tend/life-area-filter.tsx`
 
-```tsx
-interface LifeAreaFilterProps {
-  selected: LifeArea | null;
-  onChange: (area: LifeArea | null) => void;
-}
-```
-
-Collapsible row of `LifeAreaChip` + "All" chip, hidden by default. **Filter by area?** toggle (Soft Dew button, muted text) expands the chip row via `.tend-collapsible-reveal`. Idle chips use Soft Dew; the selected chip uses solid sage (`.tend-dew-selected`). When a life area is selected, the toggle shows `Filter by area · {label}` so the active filter stays visible while collapsed. Pass `defaultOpen` when the user needs the chips immediately (e.g. empty filter results).
-
-### Reset tend
-
-**File:** `components/tend/reset-tend-section.tsx`
-
-Settings control that asks for confirmation, then `POST /api/v1/settings/reset` with `{ confirm: true }`. Removes tend items the signed-in user created and the history those items built. Account, reflections, and availability stay. Mobile settings uses the same endpoint.
-
-**Stories:** 13
-
-### Timezone settings
-
-**File:** `components/tend/timezone-settings-section.tsx`
-
-Settings control that loads `GET /api/v1/settings` and saves an IANA timezone with `PUT /api/v1/settings`. Calendar days, status, history filters, and availability use this timezone.
-
-**Stories:** 13
-
-### TimezoneSync
-
-**File:** `components/tend/timezone-sync.tsx`
-
-On signed-in pages, if the saved timezone is still the default `UTC` and the browser timezone is different, save the browser timezone once.
-
-**Stories:** All signed-in
+One-tap, sideways-scrolling row: **All**, then the life areas the user actually has. Hidden when there are fewer than two areas in use.
 
 ---
 
@@ -768,32 +676,27 @@ interface PresetSuggestionsProps {
 
 ---
 
-### ReminderBanner
+### SwipeToTend
 
-**File:** `components/tend/reminder-banner.tsx`
+**File:** `components/tend/swipe-to-tend.tsx` (mobile: `src/components/swipe-to-tend.tsx`)
 
-```tsx
-interface ReminderBannerProps {
-  reminders: Array<{
-    itemId: string;
-    name: string;
-    type: TendItemType;
-    copy: string; // from domain reminder copy
-  }>;
-  onTend: (id: string) => void;
-  onDismiss?: () => void;
-}
-```
+Drag a card left or right to mark it tended. The hands icon grows in behind it and the card fades. At 96px the background turns sage: letting go now tends it, and the card slides out and its space closes. Shorter drags settle back. Vertical movement always scrolls. On web, drags that start at the screen edge are left to the browser's back gesture. If saving fails the card returns.
 
-**Styles:** `Alert` variant `reminder`. Soft stale background — not modal.
+`SwipeHint` explains the gesture until it has worked once on that device. `UndoToast` offers **Undo** for 6 seconds after a tend from home.
 
-**Copy patterns (from Story 11):** Rotates daily among softened headlines (e.g. `"If you're up for it, why not tend to this:"`, `"A quiet moment this evening. Take a look at what needs attention:"`). Uses *this* vs *these* based on count. Names always appear in the list below, not in the headline.
+### Home highlight
 
-Shows at most **3** reminders per visit. When more are eligible, a random subset is chosen on page load and re-shuffled when the eligible set changes (e.g. after tending).
+The greeting subtitle names one thing to start with: the first surfaced reminder that needs attention, want or must. See "What comes first" in `design-language.md`.
 
-Include inline `MarkTendedButton` size `sm` per item when multiple. Place the action in its own row below the item name, with the optional `TypeBadge` on the left and the button aligned right.
+### Shared pieces
 
-**Stories:** 11
+| Component | File | Use |
+|-----------|------|-----|
+| `Chip` | `ui/chip.tsx` | Single-choice pills: rhythm, life area, filters |
+| `StatRow` | `ui/stat-row.tsx` | Two or three plain counts side by side. No goals or progress |
+| `LifeAreaTile` | `tend/life-area-tile.tsx` | Life area icon, tinted by status |
+| `BottomNav` | `layout/bottom-nav.tsx` | Phone navigation with Add in the middle, same order as the app |
+| `LanguageSettingsSection`, `AccountSettingsSection` | `tend/` | Language and sign out on Settings, where phones have no user menu |
 
 ---
 
@@ -1013,7 +916,7 @@ interface ItemDetailViewProps {
 }
 ```
 
-**Purpose:** Item detail screen with view/edit modes, mark tended action, a tending calendar with regularity copy, and recent event history with correction.
+**Purpose:** Item detail screen with view/edit modes, mark tended action, a `StatRow` with this month, usual gap and total, a calendar where any past day can be added or removed, and the five latest dates with more on request. Two columns on desktop.
 
 **Stories:** 6, 7, 8, 14
 
@@ -1023,7 +926,7 @@ interface ItemDetailViewProps {
 
 **File:** `components/tend/item-tend-calendar.tsx`
 
-Month grid for one tend. Marks days that were tended. Copy stays descriptive: days this month, usual gap, total tended days. No streaks or progress rings.
+Month grid for one tend. Marks days that were tended. The week starts on Sunday in English and Monday in Serbian. No streaks or progress rings.
 
 **Stories:** 6
 
@@ -1146,6 +1049,8 @@ export function formatRhythm(days: number): string; // "Every 7 days"
     action={<Button href="/items/new">Add item</Button>}
   />
 
+  <LifeAreaFilter areas={areas} selected={filter} onChange={setFilter} />
+
   <AttentionSection title="Needs attention" count={groups.needsAttention.length}>
     {groups.needsAttention.map((item) => (
       <TendItemCard key={item.id} {...item} onTend={handleTend} />
@@ -1164,11 +1069,6 @@ export function formatRhythm(days: number): string; // "Every 7 days"
     ))}
   </AttentionSection>
 
-  {reminders.length > 0 && (
-    <ReminderBanner reminders={reminders} onTend={handleTend} />
-  )}
-
-  <LifeAreaFilter selected={filter} onChange={setFilter} />
 </AppShell>
 ```
 

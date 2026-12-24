@@ -57,14 +57,13 @@ export function SkeletonBone({
 function ItemCardSkeleton() {
   return (
     <View style={styles.itemCard}>
-      <SkeletonBone height={18} width="68%" rounded={radius.sm} />
-      <View style={styles.itemMetaRow}>
-        <SkeletonBone height={22} width={52} rounded={radius.sm} />
-        <SkeletonBone height={14} width={88} rounded={radius.sm} />
-      </View>
-      <View style={styles.itemFooter}>
-        <SkeletonBone height={24} width={96} rounded={radius.sm} />
-        <SkeletonBone height={40} width={124} rounded={radius.md} />
+      <SkeletonBone height={38} width={38} rounded={radius.round} />
+      <View style={styles.itemText}>
+        <SkeletonBone height={18} width="68%" rounded={radius.sm} />
+        <View style={styles.itemMetaRow}>
+          <SkeletonBone height={22} width={52} rounded={radius.sm} />
+          <SkeletonBone height={14} width={88} rounded={radius.sm} />
+        </View>
       </View>
     </View>
   );
@@ -316,6 +315,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   itemCard: {
+    alignItems: "center",
+    flexDirection: "row",
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderRadius: radius.lg,
@@ -329,11 +330,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  itemFooter: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: spacing.lg,
+  itemText: {
+    flex: 1,
   },
   activityRow: {
     alignItems: "center",

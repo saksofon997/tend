@@ -1,4 +1,5 @@
 import { findNextAvailabilityWindow, isInAvailabilityWindow } from "./availability";
+import { compareForHome } from "./home-list";
 import { computeStatus, daysSinceLastTended } from "./status";
 import type {
   AvailabilityWindow,
@@ -12,6 +13,11 @@ const REMINDER_STATUSES = new Set<TendStatus>(["getting_stale", "needs_attention
 
 function isReminderEligible(status: TendStatus): boolean {
   return REMINDER_STATUSES.has(status);
+}
+
+function toHomeListItem({ item, status, daysSinceLastTended }: EligibleReminder) {
+  const { name, type, rhythmDays } = item;
+  return { name, type, rhythmDays, status, daysSinceLastTended };
 }
 
 function buildReminder(
@@ -70,17 +76,7 @@ export function eligibleReminders(
         return left.visibility === "now" ? -1 : 1;
       }
 
-      if (left.emphasis !== right.emphasis) {
-        return left.emphasis === "strong" ? -1 : 1;
-      }
-
-      if (left.status !== right.status) {
-        return left.status === "needs_attention" ? -1 : 1;
-      }
-
-      const leftDays = left.daysSinceLastTended ?? Number.MAX_SAFE_INTEGER;
-      const rightDays = right.daysSinceLastTended ?? Number.MAX_SAFE_INTEGER;
-      return rightDays - leftDays;
+      return compareForHome(toHomeListItem(left), toHomeListItem(right));
     });
 
   return {

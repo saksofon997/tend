@@ -23,7 +23,7 @@ export function FormField({
   className,
 }: FormFieldProps) {
   return (
-    <div className={cn("flex flex-col gap-1", className)}>
+    <div className={cn("flex flex-col gap-2", className)}>
       <Label htmlFor={id}>
         {label}
         {required ? <span className="text-muted-foreground"> *</span> : null}

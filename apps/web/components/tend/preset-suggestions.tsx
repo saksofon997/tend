@@ -1,6 +1,7 @@
 "use client";
 
 import { LifeAreaChip } from "@/components/tend/life-area-chip";
+import { Chip } from "@/components/ui/chip";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_ORDER } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
@@ -38,9 +39,8 @@ export function PresetSuggestions({
         <p className="text-sm text-muted-foreground/90">{t("items.add.suggestions.hint")}</p>
       </div>
 
-      <div
-        className="mb-3 flex flex-wrap gap-2"
-        role="tablist"
+      <fieldset
+        className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:flex-wrap"
         aria-label={t("items.add.lifeArea.label")}
       >
         {LIFE_AREA_ORDER.map((area) => (
@@ -51,27 +51,16 @@ export function PresetSuggestions({
             onClick={() => setSelectedArea(area)}
           />
         ))}
-      </div>
+      </fieldset>
 
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => {
           const isSelected = selectedPresetName === preset.name;
 
           return (
-            <button
-              key={preset.name}
-              type="button"
-              onClick={() => onSelect(preset)}
-              aria-pressed={isSelected}
-              className={cn(
-                "min-h-11 rounded-[var(--tend-radius-chip)] px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--tend-duration-fast)]",
-                isSelected
-                  ? "tend-dew-selected"
-                  : "tend-dew-soft text-muted-foreground hover:text-foreground",
-              )}
-            >
+            <Chip key={preset.name} selected={isSelected} onClick={() => onSelect(preset)}>
               {preset.name}
-            </button>
+            </Chip>
           );
         })}
       </div>

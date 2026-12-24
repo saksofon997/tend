@@ -5,9 +5,27 @@ import {
   formatDatePickerLabel,
   formatEventDate,
   formatRelativeFromDays,
+  formatRelativeShort,
   formatRelativeTended,
   formatRhythm,
 } from "@/lib/design/relative-time";
+
+describe("formatRelativeShort", () => {
+  it("stays brief in both languages", () => {
+    expect([null, 0, 1, 11].map((days) => formatRelativeShort(days))).toEqual([
+      "Not yet",
+      "Today",
+      "Yesterday",
+      "11 days ago",
+    ]);
+    expect([null, 0, 1, 21].map((days) => formatRelativeShort(days, "sr"))).toEqual([
+      "Još nije",
+      "Danas",
+      "Juče",
+      "Pre 21 dan",
+    ]);
+  });
+});
 
 describe("formatRelativeFromDays", () => {
   it("returns never tended when days are null", () => {

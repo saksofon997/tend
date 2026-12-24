@@ -1,7 +1,7 @@
 import type { ItemResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
-import type { LifeArea } from "@tend/domain";
+import { type LifeArea, compareForHome } from "@tend/domain";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -52,6 +52,7 @@ export function useHomeItems(api: TendApi) {
     async (itemId: string) => {
       const body = await api.tendItem(itemId);
       setItems((current) => current.map((item) => (item.id === itemId ? body.item : item)));
+      return body;
     },
     [api],
   );
@@ -80,9 +81,11 @@ export function useHomeItems(api: TendApi) {
 }
 
 function groupItemsByAttention(items: ItemResponse[]) {
+  const sorted = [...items].sort(compareForHome);
+
   return {
-    needsAttention: items.filter((item) => item.status === "needs_attention"),
-    gettingStale: items.filter((item) => item.status === "getting_stale"),
-    lookingGood: items.filter((item) => item.status === "fresh"),
+    needsAttention: sorted.filter((item) => item.status === "needs_attention"),
+    gettingStale: sorted.filter((item) => item.status === "getting_stale"),
+    lookingGood: sorted.filter((item) => item.status === "fresh"),
   };
 }

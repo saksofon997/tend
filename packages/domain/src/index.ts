@@ -11,3 +11,5 @@ export * from "./hands-giving-icon";
 export * from "./reflections";
 export * from "./item-regularity";
 export * from "./serbian";
+export * from "./home-list";
+export * from "./priority";

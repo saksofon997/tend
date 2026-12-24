@@ -1,6 +1,7 @@
 import { colors, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
 import type { TendItemType } from "@tend/domain";
+import { CircleDot, Heart, type LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface TypeSelectorProps {
@@ -10,16 +11,22 @@ interface TypeSelectorProps {
 
 const OPTIONS: Array<{
   value: TendItemType;
+  Icon: LucideIcon;
+  ink: string;
   titleKey: "type.want" | "type.must";
   descriptionKey: "items.add.type.want.description" | "items.add.type.must.description";
 }> = [
   {
     value: "want",
+    Icon: Heart,
+    ink: colors.want,
     titleKey: "type.want",
     descriptionKey: "items.add.type.want.description",
   },
   {
     value: "must",
+    Icon: CircleDot,
+    ink: colors.must,
     titleKey: "type.must",
     descriptionKey: "items.add.type.must.description",
   },
@@ -38,39 +45,46 @@ export function TypeSelector({ value, onChange }: TypeSelectorProps) {
               key={option.value}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              style={[styles.option, selected ? [styles.optionSelected, accent] : null]}
+              style={[styles.option, selected ? accent : null]}
               onPress={() => onChange(option.value)}
             >
-              <Text style={styles.optionTitle}>{t(option.titleKey)}</Text>
+              <View style={styles.optionHeading}>
+                <option.Icon size={16} strokeWidth={1.5} color={option.ink} />
+                <Text style={styles.optionTitle}>{t(option.titleKey)}</Text>
+              </View>
               <Text style={styles.optionDescription}>{t(option.descriptionKey)}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <View style={styles.hintBox}>
+      {value === "must" ? (
         <Text style={styles.hintText}>{t("items.add.type.must.hint")}</Text>
-      </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   options: {
-    gap: spacing.md,
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  optionHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   option: {
     backgroundColor: colors.card,
     borderColor: colors.border,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
-    padding: spacing.lg,
-  },
-  optionSelected: {
-    borderWidth: 2,
+    flex: 1,
+    padding: spacing.md,
   },
   wantOption: {
     backgroundColor: colors.wantBg,
@@ -92,13 +106,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: spacing.xs,
   },
-  hintBox: {
-    backgroundColor: colors.primaryMuted,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
   hintText: {
-    color: colors.primary,
+    color: colors.textMuted,
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,

@@ -1,30 +1,29 @@
+import { Chip } from "@/components/ui/chip";
+import { lifeAreaIcon } from "@/lib/design/life-area-icons";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
-import { cn } from "@/lib/utils";
 import type { LifeArea } from "@tend/domain";
 
 interface LifeAreaChipProps {
-  area: LifeArea | "all";
+  area: LifeArea | "all" | "none";
   selected?: boolean;
   onClick?: () => void;
 }
 
 export function LifeAreaChip({ area, selected, onClick }: LifeAreaChipProps) {
   const { t } = useI18n();
-  const label = area === "all" ? t("common.all") : t(LIFE_AREA_TRANSLATION_KEYS[area]);
+
+  if (area === "all" || area === "none") {
+    return (
+      <Chip selected={selected} onClick={onClick}>
+        {t(area === "none" ? "common.none" : "common.all")}
+      </Chip>
+    );
+  }
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "rounded-[var(--tend-radius-chip)] px-3 py-1.5 text-xs font-medium transition-colors duration-[var(--tend-duration-fast)]",
-        selected
-          ? "tend-dew-selected"
-          : "tend-dew-soft text-[var(--tend-text-muted)] hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
+    <Chip icon={lifeAreaIcon(area)} selected={selected} onClick={onClick}>
+      {t(LIFE_AREA_TRANSLATION_KEYS[area])}
+    </Chip>
   );
 }

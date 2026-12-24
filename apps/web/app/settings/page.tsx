@@ -1,8 +1,9 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { SettingsPageHeader } from "@/components/layout/settings-page-header";
+import { AccountSettingsSection } from "@/components/tend/account-settings-section";
+import { LanguageSettingsSection } from "@/components/tend/language-settings-section";
 import { ResetTendSection } from "@/components/tend/reset-tend-section";
 import { TimezoneSettingsSection } from "@/components/tend/timezone-settings-section";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { validateSession } from "@/lib/auth/session";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -23,15 +24,9 @@ export default async function SettingsPage() {
   return (
     <AppShell user={{ displayName: user.displayName }} activePath="/settings">
       <SettingsPageHeader />
-      <div className="flex flex-col gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{user.displayName}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground text-sm">{user.email}</p>
-          </CardContent>
-        </Card>
+      <div className="flex flex-col gap-4">
+        <AccountSettingsSection user={{ displayName: user.displayName, email: user.email }} />
+        <LanguageSettingsSection />
         <TimezoneSettingsSection />
         <ResetTendSection />
       </div>

@@ -1,25 +1,42 @@
 import { WEEKDAYS, todayDateInputValue } from "@/constants";
 import { colors, fonts, radius, spacing, thoughtRadius } from "@/theme";
-import type { ItemDetailResponse, ItemResponse, TendEventResponse } from "@/types";
+import type { ItemDetailResponse, ItemResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
-import { PrimaryButton } from "@components/primary-button";
-import { lifeAreaLabel, t } from "@i18n";
-import { calendarDateString, serbianDayForms, shiftYearMonth } from "@tend/domain";
+import { BackLink } from "@components/back-link";
+import { SharedWithBadge, StatusBadge, TypeBadge } from "@components/badges";
+import { LifeAreaTile } from "@components/life-area-icon";
+import { MarkTendedButton } from "@components/mark-tended-button";
+import { SceneBackground } from "@components/scene-background";
+import { SecondaryButton } from "@components/secondary-button";
+import { StatRow } from "@components/stat-row";
+import { getLocale, lifeAreaLabel, t } from "@i18n";
+import {
+  calendarDateString,
+  firstWeekday,
+  formatCalendarDate,
+  serbianDayForms,
+  shiftYearMonth,
+  weekOrder,
+  zonedCalendarDayNoon,
+} from "@tend/domain";
 import { dateLocale, formatDateInSentence, formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
-import { ChevronLeft, ChevronRight, Clock3, Leaf, Repeat } from "lucide-react-native";
+import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const RECENT_EVENTS_SHOWN = 5;
 
 interface ItemDetailScreenProps {
   api: TendApi;
@@ -43,7 +60,8 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const [detail, setDetail] = useState<ItemDetailResponse | null>(null);
   const [timeZone, setTimeZone] = useState("UTC");
   const [loading, setLoading] = useState(true);
-  const [tending, setTending] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [showAllEvents, setShowAllEvents] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState(todayDateInputValue());
   const todayRef = useRef(today);
@@ -89,114 +107,148 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const events = detail?.recentEvents ?? [];
   const tendedDates = useMemo(() => new Set(regularity?.tendedDates ?? []), [regularity]);
 
-  async function markTended() {
-    setTending(true);
+  const shownEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
+  const selectedTended = tendedDates.has(selectedDate);
+  const selectedEvents = events.filter(
+    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
+  );
+  const sentenceDate = formatDateInSentence(selectedDate);
+  const mustAttention = currentItem.type === "must" && currentItem.status === "needs_attention";
+
+  async function change(action: () => Promise<unknown>, fallback: string) {
+    setPending(true);
     setError(null);
     try {
-      await api.tendItem(currentItem.id);
+      await action();
       await loadDetail();
       await onChanged();
-    } catch (tendError) {
-      setError(getErrorMessage(tendError, t("errors.item.mark")));
+    } catch (changeError) {
+      setError(getErrorMessage(changeError, fallback));
     } finally {
-      setTending(false);
+      setPending(false);
     }
   }
 
-  const firstWeekday = new Date(visibleMonth.year, visibleMonth.month - 1, 1).getDay();
+  function addSelectedDay() {
+    const tendedAt =
+      selectedDate === today
+        ? undefined
+        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString();
+    void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
+  }
+
+  function confirmRemove(eventIds: string[]) {
+    Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("items.detail.calendar.removeDay"),
+        style: "destructive",
+        onPress: () =>
+          void change(async () => {
+            for (const eventId of eventIds) {
+              await api.deleteActivity(eventId);
+            }
+          }, t("errors.activity.delete")),
+      },
+    ]);
+  }
+
+  const leadingBlanks =
+    (new Date(visibleMonth.year, visibleMonth.month - 1, 1).getDay() -
+      firstWeekday(getLocale()) +
+      7) %
+    7;
   const dayCount = daysInMonth(visibleMonth.year, visibleMonth.month);
   const cells = [
-    ...Array.from({ length: firstWeekday }, (_, index) => ({ key: `empty-${index}`, day: null })),
+    ...Array.from({ length: leadingBlanks }, (_, index) => ({ key: `empty-${index}`, day: null })),
     ...Array.from({ length: dayCount }, (_, index) => {
       const day = index + 1;
-      const date = `${visibleMonth.year}-${String(visibleMonth.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const date = formatCalendarDate(visibleMonth.year, visibleMonth.month, day);
       return { key: date, day, date };
     }),
   ];
 
   return (
     <SafeAreaView style={styles.screen}>
+      <SceneBackground />
       <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={onClose} style={styles.backButton}>
-          <Text style={styles.backText}>{t("onboarding.back")}</Text>
-        </Pressable>
-        <Text style={styles.title}>{currentItem.name}</Text>
-        <Text style={styles.subtitle}>{t("items.detail.subtitle")}</Text>
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {loading ? <ActivityIndicator color={colors.primary} /> : null}
-
-        <View
-          style={[
-            styles.card,
-            currentItem.type === "must" && currentItem.status === "needs_attention"
-              ? styles.mustAttentionCard
-              : null,
-          ]}
-        >
-          <View style={styles.metaRow}>
-            <Text style={styles.badge}>
-              {currentItem.type === "must" ? t("type.must") : t("type.want")}
-            </Text>
-            <Text style={styles.badge}>{statusLabel(currentItem.status)}</Text>
-          </View>
-          <View style={styles.metaLine}>
-            <Repeat size={14} color={colors.textMuted} />
-            <Text style={styles.metaText}>{formatRhythm(currentItem.rhythmDays)}</Text>
-          </View>
-          <View style={styles.metaLine}>
-            <Clock3 size={14} color={colors.textMuted} />
-            <Text style={styles.metaText}>
-              {formatRelativeFromDays(currentItem.daysSinceLastTended)}
-            </Text>
-          </View>
-          {currentItem.lifeArea ? (
-            <View style={styles.metaLine}>
-              <Leaf size={14} color={colors.textMuted} />
-              <Text style={styles.metaText}>{lifeAreaLabel(currentItem.lifeArea)}</Text>
-            </View>
-          ) : null}
-          <PrimaryButton
-            label={tending ? t("items.markTendedUpdating") : t("items.markTended")}
-            onPress={() => void markTended()}
-            disabled={tending}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onEdit(currentItem)}
-            style={styles.editButton}
-          >
-            <Text style={styles.editText}>{t("items.detail.editAction")}</Text>
-          </Pressable>
+        <View>
+          <BackLink label={t("nav.home")} onPress={onClose} />
+          <Text style={styles.title}>{currentItem.name}</Text>
         </View>
 
-        <Text style={styles.sectionTitle}>{t("items.detail.calendar.title")}</Text>
-        <Text style={styles.sectionBody}>{t("items.detail.calendar.description")}</Text>
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+
+        <View style={[styles.card, mustAttention ? styles.mustAttentionCard : null]}>
+          <View style={styles.summary}>
+            <LifeAreaTile
+              area={currentItem.lifeArea}
+              status={currentItem.status}
+              raised={mustAttention}
+            />
+            <View style={styles.summaryText}>
+              <Text style={styles.lastTended}>
+                {formatRelativeFromDays(currentItem.daysSinceLastTended)}
+              </Text>
+              <Text style={styles.metaText}>
+                {formatRhythm(currentItem.rhythmDays)}
+                {currentItem.lifeArea ? ` · ${lifeAreaLabel(currentItem.lifeArea)}` : ""}
+              </Text>
+              <View style={styles.badges}>
+                <StatusBadge status={currentItem.status} raised={mustAttention} />
+                <TypeBadge type={currentItem.type} raised={mustAttention} />
+                {currentItem.sharedWith ? (
+                  <SharedWithBadge displayName={currentItem.sharedWith.displayName} />
+                ) : null}
+              </View>
+            </View>
+          </View>
+          <View style={styles.actions}>
+            <MarkTendedButton
+              fill
+              pending={pending}
+              onPress={() => void change(() => api.tendItem(currentItem.id), t("errors.item.mark"))}
+            />
+            <SecondaryButton
+              Icon={Pencil}
+              label={t("common.edit")}
+              accessibilityLabel={t("items.detail.editAction")}
+              onPress={() => onEdit(currentItem)}
+            />
+          </View>
+        </View>
+
         <View style={styles.card}>
           {regularity ? (
             <View style={styles.stats}>
-              <Text style={styles.metaText}>{thisMonthCopy(regularity.tendedDaysThisMonth)}</Text>
-              {regularity.typicalGapDays === 1 ? (
-                <Text style={styles.metaText}>{t("items.detail.regularity.typicalGapOne")}</Text>
-              ) : regularity.typicalGapDays !== null ? (
-                <Text style={styles.metaText}>
-                  {t("items.detail.regularity.typicalGap", {
-                    days: regularity.typicalGapDays,
-                    ...serbianDayForms(regularity.typicalGapDays),
-                  })}
-                </Text>
-              ) : null}
-              {regularity.tendedDayCount === 1 ? (
-                <Text style={styles.metaText}>{t("items.detail.regularity.daysTendedOne")}</Text>
-              ) : regularity.tendedDayCount > 1 ? (
-                <Text style={styles.metaText}>
-                  {t("items.detail.regularity.daysTended", {
-                    count: regularity.tendedDayCount,
-                    ...serbianDayForms(regularity.tendedDayCount),
-                  })}
-                </Text>
-              ) : null}
+              <StatRow
+                stats={[
+                  {
+                    label: t("items.detail.stats.thisMonth"),
+                    value: String(regularity.tendedDaysThisMonth),
+                    unit: dayUnit(regularity.tendedDaysThisMonth),
+                  },
+                  regularity.typicalGapDays === null
+                    ? { label: t("items.detail.stats.usualGap"), value: "–" }
+                    : {
+                        label: t("items.detail.stats.usualGap"),
+                        value: String(regularity.typicalGapDays),
+                        unit: dayUnit(regularity.typicalGapDays),
+                      },
+                  {
+                    label: t("items.detail.stats.total"),
+                    value: String(regularity.tendedDayCount),
+                    unit: dayUnit(regularity.tendedDayCount),
+                  },
+                ]}
+              />
             </View>
+          ) : loading ? (
+            <ActivityIndicator color={colors.primary} />
           ) : null}
 
           <View style={styles.monthHeader}>
@@ -226,7 +278,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
           </View>
 
           <View style={styles.weekRow}>
-            {WEEKDAYS.map((key) => (
+            {weekOrder(WEEKDAYS, getLocale()).map((key) => (
               <Text key={key} style={styles.weekday}>
                 {t(key).slice(0, 2)}
               </Text>
@@ -265,60 +317,149 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
               ),
             )}
           </View>
-          <Text style={styles.metaText}>
-            {tendedDates.has(selectedDate)
-              ? t("items.detail.calendar.selectedTended", {
-                  date: formatDateInSentence(selectedDate),
-                })
-              : t("items.detail.calendar.selectedEmpty", {
-                  date: formatDateInSentence(selectedDate),
-                })}
-          </Text>
+          <View style={styles.selectedDay}>
+            <Text accessibilityLiveRegion="polite" style={[styles.metaText, styles.selectedText]}>
+              {t(
+                selectedDate > today
+                  ? "items.detail.calendar.selectedFuture"
+                  : selectedTended
+                    ? "items.detail.calendar.selectedTended"
+                    : "items.detail.calendar.selectedEmpty",
+                { date: sentenceDate },
+              )}
+            </Text>
+            {!regularity ? null : !selectedTended && selectedDate <= today ? (
+              <SecondaryButton
+                Icon={CalendarPlus}
+                label={t("items.detail.calendar.addDay")}
+                disabled={pending}
+                onPress={addSelectedDay}
+              />
+            ) : selectedEvents.length > 0 ? (
+              <SecondaryButton
+                Icon={Trash2}
+                label={t("items.detail.calendar.removeDay")}
+                disabled={pending}
+                onPress={() => confirmRemove(selectedEvents.map((event) => event.id))}
+              />
+            ) : null}
+          </View>
         </View>
 
         <Text style={styles.sectionTitle}>{t("items.detail.recentEvents.title")}</Text>
-        {events.length === 0 ? (
-          <Text style={styles.sectionBody}>{t("items.detail.noEvents")}</Text>
-        ) : (
-          events.map((event) => <EventRow key={event.id} event={event} timeZone={timeZone} />)
-        )}
+        {events.length === 0 && !loading ? (
+          <Text style={styles.metaText}>{t("items.detail.noEvents")}</Text>
+        ) : null}
+        {events.length > 0 ? (
+          <View style={styles.eventList}>
+            {shownEvents.map((event, index) => {
+              const date = formatDisplayDate(
+                calendarDateString(new Date(event.tendedAt), timeZone),
+              );
+              return (
+                <View
+                  key={event.id}
+                  style={[styles.eventRow, index > 0 ? styles.eventDivider : null]}
+                >
+                  <Text style={styles.eventDate}>{date}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t("items.detail.calendar.removeDay")}: ${date}`}
+                    disabled={pending}
+                    onPress={() => confirmRemove([event.id])}
+                    style={styles.monthNav}
+                  >
+                    <Trash2 size={16} strokeWidth={1.5} color={colors.textMuted} />
+                  </Pressable>
+                </View>
+              );
+            })}
+            {events.length > RECENT_EVENTS_SHOWN ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showAllEvents }}
+                onPress={() => setShowAllEvents((current) => !current)}
+                style={[styles.showMore, styles.eventDivider]}
+              >
+                <Text style={styles.showMoreText}>
+                  {t(showAllEvents ? "common.showLess" : "common.showMore")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function EventRow({ event, timeZone }: { event: TendEventResponse; timeZone: string }) {
-  return (
-    <View style={styles.eventRow}>
-      <Text style={styles.metaText}>
-        {t("activity.tendedOn")}{" "}
-        {formatDisplayDate(calendarDateString(new Date(event.tendedAt), timeZone))}
-      </Text>
-    </View>
-  );
-}
-
-function statusLabel(status: ItemResponse["status"]) {
-  if (status === "fresh") {
-    return t("status.fresh");
-  }
-  if (status === "getting_stale") {
-    return t("status.gettingStale");
-  }
-  return t("status.needsAttention");
-}
-
-function thisMonthCopy(count: number) {
-  if (count === 0) {
-    return t("items.detail.regularity.thisMonthNone");
-  }
-  if (count === 1) {
-    return t("items.detail.regularity.thisMonthOne");
-  }
-  return t("items.detail.regularity.thisMonth", { count, ...serbianDayForms(count) });
+function dayUnit(count: number) {
+  return t(count === 1 ? "unit.day" : "unit.days", serbianDayForms(count));
 }
 
 const styles = StyleSheet.create({
+  summary: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  summaryText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  lastTended: {
+    color: colors.text,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  badges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  selectedDay: {
+    alignItems: "center",
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
+    flexDirection: "row",
+    gap: spacing.md,
+    minHeight: 60,
+    paddingTop: spacing.md,
+  },
+  selectedText: {
+    flex: 1,
+  },
+  eventList: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    ...thoughtRadius,
+  },
+  eventDivider: {
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
+  },
+  eventDate: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 14,
+  },
+  showMore: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  showMoreText: {
+    color: colors.primary,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+  },
   screen: {
     backgroundColor: colors.bg,
     flex: 1,
@@ -328,27 +469,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: spacing.xl,
   },
-  backButton: {
-    alignSelf: "flex-start",
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  backText: {
-    color: colors.primary,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 16,
-  },
   title: {
     color: colors.text,
     fontFamily: fonts.display,
-    fontSize: 28,
-    lineHeight: 34,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 32,
+    lineHeight: 38,
   },
   error: {
     color: colors.vermilion,
@@ -364,23 +489,7 @@ const styles = StyleSheet.create({
     ...thoughtRadius,
   },
   mustAttentionCard: {
-    borderLeftColor: colors.mustBorder,
-    borderLeftWidth: 4,
-  },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  badge: {
-    color: colors.text,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 12,
-  },
-  metaLine: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
+    backgroundColor: colors.mustBg,
   },
   metaText: {
     color: colors.textMuted,
@@ -388,30 +497,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-  editButton: {
-    alignItems: "center",
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  editText: {
-    color: colors.primary,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 16,
-  },
   sectionTitle: {
     color: colors.text,
     fontFamily: fonts.display,
     fontSize: 22,
     marginTop: spacing.sm,
   },
-  sectionBody: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   stats: {
-    gap: spacing.xs,
+    borderBottomColor: colors.borderSubtle,
+    borderBottomWidth: 1,
+    paddingBottom: spacing.lg,
   },
   monthHeader: {
     alignItems: "center",
@@ -479,10 +574,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   eventRow: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    padding: spacing.md,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingLeft: spacing.lg,
   },
 });

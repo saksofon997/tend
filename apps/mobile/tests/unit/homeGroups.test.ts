@@ -18,11 +18,11 @@ describe("getAttentionSectionDefaults", () => {
     });
   });
 
-  it("keeps looking good collapsed by default", () => {
+  it("opens looking good when nothing else is asking for attention", () => {
     expect(getAttentionSectionDefaults(0, 0)).toEqual({
       needsAttention: false,
       gettingStale: false,
-      lookingGood: false,
+      lookingGood: true,
     });
   });
 });

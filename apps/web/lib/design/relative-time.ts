@@ -70,6 +70,24 @@ export function formatRelativeFromDays(
   return `Last tended ${daysSince} days ago`;
 }
 
+/** For rows where a clock icon already says "last tended". */
+export function formatRelativeShort(daysSince: number | null, locale: Locale = "en"): string {
+  const sr = locale === "sr";
+  if (daysSince === null) {
+    return sr ? "Još nije" : "Not yet";
+  }
+
+  if (daysSince === 0) {
+    return sr ? "Danas" : "Today";
+  }
+
+  if (daysSince === 1) {
+    return sr ? "Juče" : "Yesterday";
+  }
+
+  return sr ? `Pre ${daysSince} ${serbianDayForms(daysSince).dana}` : `${daysSince} days ago`;
+}
+
 export function formatRelativeTended(
   lastTendedAt: Date | null,
   now = new Date(),

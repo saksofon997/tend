@@ -122,6 +122,17 @@ export function weekdayInTimeZone(date: Date, zone?: string): number {
   return WEEKDAY_INDEX[weekday] ?? date.getUTCDay();
 }
 
+/** Serbian calendars start on Monday, English ones on Sunday. */
+export function firstWeekday(locale: "en" | "sr"): 0 | 1 {
+  return locale === "sr" ? 1 : 0;
+}
+
+/** Seven Sunday-first entries, rotated to start where the reader's week does. */
+export function weekOrder<T>(sundayFirst: readonly T[], locale: "en" | "sr"): T[] {
+  const start = firstWeekday(locale);
+  return [...sundayFirst.slice(start), ...sundayFirst.slice(0, start)];
+}
+
 export function parseTimeToMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map((part) => Number(part));
   if (
@@ -208,6 +219,12 @@ export function zonedCalendarDayStart(date: string, timeZone: string): Date {
 export function zonedCalendarDayEnd(date: string, timeZone: string): Date {
   const { year, month, day } = calendarDateParts(date);
   return zonedLocalDateToInstant(new Date(year, month - 1, day, 23, 59, 59, 999), timeZone);
+}
+
+/** Midday on a calendar day in `timeZone`, so the instant reads as that day there. */
+export function zonedCalendarDayNoon(date: string, timeZone: string): Date {
+  const { year, month, day } = calendarDateParts(date);
+  return zonedLocalDateToInstant(new Date(year, month - 1, day, 12, 0, 0, 0), timeZone);
 }
 
 export function zonedLocalDateToInstant(date: Date, timeZone: string): Date {

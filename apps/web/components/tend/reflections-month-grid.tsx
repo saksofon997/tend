@@ -11,7 +11,7 @@ import { formatCalendarMonthLabel, formatDatePickerLabel } from "@/lib/design/re
 import { useI18n } from "@/lib/i18n/client";
 import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import { cn } from "@/lib/utils";
-import { previewReflectionBody } from "@tend/domain";
+import { firstWeekday, previewReflectionBody } from "@tend/domain";
 import { createContext, useContext, useMemo } from "react";
 import type { DayButtonProps } from "react-day-picker";
 
@@ -80,6 +80,7 @@ export function ReflectionsMonthGrid({
     >
       <div className="hidden md:block" aria-label={t("reflections.monthGrid")}>
         <Calendar
+          weekStartsOn={firstWeekday(locale)}
           mode="single"
           required
           showOutsideDays={false}

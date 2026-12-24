@@ -19,12 +19,12 @@ import { StatRow } from "@/components/ui/stat-row";
 import { formatDateInSentence, formatRhythm } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
+import { itemEditValues, itemUpdateBody } from "@/lib/items/item-edit";
 import type {
   ItemRegularityResponse,
   ItemResponse,
   TendEventResponse,
 } from "@/lib/items/serialize";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
 import {
   calendarDateParts,
@@ -58,7 +58,7 @@ export function ItemDetailView({
   const [item, setItem] = useState(initialItem);
   const [events, setEvents] = useState(initialEvents);
   const [regularity, setRegularity] = useState(initialRegularity);
-  const [editing, setEditing] = useState(false);
+  const [openedValues, setOpenedValues] = useState<ItemFormValues | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -114,7 +114,7 @@ export function ItemDetailView({
     return true;
   }
 
-  async function handleEditSubmit(values: ItemFormValues) {
+  async function handleEditSubmit(values: ItemFormValues, opened: ItemFormValues) {
     if (!values.name.trim()) {
       setError(t("errors.item.nameRequired"));
       return;
@@ -126,14 +126,7 @@ export function ItemDetailView({
     const response = await fetch(`/api/v1/items/${item.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: values.name.trim(),
-        type: values.type,
-        rhythmDays: values.rhythmDays,
-        lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
-      }),
+      body: JSON.stringify(itemUpdateBody(values, opened)),
     });
 
     if (!response.ok) {
@@ -143,7 +136,7 @@ export function ItemDetailView({
       return;
     }
 
-    setEditing(false);
+    setOpenedValues(null);
     setSubmitting(false);
     await refreshDetail();
     router.refresh();
@@ -259,7 +252,7 @@ export function ItemDetailView({
   const visibleEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
   const sentenceDate = formatDateInSentence(selectedDate, locale);
 
-  if (editing) {
+  if (openedValues) {
     return (
       <AppShell user={user} activePath="/">
         <PageHeader title={t("items.edit.title")} />
@@ -270,19 +263,11 @@ export function ItemDetailView({
         ) : null}
         <Card className="p-4 sm:p-6">
           <ItemForm
-            initial={{
-              name: item.name,
-              type: item.type,
-              rhythmDays: item.rhythmDays,
-              lifeArea: item.lifeArea,
-              lastTendedDate: item.lastTendedAt
-                ? calendarDateString(new Date(item.lastTendedAt), timeZone)
-                : today,
-              sharedWithEmail: item.sharedWith?.email ?? "",
-            }}
-            onSubmit={handleEditSubmit}
+            initial={openedValues}
+            lastTendedOptional={!openedValues.lastTendedDate}
+            onSubmit={(values) => handleEditSubmit(values, openedValues)}
             onCancel={() => {
-              setEditing(false);
+              setOpenedValues(null);
               setError(null);
             }}
             submitLabel={t("items.edit.save")}
@@ -368,7 +353,7 @@ export function ItemDetailView({
               type="button"
               variant="secondary"
               className="min-h-11 grow"
-              onClick={() => setEditing(true)}
+              onClick={() => setOpenedValues(itemEditValues(item, timeZone))}
               aria-label={t("items.detail.editAction")}
             >
               <Pencil className="size-4" strokeWidth={1.5} aria-hidden />

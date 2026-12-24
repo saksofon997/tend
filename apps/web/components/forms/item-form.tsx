@@ -8,6 +8,7 @@ import { LifeAreaChip } from "@/components/tend/life-area-chip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatRelativeFromDays } from "@/lib/design/relative-time";
 import { validateItemForm } from "@/lib/forms/item-form-validation";
 import { useI18n } from "@/lib/i18n/client";
 import { ITEM_NAME_MAX_LENGTH } from "@/lib/items/constants";
@@ -35,6 +36,8 @@ interface ItemFormProps {
   submitting?: boolean;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
+  /** Lets an item without any tends be saved without inventing one. */
+  lastTendedOptional?: boolean;
 }
 
 export function ItemForm({
@@ -45,6 +48,7 @@ export function ItemForm({
   error,
   submitting = false,
   foldOptional = false,
+  lastTendedOptional = false,
 }: ItemFormProps) {
   const { locale, t } = useI18n();
   const todayDate = React.useMemo(() => todayDateInputValue(), []);
@@ -63,7 +67,9 @@ export function ItemForm({
     event.preventDefault();
 
     const values = { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail };
-    const validationErrors = validateItemForm(values, todayDate, locale);
+    const validationErrors = validateItemForm(values, todayDate, locale, {
+      lastTendedOptional,
+    });
 
     if (validationErrors) {
       setFieldErrors(validationErrors);
@@ -140,6 +146,7 @@ export function ItemForm({
               value={lastTendedDate}
               onChange={setLastTendedDate}
               max={todayDate}
+              placeholder={formatRelativeFromDays(null, { locale })}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />
           </FormField>

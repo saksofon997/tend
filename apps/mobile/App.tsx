@@ -71,7 +71,7 @@ import type {
   TendPreset,
 } from "@tend/domain";
 import { isDevMode } from "@utils/devMode";
-import { itemFormValuesFromItem } from "@utils/itemFormValues";
+import { itemFormValuesFromItem, itemUpdateBody } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
@@ -2569,8 +2569,8 @@ function EditItemScreen({
   onDeleted: () => void | Promise<void>;
   onSaved: () => void | Promise<void>;
 }) {
-  const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
-  const [values, setValues] = useState(initialValues);
+  const [openedValues] = useState(() => itemFormValuesFromItem(item));
+  const [values, setValues] = useState(openedValues);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2580,14 +2580,7 @@ function EditItemScreen({
     setError(null);
 
     try {
-      await api.updateItem(item.id, {
-        name: formValues.name.trim(),
-        type: formValues.type,
-        rhythmDays: formValues.rhythmDays,
-        lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(formValues.lastTendedDate),
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
-      });
+      await api.updateItem(item.id, itemUpdateBody(formValues, openedValues));
       await onSaved();
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.update")));
@@ -2640,6 +2633,7 @@ function EditItemScreen({
             onSubmit={saveItem}
             submitLabel={t("items.edit.save")}
             submittingLabel={t("items.edit.saving")}
+            lastTendedOptional={!openedValues.lastTendedDate}
             submitting={submitting}
             formError={error}
           />

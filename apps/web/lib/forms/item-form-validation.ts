@@ -21,6 +21,7 @@ export function validateItemForm(
   values: ItemFormValues,
   todayDate: string,
   locale: Locale = "en",
+  { lastTendedOptional = false }: { lastTendedOptional?: boolean } = {},
 ): Record<string, string> | null {
   const errors: Record<string, string> = {};
   const trimmedName = values.name.trim();
@@ -31,7 +32,7 @@ export function validateItemForm(
     errors.name = copy(locale, "errors.item.nameTooLong", { max: ITEM_NAME_MAX_LENGTH });
   }
 
-  if (!values.lastTendedDate) {
+  if (!values.lastTendedDate && !lastTendedOptional) {
     errors.lastTendedDate = copy(locale, "errors.item.lastTendedRequired");
   } else if (values.lastTendedDate > todayDate) {
     errors.lastTendedDate = copy(locale, "errors.item.lastTendedFuture");

@@ -389,6 +389,8 @@ export const en = {
   "items.add.moreOptions": "More options",
   "items.detail.calendar.addDay": "Add this day",
   "items.detail.calendar.removeDay": "Remove",
+  "items.detail.calendar.refreshFailed": "Tending was saved, but the calendar couldn’t refresh.",
+  "items.detail.calendar.retryRefresh": "Refresh calendar",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",
   "items.detail.stats.usualGap": "Usually every",
@@ -800,6 +802,9 @@ export const sr = {
   "items.add.moreOptions": "Više opcija",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
   "items.detail.calendar.removeDay": "Ukloni",
+  "items.detail.calendar.refreshFailed":
+    "Briga je zabeležena, ali kalendar nije mogao da se osveži.",
+  "items.detail.calendar.retryRefresh": "Osveži kalendar",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",
   "items.detail.stats.usualGap": "Obično na",

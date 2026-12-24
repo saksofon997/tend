@@ -19,6 +19,7 @@ import { StatRow } from "@/components/ui/stat-row";
 import { formatDateInSentence, formatRhythm } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
+import { type DetailTendAction, runDetailTendAction } from "@/lib/items/detail-tend-action";
 import type {
   ItemRegularityResponse,
   ItemResponse,
@@ -71,6 +72,7 @@ export function ItemDetailView({
   const [selectedDate, setSelectedDate] = useState(today);
 
   const [dayPending, setDayPending] = useState(false);
+  const [needsTendRefresh, setNeedsTendRefresh] = useState(false);
   const [removeDayOpen, setRemoveDayOpen] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
 
@@ -81,8 +83,7 @@ export function ItemDetailView({
   async function refreshDetail() {
     const detailResponse = await fetch(`/api/v1/items/${item.id}`);
     if (!detailResponse.ok) {
-      setError(t("errors.item.update"));
-      return;
+      return false;
     }
 
     const detail = (await detailResponse.json()) as {
@@ -93,24 +94,34 @@ export function ItemDetailView({
     setItem(detail.item);
     setEvents(detail.recentEvents);
     setRegularity(detail.regularity);
+    return true;
   }
 
-  async function logTend(itemId: string, tendedAt?: string): Promise<boolean> {
-    setError(null);
+  async function refreshDetailAndRouter() {
+    if (!(await refreshDetail())) {
+      setError(t("errors.item.update"));
+    }
+    router.refresh();
+  }
 
-    const response = await fetch(`/api/v1/items/${itemId}/tend`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(tendedAt ? { tendedAt } : {}),
+  async function handleTendAction(action: DetailTendAction) {
+    setError(null);
+    const result = await runDetailTendAction({
+      action,
+      itemId: item.id,
+      refreshDetail,
+      setPending: setDayPending,
     });
 
-    if (!response.ok) {
+    if (result === "writeFailed") {
       setError(t("errors.item.markDetail"));
       return false;
     }
 
-    await refreshDetail();
-    router.refresh();
+    setNeedsTendRefresh(result === "refreshFailed");
+    if (result === "refreshed") {
+      router.refresh();
+    }
     return true;
   }
 
@@ -145,8 +156,7 @@ export function ItemDetailView({
 
     setEditing(false);
     setSubmitting(false);
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
   async function handleDelete() {
@@ -188,8 +198,7 @@ export function ItemDetailView({
       throw new Error(t("errors.activity.update"));
     }
 
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
   async function handleEventDelete(eventId: string) {
@@ -201,8 +210,7 @@ export function ItemDetailView({
       throw new Error(t("errors.activity.delete"));
     }
 
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
   const eventsOnSelectedDay = events.filter(
@@ -211,14 +219,13 @@ export function ItemDetailView({
   const selectedDayTended = tendedDates.has(selectedDate);
 
   async function handleAddSelectedDay() {
-    setDayPending(true);
-    await logTend(
-      item.id,
-      selectedDate === today
-        ? undefined
-        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString(),
-    );
-    setDayPending(false);
+    await handleTendAction({
+      type: "save",
+      tendedAt:
+        selectedDate === today
+          ? undefined
+          : zonedCalendarDayNoon(selectedDate, timeZone).toISOString(),
+    });
   }
 
   async function handleRemoveSelectedDay() {
@@ -331,6 +338,23 @@ export function ItemDetailView({
         </Alert>
       ) : null}
 
+      {needsTendRefresh ? (
+        <div className="mb-6 space-y-2">
+          <Alert variant="info">
+            <AlertDescription>{t("items.detail.calendar.refreshFailed")}</AlertDescription>
+          </Alert>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            disabled={dayPending}
+            onClick={() => void handleTendAction({ type: "refresh" })}
+          >
+            {t(dayPending ? "items.markTendedUpdating" : "items.detail.calendar.retryRefresh")}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <Card
           className={cn(
@@ -361,7 +385,8 @@ export function ItemDetailView({
           <div className="flex flex-wrap gap-2">
             <MarkTendedButton
               itemId={item.id}
-              onTend={(itemId) => logTend(itemId)}
+              onTend={() => handleTendAction({ type: "save" })}
+              disabled={dayPending || needsTendRefresh}
               className="min-h-11 grow-[3]"
             />
             <Button
@@ -413,7 +438,7 @@ export function ItemDetailView({
                   type="button"
                   variant="secondary"
                   className="min-h-11 shrink-0"
-                  disabled={dayPending}
+                  disabled={dayPending || needsTendRefresh}
                   onClick={() => void handleAddSelectedDay()}
                 >
                   <CalendarPlus className="size-4" strokeWidth={1.5} aria-hidden />
@@ -424,7 +449,7 @@ export function ItemDetailView({
                   type="button"
                   variant="ghost"
                   className="min-h-11 shrink-0"
-                  disabled={dayPending}
+                  disabled={dayPending || needsTendRefresh}
                   onClick={() => setRemoveDayOpen(true)}
                 >
                   <Trash2 className="size-4" strokeWidth={1.5} aria-hidden />

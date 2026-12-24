@@ -3,11 +3,13 @@ import {
   configurePushNotifications,
   disablePushNotifications,
   getStoredPushToken,
+  getStoredPushTokenOwner,
   registerForPushNotifications,
+  unregisterDevicePushToken,
 } from "@api/pushNotifications";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 const LEGACY_EXPO_PUSH_TOKEN_PATTERN = /^(ExponentPushToken|ExpoPushToken)\[[\w-]+\]$/;
@@ -58,7 +60,42 @@ export async function deleteRegisteredPushToken(
   }
 }
 
-export function usePushNotifications(api: TendApi) {
+export async function loadOwnedPushToken(userId: string): Promise<string | null> {
+  const storedToken = await getStoredPushToken();
+  if (!storedToken) {
+    return null;
+  }
+
+  if ((await getStoredPushTokenOwner()) === userId) {
+    return storedToken;
+  }
+
+  // Keep the stored token when this fails, so the next load tries again.
+  try {
+    await unregisterDevicePushToken();
+    await disablePushNotifications();
+  } catch {}
+  return null;
+}
+
+/** Rejects when this device could still receive the account's reminders. */
+export async function disconnectDeviceReminders(api: PushSubscriptionApi, userId: string) {
+  const storedToken = await getStoredPushToken();
+  if (!storedToken) {
+    return;
+  }
+
+  if ((await getStoredPushTokenOwner()) === userId) {
+    await api.deletePushSubscription(storedToken).catch(unregisterDevicePushToken);
+  } else {
+    await unregisterDevicePushToken();
+  }
+
+  await disablePushNotifications().catch(() => null);
+}
+
+export function usePushNotifications(api: TendApi, userId: string) {
+  const initialSync = useRef<Promise<void>>(Promise.resolve());
   const [pushToken, setPushToken] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
@@ -68,7 +105,7 @@ export function usePushNotifications(api: TendApi) {
 
     async function loadPushState() {
       await configurePushNotifications();
-      const storedToken = await getStoredPushToken();
+      const storedToken = await loadOwnedPushToken(userId);
       if (storedToken && !isNativePushToken(storedToken)) {
         await api.deletePushSubscription(storedToken).catch(() => null);
         await disablePushNotifications().catch(() => null);
@@ -87,11 +124,11 @@ export function usePushNotifications(api: TendApi) {
       }
     }
 
-    loadPushState();
+    initialSync.current = loadPushState().catch(() => undefined);
     return () => {
       mounted = false;
     };
-  }, [api]);
+  }, [api, userId]);
 
   const register = useCallback(async () => {
     setRegistering(true);
@@ -99,7 +136,7 @@ export function usePushNotifications(api: TendApi) {
 
     try {
       const previousToken = await getStoredPushToken();
-      const result = await registerForPushNotifications();
+      const result = await registerForPushNotifications(userId);
       if (result.status === "registered") {
         await saveRegisteredPushToken(api, result.token, previousToken);
         await clearScheduledPushNotifications().catch(() => null);
@@ -114,7 +151,7 @@ export function usePushNotifications(api: TendApi) {
     } finally {
       setRegistering(false);
     }
-  }, [api]);
+  }, [api, userId]);
 
   const disable = useCallback(async () => {
     setRegistering(true);
@@ -133,8 +170,15 @@ export function usePushNotifications(api: TendApi) {
     }
   }, [api, pushToken]);
 
+  const disconnect = useCallback(async () => {
+    // A launch-time save still in flight would register the device again after removal.
+    await initialSync.current;
+    await disconnectDeviceReminders(api, userId);
+  }, [api, userId]);
+
   return {
     disable,
+    disconnect,
     pushToken,
     register,
     registering,

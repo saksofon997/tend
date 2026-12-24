@@ -29,7 +29,7 @@ Save or refresh the signed-in user's native FCM device token for server-side rem
 
 ### `DELETE /api/v1/push-subscriptions`
 
-Remove a saved push token for the signed-in user.
+Remove a saved push token for the signed-in user. The user's other devices stay registered. The mobile app calls this for the current device before `POST /api/v1/auth/logout`, which does not remove push tokens itself.
 
 **Auth:** Session cookie (required)
 

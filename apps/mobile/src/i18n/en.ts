@@ -155,6 +155,8 @@ export const en = {
   "errors.resetPassword": "Unable to update password",
   "errors.settings.load": "Could not load settings.",
   "errors.settings.save": "Could not save settings.",
+  "errors.signOut.reminders":
+    "Couldn't disconnect this phone's reminders, so you're still signed in. Check your connection and try again.",
   "errors.signIn": "Unable to sign in",
   "home.empty.body": "Add something you want to keep close: a walk, a journal, a friendship.",
   "home.empty.title": "Nothing to tend yet",
@@ -306,6 +308,7 @@ export const en = {
   "settings.reset.title": "Start fresh",
   "settings.reset.working": "Resetting…",
   "settings.signOut": "Sign out",
+  "settings.signingOut": "Signing out…",
   "settings.timezone.placeholder": "Europe/Belgrade",
   "settings.timezone.save": "Save timezone",
   "settings.timezone.saved": "Timezone saved.",

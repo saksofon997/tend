@@ -171,4 +171,41 @@ describe("push subscriptions integration", () => {
       await deleteUserByEmail(getDb(), email);
     }
   });
+
+  it("keeps the user's other devices registered when one device is removed", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, sessionId } = await registerTestUser();
+    const phoneToken = `native-fcm-token-${crypto.randomUUID()}`;
+    const tabletToken = `native-fcm-token-${crypto.randomUUID()}`;
+
+    try {
+      for (const token of [phoneToken, tabletToken]) {
+        const saveResponse = await savePushSubscription(
+          authedRequest("http://localhost/api/v1/push-subscriptions", sessionId, {
+            method: "POST",
+            body: JSON.stringify({ token, platform: "android" }),
+          }),
+        );
+        expect(saveResponse.status).toBe(201);
+      }
+
+      const deleteResponse = await deletePushSubscription(
+        authedRequest("http://localhost/api/v1/push-subscriptions", sessionId, {
+          method: "DELETE",
+          body: JSON.stringify({ token: phoneToken }),
+        }),
+      );
+      expect(deleteResponse.status).toBe(200);
+
+      const tokens = (await listPushSubscriptions(getDb())).map(({ token }) => token);
+      expect(tokens).toContain(tabletToken);
+      expect(tokens).not.toContain(phoneToken);
+    } finally {
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
 });

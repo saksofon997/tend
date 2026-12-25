@@ -31,6 +31,7 @@ Reference for exposed HTTP endpoints. Update this index and the linked resource 
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | `POST /api/v1/items/:id/tend` returns `lastTendedAt` as the newest event in the item's history, also after the date was cleared |
 | 2026-12-24 | `POST /api/v1/items/:id/tend` keeps `lastTendedAt` at the latest tend time when a backdated event is logged |
 | 2026-12-24 | `GET /api/v1/items/:id` returns item regularity and uses timezone calendar days for status |
 | 2026-12-24 | Register and onboarding accept an optional timezone; activity `from`/`to` use the user's timezone calendar days |

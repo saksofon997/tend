@@ -34,7 +34,9 @@ async function backendPid(database: Database): Promise<number> {
 describe.skipIf(!available)("lastTendedAt under concurrent history changes", () => {
   const ownerEmail = `concurrency-owner-${crypto.randomUUID()}@example.com`;
   const partnerEmail = `concurrency-partner-${crypto.randomUUID()}@example.com`;
-  const connect = () => createDb(process.env.DATABASE_URL ?? "");
+  // A transaction pooler could switch backends between statements, which breaks waiting on a pid.
+  const connect = () =>
+    createDb(process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "");
 
   // Each client holds one connection, so concurrent transactions need separate clients.
   let gate: Database;
@@ -191,4 +193,36 @@ describe.skipIf(!available)("lastTendedAt under concurrent history changes", () 
 
     await expectHistory(itemId, 5, 3, 1);
   });
+
+  const partnerMutations: Record<
+    string,
+    (database: Database, itemId: string, eventId: string) => Promise<unknown>
+  > = {
+    "adding a tend": (database, itemId) =>
+      tendItemForUser(database, partnerId, itemId, day(12), "fresh"),
+    "correcting an event": (database, _itemId, eventId) =>
+      updateEventForUser(database, partnerId, eventId, day(5)),
+    "removing an event": (database, _itemId, eventId) =>
+      deleteEventForUser(database, partnerId, eventId),
+    "correcting the item date": (database, itemId) =>
+      updateItemForUser(database, partnerId, itemId, { lastTendedAt: day(5) }),
+  };
+
+  for (const [name, mutate] of Object.entries(partnerMutations)) {
+    it(`leaves history alone when sharing ends before ${name} gets the item`, async () => {
+      const itemId = await createSharedItem(1, 10);
+      const latest = await eventIdOn(itemId, 10);
+      const partnerPid = await backendPid(first);
+
+      const pending = await gate.transaction(async (tx) => {
+        await tx.update(tendItems).set({ sharedWithUserId: null }).where(eq(tendItems.id, itemId));
+        const result = mutate(first, itemId, latest);
+        await waitUntilBlocked(partnerPid);
+        return { result };
+      });
+
+      expect(await pending.result).toBeNull();
+      await expectHistory(itemId, 10, 1);
+    });
+  }
 });

@@ -24,7 +24,7 @@ import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
 import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -44,6 +44,7 @@ interface ItemDetailScreenProps {
   onClose: () => void;
   onEdit: (item: ItemResponse) => void;
   onChanged: () => void | Promise<void>;
+  editButtonRef?: Ref<View>;
 }
 
 function monthLabel(year: number, month: number) {
@@ -56,7 +57,14 @@ function daysInMonth(year: number, month: number) {
   return new Date(year, month, 0).getDate();
 }
 
-export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: ItemDetailScreenProps) {
+export function ItemDetailScreen({
+  api,
+  item,
+  onClose,
+  onEdit,
+  onChanged,
+  editButtonRef,
+}: ItemDetailScreenProps) {
   const [detail, setDetail] = useState<ItemDetailResponse | null>(null);
   const [timeZone, setTimeZone] = useState("UTC");
   const [loading, setLoading] = useState(true);
@@ -215,6 +223,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
               onPress={() => void change(() => api.tendItem(currentItem.id), t("errors.item.mark"))}
             />
             <SecondaryButton
+              ref={editButtonRef}
               Icon={Pencil}
               label={t("common.edit")}
               accessibilityLabel={t("items.detail.editAction")}

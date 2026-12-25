@@ -7,6 +7,7 @@ import { t } from "@i18n";
 import { formatRelativeFromDays, formatRelativeShort } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
 import { Clock3, Repeat } from "lucide-react-native";
+import type { Ref } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface ItemCardProps {
@@ -14,9 +15,10 @@ interface ItemCardProps {
   onOpen: () => void;
   /** Resolves to whether it saved. */
   onTend: () => Promise<boolean>;
+  ref?: Ref<View>;
 }
 
-export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
+export function ItemCard({ item, onOpen, onTend, ref }: ItemCardProps) {
   const mustAttention = item.type === "must" && item.status === "needs_attention";
   const spoken = [
     item.name,
@@ -29,6 +31,7 @@ export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
   return (
     <SwipeToTend onTend={onTend}>
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={spoken}
         accessibilityHint={t("items.detail.openHint")}

@@ -18,15 +18,14 @@ import {
 } from "@/lib/design/home-groups";
 import { useI18n } from "@/lib/i18n/client";
 import type { ItemResponse, TendEventResponse } from "@/lib/items/serialize";
+import { useHomeSync } from "@/lib/items/use-home-sync";
 import { LIFE_AREA_ORDER } from "@/lib/onboarding/constants";
-import { REMINDER_POLL_MS } from "@/lib/reminders/polling";
-import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
 import { pickHighlight } from "@/lib/reminders/surface-reminders";
 import { type LifeArea, lifeAreasInUse } from "@tend/domain";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 interface Undoable {
   eventId: string;
@@ -36,34 +35,16 @@ interface Undoable {
 interface HomeViewProps {
   user: { displayName: string };
   initialItems: ItemResponse[];
+  timeZone: string;
 }
 
-export function HomeView({ user, initialItems }: HomeViewProps) {
+export function HomeView({ user, initialItems, timeZone }: HomeViewProps) {
   const router = useRouter();
   const { t } = useI18n();
-  const [items, setItems] = useState(initialItems);
-  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
+  const { items, surfaceNow, replaceItem, mutate } = useHomeSync(initialItems, timeZone);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
   const [tendError, setTendError] = useState<string | null>(null);
-
-  const fetchReminders = useCallback(async () => {
-    const response = await fetch("/api/v1/reminders");
-
-    if (!response.ok) {
-      return;
-    }
-
-    const body = (await response.json()) as RemindersApiResponse;
-    setSurfaceNow(body.surfaceNow);
-  }, []);
-
-  useEffect(() => {
-    fetchReminders();
-
-    const interval = window.setInterval(fetchReminders, REMINDER_POLL_MS);
-    return () => window.clearInterval(interval);
-  }, [fetchReminders]);
 
   const filteredItems = useMemo(() => {
     if (!lifeAreaFilter) {
@@ -90,47 +71,46 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
       ? t("home.allFresh.title")
       : undefined;
 
-  function replaceItem(next: ItemResponse) {
-    setItems((current) => current.map((item) => (item.id === next.id ? next : item)));
-  }
-
   async function handleTend(itemId: string): Promise<boolean> {
     setTendError(null);
 
-    const response = await fetch(`/api/v1/items/${itemId}/tend`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    }).catch(() => null);
+    return mutate(async () => {
+      const response = await fetch(`/api/v1/items/${itemId}/tend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).catch(() => null);
 
-    if (!response?.ok) {
-      setTendError(t("errors.item.mark"));
-      return false;
-    }
+      if (!response?.ok) {
+        setTendError(t("errors.item.mark"));
+        return false;
+      }
 
-    const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
-    replaceItem(body.item);
-    setUndoable({ eventId: body.event.id, name: body.item.name });
-    void fetchReminders();
-    router.refresh();
-    return true;
+      const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
+      replaceItem(body.item);
+      setUndoable({ eventId: body.event.id, name: body.item.name });
+      router.refresh();
+      return true;
+    });
   }
 
   async function handleUndo({ eventId }: Undoable) {
     setUndoable(null);
-    const response = await fetch(`/api/v1/activity/${eventId}`, { method: "DELETE" }).catch(
-      () => null,
-    );
 
-    if (!response?.ok) {
-      setTendError(t("errors.item.undo"));
-      return;
-    }
+    await mutate(async () => {
+      const response = await fetch(`/api/v1/activity/${eventId}`, { method: "DELETE" }).catch(
+        () => null,
+      );
 
-    const body = (await response.json()) as { item: ItemResponse };
-    replaceItem(body.item);
-    void fetchReminders();
-    router.refresh();
+      if (!response?.ok) {
+        setTendError(t("errors.item.undo"));
+        return;
+      }
+
+      const body = (await response.json()) as { item: ItemResponse };
+      replaceItem(body.item);
+      router.refresh();
+    });
   }
 
   function renderItemCard(item: AttentionListItem) {

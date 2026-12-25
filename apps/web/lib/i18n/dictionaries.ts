@@ -219,15 +219,18 @@ export const en = {
   "landing.checkIn.subtitle":
     "Check In gathers the patterns that are actually useful: what you returned to, who shared care, and which days held those moments. Look at a week, a month, or longer.",
   "landing.checkIn.title": "Notice your tending rhythm",
-  "landing.point.awareness.body":
-    "Tend surfaces what could use attention with calm language. No red overdue badges, streaks, or guilt loops.",
-  "landing.point.awareness.title": "Awareness, not pressure",
-  "landing.point.life.body":
-    "Meditation, journaling, a walk, coffee with a friend, calling home — and the rest of life, if it still needs tending.",
-  "landing.point.life.title": "Built for the care that keeps you well",
-  "landing.point.scan.body":
-    "Open once or twice a week, see what drifted, mark something tended, and move on. No streaks, no overdue theater.",
-  "landing.point.scan.title": "Fast to scan",
+  "landing.ritual.intro":
+    "One everyday ritual from the preview above: calling your parents. No streaks, no overdue labels.",
+  "landing.ritual.name": "Call parents",
+  "landing.ritual.rhythm.body":
+    "Name it and say how often feels right. For a call home, that might be every 2 weeks.",
+  "landing.ritual.rhythm.title": "Choose a rhythm",
+  "landing.ritual.status.body":
+    "Eleven days after the last call, it shows as Getting stale. Once the 14 days have passed, it shows Needs attention.",
+  "landing.ritual.status.title": "See how it's doing",
+  "landing.ritual.tended.body":
+    "After the call, choose Mark tended, or swipe the item on a touchscreen. It is Fresh again and the rhythm starts over.",
+  "landing.ritual.tended.title": "Mark it tended",
   "landing.signIn": "Sign in",
   "landing.subtitle":
     "Tend remembers rest, reflection and connection, without turning them into a to-do list.",
@@ -643,15 +646,18 @@ export const sr = {
   "landing.checkIn.subtitle":
     "Pregled okuplja obrasce koji su zaista korisni: čemu si se vratio/la, ko je delio brigu i koji dani su držali te trenutke. Pogledaj nedelju, mesec ili duže.",
   "landing.checkIn.title": "Osvrti se na svoj ritam",
-  "landing.point.awareness.body":
-    "Tend prikazuje šta traži pažnju mirnim jezikom. Bez crvenih oznaka kašnjenja, dugih nizova ili krivice.",
-  "landing.point.awareness.title": "Svest, ne pritisak",
-  "landing.point.life.body":
-    "Meditacija, dnevnik, šetnja, kafa sa prijateljem, poziv kući — i ostali deo života, ako i dalje treba brigu.",
-  "landing.point.life.title": "Napravljen za brigu koja te drži na okupu",
-  "landing.point.scan.body":
-    "Otvori jednom ili dvaput nedeljno, vidi šta je zapostavljeno, označi da si se za nešto pobrinuo i nastavi. Bez nizova i bez kaznenog kašnjenja.",
-  "landing.point.scan.title": "Brz pregled",
+  "landing.ritual.intro":
+    "Jedan svakodnevni ritual iz prikaza iznad: poziv roditeljima. Bez nizova i oznaka kašnjenja.",
+  "landing.ritual.name": "Poziv roditeljima",
+  "landing.ritual.rhythm.body":
+    "Daj mu naziv i izaberi koliko često ti prija. Za poziv kući to može biti na svake 2 nedelje.",
+  "landing.ritual.rhythm.title": "Izaberi ritam",
+  "landing.ritual.status.body":
+    "Jedanaest dana posle poslednjeg poziva vidiš status „Zapostavljeno“. Kada prođe 14 dana, vidiš „Traži pažnju“.",
+  "landing.ritual.status.title": "Pogledaj kako stoji",
+  "landing.ritual.tended.body":
+    "Posle poziva izaberi „Označi kao pobrinuto“ ili prevuci stavku na ekranu na dodir. Ponovo je „Sveže“ i ritam kreće iz početka.",
+  "landing.ritual.tended.title": "Označi kao pobrinuto",
   "landing.signIn": "Prijavi se",
   "landing.subtitle":
     "Tend pamti odmor, osmišljavanje i povezanost, bez pretvaranja u listu zadataka.",

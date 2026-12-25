@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { TendLogoLink } from "@/components/layout/tend-logo-link";
 import { TendSceneBackground } from "@/components/layout/tend-scene-background";
 import { LandingPromoPreview } from "@/components/marketing/landing-promo-preview";
+import { LandingRitualWalkthrough } from "@/components/marketing/landing-ritual-walkthrough";
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/ui/stat-row";
 import { appUrl } from "@/lib/canonical-host";
@@ -14,21 +15,6 @@ import { CalendarDays, HeartHandshake, Leaf, ListChecks } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-
-const VALUE_POINTS = [
-  {
-    titleKey: "landing.point.awareness.title",
-    bodyKey: "landing.point.awareness.body",
-  },
-  {
-    titleKey: "landing.point.life.title",
-    bodyKey: "landing.point.life.body",
-  },
-  {
-    titleKey: "landing.point.scan.title",
-    bodyKey: "landing.point.scan.body",
-  },
-] as const;
 
 const FEATURE_POINTS = [
   {
@@ -111,16 +97,12 @@ export function LandingPage() {
         </section>
 
         <section aria-labelledby="landing-how-it-works-title" className={LANDING_SECTION_CLASS}>
-          <LandingSectionIntro id="landing-how-it-works-title" title={t("landing.howItWorks")} />
-          <div className={LANDING_POINT_GRID_CLASS}>
-            {VALUE_POINTS.map((point) => (
-              <LandingPoint
-                key={point.titleKey}
-                title={t(point.titleKey)}
-                body={t(point.bodyKey)}
-              />
-            ))}
-          </div>
+          <LandingSectionIntro
+            id="landing-how-it-works-title"
+            title={t("landing.howItWorks")}
+            subtitle={t("landing.ritual.intro")}
+          />
+          <LandingRitualWalkthrough />
         </section>
 
         <section aria-labelledby="landing-features-title" className={LANDING_SECTION_CLASS}>

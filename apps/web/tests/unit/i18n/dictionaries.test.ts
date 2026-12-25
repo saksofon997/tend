@@ -9,7 +9,7 @@ describe("web i18n dictionaries", () => {
   it("positions the landing page as a calm companion, not a to-do app", () => {
     expect(dictionaries.en["landing.title"]).toBe("A safe place to tend what keeps you well");
     expect(dictionaries.en["landing.subtitle"]).toContain("without turning them into a to-do list");
-    expect(dictionaries.en["landing.point.life.body"]).toContain("Meditation, journaling");
+    expect(dictionaries.en["landing.ritual.intro"]).toContain("No streaks, no overdue labels");
   });
 
   it("includes Serbian shell and landing copy", () => {

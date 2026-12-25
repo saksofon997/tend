@@ -3,6 +3,7 @@ import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
 import type { ReflectionResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { DatePickerField } from "@components/date-picker-field";
+import { SecondaryButton } from "@components/secondary-button";
 import { t } from "@i18n";
 import { REFLECTION_BODY_MAX_LENGTH, notebookDates, shiftCalendarDate } from "@tend/domain";
 import { formatDisplayDate } from "@utils/dates";
@@ -39,13 +40,15 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
 export function ReflectionsScreen({ api }: { api: TendApi }) {
   const today = todayDateInputValue();
   const pagerRef = useRef<PagerView>(null);
+  const pendingJump = useRef<string | null>(null);
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedDate, setSelectedDate] = useState(today);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<"loading" | "failed" | "ready">("loading");
+  const loadRequest = useRef(0);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const bodies = useMemo(() => {
     const map = new Map<string, string>();
@@ -70,20 +73,46 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     [bodies, selectedDate, today],
   );
 
+  const selectedIndex = pages.indexOf(selectedDate);
+  const notebookReady = loadState === "ready";
+
+  useEffect(() => {
+    if (!notebookReady || pendingJump.current !== selectedDate || selectedIndex < 0) {
+      return;
+    }
+
+    // A date outside the notebook window can add a native pager child during this commit.
+    const frame = requestAnimationFrame(() => {
+      if (pendingJump.current !== selectedDate) {
+        return;
+      }
+      pendingJump.current = null;
+      pagerRef.current?.setPageWithoutAnimation(selectedIndex);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [notebookReady, selectedDate, selectedIndex]);
+
   const loadReflections = useCallback(async () => {
-    setError(null);
+    const request = ++loadRequest.current;
+    setLoadState("loading");
     try {
-      const body = await api.listReflections();
-      setEntries(body.entries);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.reflections.load")));
-    } finally {
-      setLoading(false);
+      const { entries } = await api.listReflections();
+      if (request === loadRequest.current) {
+        setEntries(entries);
+        setLoadState("ready");
+      }
+    } catch {
+      if (request === loadRequest.current) {
+        setLoadState("failed");
+      }
     }
   }, [api]);
 
   useEffect(() => {
     void loadReflections();
+    return () => {
+      loadRequest.current += 1;
+    };
   }, [loadReflections]);
 
   useEffect(() => {
@@ -101,8 +130,8 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
         const payload = await api.saveReflection(entryDate, body);
         setEntries((current) => replaceReflectionEntry(current, payload.entry, entryDate));
         setSaveState("saved");
-      } catch (saveError) {
-        setError(getErrorMessage(saveError, t("errors.reflections.save")));
+      } catch (error) {
+        setSaveError(getErrorMessage(error, t("errors.reflections.save")));
         setSaveState("idle");
       }
     },
@@ -110,7 +139,7 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   );
 
   function handleBodyChange(entryDate: string, body: string) {
-    if (body.length > REFLECTION_BODY_MAX_LENGTH) {
+    if (loadState !== "ready" || body.length > REFLECTION_BODY_MAX_LENGTH) {
       return;
     }
     setDrafts((current) => ({ ...current, [entryDate]: body }));
@@ -122,10 +151,9 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   }
 
   function jumpToDate(nextDate: string) {
-    setSelectedDate(nextDate);
-    const index = pages.indexOf(nextDate);
-    if (index >= 0) {
-      pagerRef.current?.setPage(index);
+    if (nextDate !== selectedDate) {
+      pendingJump.current = nextDate;
+      setSelectedDate(nextDate);
     }
   }
 
@@ -139,8 +167,6 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     }
     return formatDisplayDate(date);
   }
-
-  const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
 
   return (
     <View style={styles.screen}>
@@ -172,23 +198,30 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
               ? t("reflections.saved")
               : " "}
         </Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
       </View>
 
-      {loading ? (
-        <View style={styles.loading}>
+      {loadState === "loading" ? (
+        <View style={styles.loadFeedback}>
           <ActivityIndicator color={colors.primary} />
           <Text style={styles.subtitle}>{t("common.loadingReflections")}</Text>
+        </View>
+      ) : loadState === "failed" ? (
+        <View style={styles.loadFeedback}>
+          <Text style={styles.loadMessage} accessibilityLiveRegion="polite">
+            {t("errors.reflections.load")}
+          </Text>
+          <SecondaryButton label={t("reflections.retry")} onPress={() => void loadReflections()} />
         </View>
       ) : (
         <PagerView
           ref={pagerRef}
           style={styles.pager}
           orientation="vertical"
-          initialPage={selectedIndex}
+          initialPage={Math.max(0, selectedIndex)}
           onPageSelected={(event) => {
             const nextDate = pages[event.nativeEvent.position];
-            if (nextDate) {
+            if (!pendingJump.current && nextDate) {
               setSelectedDate(nextDate);
             }
           }}
@@ -339,10 +372,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: spacing.xs,
   },
-  loading: {
+  loadFeedback: {
     alignItems: "center",
     gap: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.xxxl,
+  },
+  loadMessage: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
   },
   pager: {
     flex: 1,

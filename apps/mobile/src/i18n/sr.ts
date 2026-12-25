@@ -161,6 +161,7 @@ export const sr = {
   "errors.settings.load": "Nije moguće učitati podešavanja.",
   "errors.settings.save": "Nije moguće sačuvati podešavanja.",
   "errors.signIn": "Nije moguće prijaviti se",
+  "home.addFirstItem": "Dodaj prvu stavku",
   "home.empty.body": "Dodaj nešto što želiš da držiš blizu: šetnju, dnevnik, prijateljstvo.",
   "home.empty.title": "Još uvek nema ničega za brigu",
   "home.title": "Dobro došli nazad, {{name}}",

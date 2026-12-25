@@ -18,8 +18,8 @@ import {
   dewDropLeft,
   dewDropLift,
 } from "@/utils/dewDrop";
-import { pickHighlight } from "@/utils/highlight";
-import { getAttentionSectionDefaults } from "@/utils/homeGroups";
+import { findSuggestedItem, pickHighlight } from "@/utils/highlight";
+import { getAttentionSectionDefaults, getLeadingSection } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import {
@@ -32,7 +32,9 @@ import { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
-import { ItemCard } from "@components/item-card";
+import { EmptyState } from "@components/empty-state";
+import { HomeHeader } from "@components/home-header";
+import { ItemCardList } from "@components/item-card-list";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
@@ -94,11 +96,9 @@ import {
   ListChecks,
   LogOut,
   type LucideIcon,
-  MoveHorizontal,
   Pencil,
   Plus,
   Settings,
-  SlidersHorizontal,
   Sprout,
   Trash2,
 } from "lucide-react-native";
@@ -563,7 +563,7 @@ function AuthedApp({
       <AnimatedTabScreen activeTab={activeTab}>
         {(tab) => {
           if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
+            return <HomeScreen api={api} user={user} onAddItem={() => setActiveTab("add")} />;
           }
 
           if (tab === "reflections") {
@@ -1739,7 +1739,15 @@ function PromoPager({
   );
 }
 
-function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
+function HomeScreen({
+  api,
+  user,
+  onAddItem,
+}: {
+  api: TendApi;
+  user: UserResponse;
+  onAddItem: () => void;
+}) {
   const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
@@ -1766,11 +1774,8 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     groups.lookingGood.length > 0 &&
     groups.needsAttention.length === 0 &&
     groups.gettingStale.length === 0;
-  const subtitle = highlight
-    ? t("home.startWith", { name: highlight.name })
-    : allFresh
-      ? t("home.allFresh.title")
-      : null;
+  const suggestedItem = useMemo(() => findSuggestedItem(highlight, items), [highlight, items]);
+  const hintedSection = swipeHint.visible ? getLeadingSection(groups) : null;
 
   const fetchReminders = useCallback(async () => {
     try {
@@ -1818,39 +1823,34 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   return (
     <View style={styles.screenFrame}>
       <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
-        <View style={styles.pageHeader}>
-          <Image
-            accessibilityLabel={t("app.logo")}
-            resizeMode="contain"
-            source={require("./assets/tend-logo.png")}
-            style={styles.homeLogo}
-          />
-          <Text style={styles.pageTitle}>{t("home.title", { name: user.displayName })}</Text>
-          {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
-        </View>
+        <HomeHeader
+          allFresh={allFresh}
+          displayName={user.displayName}
+          onOpenSuggestion={() => setDetailItem(suggestedItem)}
+          suggestion={suggestedItem}
+        />
 
         {error ? <AlertBox message={error} tone="error" /> : null}
         {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
 
-        {!loading && items.length === 0 ? (
-          <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
+        {!loading && !error && items.length === 0 ? (
+          <EmptyState
+            title={t("home.empty.title")}
+            body={t("home.empty.body")}
+            action={{ label: t("home.addFirstItem"), onPress: onAddItem }}
+          />
         ) : null}
 
         {!loading && items.length > 0 ? (
           <>
             <LifeAreaFilter items={items} selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
-            {swipeHint.visible ? (
-              <View style={styles.swipeHint}>
-                <MoveHorizontal size={16} strokeWidth={1.5} color={colors.textMuted} />
-                <Text style={styles.swipeHintText}>{t("home.swipeHint")}</Text>
-              </View>
-            ) : null}
             <AttentionSection
               key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
               title={t("sections.needsAttention")}
               count={groups.needsAttention.length}
               defaultOpen={sectionDefaults.needsAttention}
               items={groups.needsAttention}
+              showSwipeHint={hintedSection === "needsAttention"}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
@@ -1860,6 +1860,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.gettingStale.length}
               defaultOpen={sectionDefaults.gettingStale}
               items={groups.gettingStale}
+              showSwipeHint={hintedSection === "gettingStale"}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
@@ -1869,6 +1870,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.lookingGood.length}
               defaultOpen={sectionDefaults.lookingGood}
               items={groups.lookingGood}
+              showSwipeHint={hintedSection === "lookingGood"}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
@@ -3016,6 +3018,7 @@ function AttentionSection({
   count,
   defaultOpen = true,
   items,
+  showSwipeHint,
   onOpen,
   onTend,
 }: {
@@ -3023,6 +3026,7 @@ function AttentionSection({
   count: number;
   defaultOpen?: boolean;
   items: ItemResponse[];
+  showSwipeHint: boolean;
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
 }) {
@@ -3047,16 +3051,7 @@ function AttentionSection({
         </View>
       </Pressable>
       {open ? (
-        <View style={styles.listStack}>
-          {items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onOpen={() => onOpen(item)}
-              onTend={() => onTend(item.id)}
-            />
-          ))}
-        </View>
+        <ItemCardList items={items} showSwipeHint={showSwipeHint} onOpen={onOpen} onTend={onTend} />
       ) : null}
     </View>
   );
@@ -3253,16 +3248,6 @@ function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }
   );
 }
 
-function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <View style={styles.emptyState}>
-      <SlidersHorizontal size={22} color={colors.primary} />
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyBody}>{body}</Text>
-    </View>
-  );
-}
-
 function ScreenScroll({
   children,
   keyboardShouldPersistTaps,
@@ -3445,18 +3430,6 @@ const styles = StyleSheet.create({
   pageHeader: {
     marginBottom: spacing.xl,
   },
-  swipeHint: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  swipeHintText: {
-    color: colors.textMuted,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   checkInCard: {
     backgroundColor: colors.card,
     borderColor: colors.border,
@@ -3490,11 +3463,6 @@ const styles = StyleSheet.create({
   pageHeaderText: {
     flex: 1,
     minWidth: 0,
-  },
-  homeLogo: {
-    height: 24,
-    marginBottom: spacing.md,
-    width: 82,
   },
   pageTitle: {
     color: colors.text,
@@ -3761,26 +3729,6 @@ const styles = StyleSheet.create({
   },
   alertInfoText: {
     color: colors.primary,
-  },
-  emptyState: {
-    alignItems: "flex-start",
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 18,
-  },
-  emptyBody: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
   },
   activityDateFilterRow: {
     flexDirection: "row",

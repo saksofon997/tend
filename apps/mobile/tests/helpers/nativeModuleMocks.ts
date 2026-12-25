@@ -24,6 +24,20 @@ mock.module("expo-device", () => ({
   default: deviceState,
 }));
 
+mock.module(require.resolve("../../assets/tend-logo.png"), () => ({ default: "tend-logo.png" }));
+
+mock.module("lucide-react-native", () => ({
+  ChevronRight: "ChevronRight",
+  Clock3: "Clock3",
+  MoveHorizontal: "MoveHorizontal",
+  Repeat: "Repeat",
+  SlidersHorizontal: "SlidersHorizontal",
+}));
+
+mock.module("@components/item-card", () => ({
+  ItemCard: "ItemCard",
+}));
+
 mock.module("react-native", () => ({
   Animated: {
     Value: class {
@@ -34,10 +48,14 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  Image: "Image",
   Platform: platformState,
+  Pressable: "Pressable",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
+  TouchableOpacity: "TouchableOpacity",
   View: "View",
 }));
 

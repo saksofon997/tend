@@ -275,10 +275,7 @@ export async function getRecentEventsForItem(
     .limit(limit);
 }
 
-/**
- * Every distinct tended instant, uncapped: item totals and calendar marks are wrong if any are missing.
- * Grouping into days stays in `buildItemRegularity`, so the timezone rules match the rest of the app.
- */
+/** Every distinct tended instant, uncapped: item totals and calendar marks are wrong if any are missing. */
 export async function getTendedInstantsForItem(
   database: Database,
   userId: string,

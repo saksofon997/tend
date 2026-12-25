@@ -170,7 +170,9 @@ export function isValidTimeZone(timeZone: string): boolean {
 const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function zonedFormatter(zone: string): Intl.DateTimeFormat {
-  const existing = zonedFormatters.get(zone);
+  // Intl accepts any casing, so an exact-string key would let one zone fill the cache.
+  const key = zone.toLowerCase();
+  const existing = zonedFormatters.get(key);
   if (existing) {
     return existing;
   }
@@ -185,7 +187,7 @@ function zonedFormatter(zone: string): Intl.DateTimeFormat {
     second: "2-digit",
     hour12: false,
   });
-  zonedFormatters.set(zone, formatter);
+  zonedFormatters.set(key, formatter);
   return formatter;
 }
 

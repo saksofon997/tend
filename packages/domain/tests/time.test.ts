@@ -1,5 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
+  calendarDateString,
   calendarDaysBetween,
   isCalendarDate,
   isValidTimeZone,
@@ -82,5 +83,25 @@ describe("timezone helpers", () => {
     expect(zonedCalendarDayEnd("2026-08-01", "Europe/Belgrade").toISOString()).toBe(
       "2026-08-01T21:59:59.999Z",
     );
+  });
+});
+
+describe("calendarDateString", () => {
+  it("shares one formatter between differently cased spellings of a timezone", () => {
+    const formatterSpy = spyOn(Intl, "DateTimeFormat");
+
+    try {
+      const instant = new Date("2026-06-15T22:30:00.000Z");
+      const spellings = ["Pacific/Chatham", "pacific/chatham", "PACIFIC/CHATHAM"];
+
+      expect(spellings.map((zone) => calendarDateString(instant, zone))).toEqual([
+        "2026-06-16",
+        "2026-06-16",
+        "2026-06-16",
+      ]);
+      expect(formatterSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      formatterSpy.mockRestore();
+    }
   });
 });

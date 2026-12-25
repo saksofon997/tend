@@ -682,7 +682,7 @@ interface PresetSuggestionsProps {
 
 Drag a card left or right to mark it tended. The hands icon grows in behind it and the card fades. At 96px the background turns sage: letting go now tends it, and the card slides out and its space closes. Shorter drags settle back. Vertical movement always scrolls. On web, drags that start at the screen edge are left to the browser's back gesture. If saving fails the card returns.
 
-`SwipeHint` explains the gesture until it has worked once on that device. `UndoToast` offers **Undo** for 6 seconds after a tend from home.
+`SwipeHint` explains the gesture until it has worked once on that device. `UndoToast` offers **Undo** for 6 seconds after a tend from home. It never takes focus. On web the countdown pauses while the toast is hovered or focused, then starts again. On Android it follows the "Time to take action" accessibility setting, pauses while Undo has keyboard focus, and stays up while a screen reader is on.
 
 ### Home highlight
 

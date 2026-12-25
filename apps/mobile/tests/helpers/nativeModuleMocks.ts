@@ -13,6 +13,12 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const accessibilityState = {
+  screenReader: false,
+  recommendedTimeout: null as number | null,
+  screenReaderListeners: new Set<(enabled: boolean) => void>(),
+};
+
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
 mock.module("expo-constants", () => ({
@@ -25,6 +31,15 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
+  AccessibilityInfo: {
+    addEventListener: (_event: string, listener: (enabled: boolean) => void) => {
+      accessibilityState.screenReaderListeners.add(listener);
+      return { remove: () => accessibilityState.screenReaderListeners.delete(listener) };
+    },
+    getRecommendedTimeoutMillis: async (original: number) =>
+      accessibilityState.recommendedTimeout ?? original,
+    isScreenReaderEnabled: async () => accessibilityState.screenReader,
+  },
   Animated: {
     Value: class {
       constructor(readonly value: number) {}
@@ -35,9 +50,11 @@ mock.module("react-native", () => ({
     timing: () => ({}),
   },
   Platform: platformState,
+  Pressable: "Pressable",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
   View: "View",
 }));
 

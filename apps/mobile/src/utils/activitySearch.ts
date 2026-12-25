@@ -6,6 +6,7 @@ export interface ActivityListParams {
   type?: "must" | "want";
   from?: string;
   to?: string;
+  cursor?: string;
 }
 
 function appendQuery(parts: string[], key: string, value: string) {
@@ -25,6 +26,9 @@ export function buildActivityListQuery(limitOrOptions?: number | ActivityListPar
 
   if (options.limit) {
     appendQuery(parts, "limit", String(options.limit));
+  }
+  if (options.cursor) {
+    appendQuery(parts, "cursor", options.cursor);
   }
   if (options.q?.trim()) {
     appendQuery(parts, "q", options.q.trim());

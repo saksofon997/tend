@@ -1,7 +1,19 @@
 import { describe, expect, it } from "bun:test";
+import { encodeActivityCursor } from "@/lib/activity/cursor";
 import { activityFilterBounds, listActivityQuerySchema } from "@/lib/activity/validation";
 
 describe("listActivityQuerySchema", () => {
+  it("decodes a cursor and rejects a malformed one", () => {
+    const position = {
+      tendedAt: new Date("2026-06-13T12:00:00.000Z"),
+      id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+    };
+    const parsed = listActivityQuerySchema.parse({ cursor: encodeActivityCursor(position) });
+    expect(parsed.cursor).toEqual(position);
+    expect(listActivityQuerySchema.parse({ cursor: "" }).cursor).toBeUndefined();
+    expect(listActivityQuerySchema.safeParse({ cursor: "nonsense" }).success).toBe(false);
+  });
+
   it("defaults limit to 50", () => {
     const parsed = listActivityQuerySchema.safeParse({});
     expect(parsed.success).toBe(true);

@@ -1,5 +1,11 @@
 import { and, desc, eq, isNull, or } from "drizzle-orm";
-import { type ActivityEventFilter, activityEventFilterConditions } from "./activity-filters";
+import {
+  type ActivityEventFilter,
+  type ActivityEventPosition,
+  activityEventFilterConditions,
+  activityEventOrder,
+  activityEventsAfter,
+} from "./activity-filters";
 import type { Database, DbClient } from "./client";
 import { tendEvents, tendItems } from "./schema";
 
@@ -239,6 +245,7 @@ export async function listRecentEventsForUser(
   userId: string,
   limit = 50,
   filter?: ActivityEventFilter,
+  after?: ActivityEventPosition,
 ): Promise<RecentEventWithItem[]> {
   const filterConditions = activityEventFilterConditions(filter);
 
@@ -249,8 +256,14 @@ export async function listRecentEventsForUser(
     })
     .from(tendEvents)
     .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
-    .where(and(userItemsFilter(userId), ...filterConditions))
-    .orderBy(desc(tendEvents.tendedAt))
+    .where(
+      and(
+        userItemsFilter(userId),
+        ...filterConditions,
+        after ? activityEventsAfter(after) : undefined,
+      ),
+    )
+    .orderBy(...activityEventOrder)
     .limit(limit);
 }
 

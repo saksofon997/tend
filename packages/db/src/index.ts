@@ -56,6 +56,7 @@ export {
   escapeIlikePattern,
   hasActivityEventFilter,
   type ActivityEventFilter,
+  type ActivityEventPosition,
 } from "./activity-filters";
 export {
   deleteReflectionForUser,

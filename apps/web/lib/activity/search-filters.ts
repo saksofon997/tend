@@ -1,3 +1,4 @@
+import { ACTIVITY_PAGE_SIZE } from "@/lib/activity/page-size";
 import { isCalendarDate } from "@tend/domain";
 
 export interface ActivitySearchFilters {
@@ -40,13 +41,19 @@ export function canRequestActivitySearch(filters: ActivitySearchFilters): boolea
   return !(from && to && from > to);
 }
 
-export function activitySearchQueryString(filters: ActivitySearchFilters, limit = 50): string {
+export function activitySearchQueryString(
+  filters: ActivitySearchFilters,
+  { limit = ACTIVITY_PAGE_SIZE, cursor }: { limit?: number; cursor?: string } = {},
+): string {
   const params = new URLSearchParams();
   const from = calendarDateOrEmpty(filters.from);
   const to = calendarDateOrEmpty(filters.to);
 
-  if (limit !== 50) {
+  if (limit !== ACTIVITY_PAGE_SIZE) {
     params.set("limit", String(limit));
+  }
+  if (cursor) {
+    params.set("cursor", cursor);
   }
   if (filters.q.trim()) {
     params.set("q", filters.q.trim());

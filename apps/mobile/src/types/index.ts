@@ -1,5 +1,6 @@
 export type {
   ActivityEntryResponse,
+  ActivityPageResponse,
   AvailabilityWindowResponse,
   ItemDetailResponse,
   ItemRegularityResponse,

@@ -1,3 +1,5 @@
+import { decodeActivityCursor } from "@/lib/activity/cursor";
+import { ACTIVITY_PAGE_SIZE } from "@/lib/activity/page-size";
 import { isCalendarDate, zonedCalendarDayEnd, zonedCalendarDayStart } from "@tend/domain";
 import { z } from "zod";
 
@@ -24,6 +26,15 @@ const calendarDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .refine((value) => isCalendarDate(value), "Use a real calendar date");
 
+const cursorSchema = z.string().transform((value, context) => {
+  const position = decodeActivityCursor(value);
+  if (!position) {
+    context.addIssue({ code: "custom", message: "Use a cursor from a previous response" });
+    return z.NEVER;
+  }
+  return position;
+});
+
 export const listActivityQuerySchema = z
   .object({
     limit: z.coerce
@@ -32,7 +43,7 @@ export const listActivityQuerySchema = z
       .min(1, "Limit must be at least 1")
       .max(100, "Limit must be 100 or fewer")
       .optional()
-      .default(50),
+      .default(ACTIVITY_PAGE_SIZE),
     q: z.preprocess(
       emptyToUndefined,
       z.string().max(100, "Search must be 100 characters or fewer").optional(),
@@ -40,6 +51,7 @@ export const listActivityQuerySchema = z
     type: z.preprocess(emptyToUndefined, z.enum(["must", "want"]).optional()),
     from: z.preprocess(emptyToUndefined, calendarDateSchema.optional()),
     to: z.preprocess(emptyToUndefined, calendarDateSchema.optional()),
+    cursor: z.preprocess(emptyToUndefined, cursorSchema.optional()),
   })
   .refine((data) => !data.from || !data.to || data.from <= data.to, {
     message: "from must be on or before to",

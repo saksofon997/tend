@@ -18,6 +18,10 @@ interface ActivityListItemProps {
   onDelete: (eventId: string) => Promise<void>;
 }
 
+export function activityListItemId(eventId: string): string {
+  return `activity-event-${eventId}`;
+}
+
 export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItemProps) {
   const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
@@ -67,7 +71,11 @@ export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItem
   }
 
   return (
-    <li className="rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-[var(--tend-bg-muted)]/30">
+    <li
+      id={activityListItemId(entry.id)}
+      tabIndex={-1}
+      className="rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-[var(--tend-bg-muted)]/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       {editing ? (
         <div className="flex flex-col gap-3">
           <p className="break-words text-sm font-medium text-foreground">{entry.itemName}</p>

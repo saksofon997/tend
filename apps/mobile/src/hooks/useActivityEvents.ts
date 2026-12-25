@@ -1,34 +1,88 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
+import { type ActivityList, appendActivityPage, compareActivityEntries } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
-  const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
+type LoadedActivity = ActivityList<ActivityEntryResponse, ActivityListParams>;
+
+interface LoadMoreAttempt {
+  from: Pick<LoadedActivity, "filters" | "nextCursor">;
+  status: "loading" | "failed";
+}
+
+/** `filters` must be memoized: a new object starts the list over from the newest events. */
+export function useActivityEvents(api: TendApi, filters: ActivityListParams, enabled = true) {
+  const [list, setList] = useState<LoadedActivity>({ entries: [], nextCursor: null, filters });
+  const [loadMoreAttempt, setLoadMoreAttempt] = useState<LoadMoreAttempt | null>(null);
+  const listRef = useRef(list);
+  listRef.current = list;
+  const latestLoad = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadActivity = useCallback(async () => {
+    latestLoad.current += 1;
+    const load = latestLoad.current;
     setLoading(true);
     setError(null);
     try {
       const body = await api.listActivity(filters);
-      setEvents(body.events);
+      if (load === latestLoad.current) {
+        setList({ entries: body.events, nextCursor: body.nextCursor ?? null, filters });
+      }
     } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.activity.load")));
+      if (load === latestLoad.current) {
+        setError(getErrorMessage(loadError, t("errors.activity.load")));
+      }
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) {
+        setLoading(false);
+      }
     }
   }, [api, filters]);
 
+  const loadMoreStatus =
+    loadMoreAttempt?.from.filters === list.filters &&
+    loadMoreAttempt.from.nextCursor === list.nextCursor
+      ? loadMoreAttempt.status
+      : "idle";
+
+  /** Resolves to how many older events arrived, or null when nothing was added. */
+  const loadMore = useCallback(async (): Promise<number | null> => {
+    const requested = listRef.current;
+    if (!requested.nextCursor) {
+      return null;
+    }
+
+    setLoadMoreAttempt({ from: requested, status: "loading" });
+    try {
+      const body = await api.listActivity({ ...requested.filters, cursor: requested.nextCursor });
+      if (listRef.current.filters !== requested.filters) {
+        return null;
+      }
+      setList((current) =>
+        appendActivityPage(current, requested, {
+          entries: body.events,
+          nextCursor: body.nextCursor ?? null,
+        }),
+      );
+      return body.events.length;
+    } catch {
+      setLoadMoreAttempt({ from: requested, status: "failed" });
+      return null;
+    }
+  }, [api]);
+
   useEffect(() => {
     if (!enabled) {
+      latestLoad.current += 1;
       setLoading(false);
       setError(null);
-      setEvents((current) => (current.length > 0 ? [] : current));
+      setList({ entries: [], nextCursor: null, filters });
       return;
     }
 
@@ -45,12 +99,15 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     return () => {
       mounted = false;
     };
-  }, [enabled, loadActivity]);
+  }, [enabled, filters, loadActivity]);
 
   const deleteActivity = useCallback(
     async (eventId: string) => {
       await api.deleteActivity(eventId);
-      setEvents((current) => current.filter((event) => event.id !== eventId));
+      setList((current) => ({
+        ...current,
+        entries: current.entries.filter((event) => event.id !== eventId),
+      }));
     },
     [api],
   );
@@ -66,12 +123,15 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
         tendedAt: body.event.tendedAt,
         createdAt: body.event.createdAt,
       };
-      setEvents((current) => replaceActivityEvent(current, updatedEvent));
+      setList((current) => ({
+        ...current,
+        entries: replaceActivityEvent(current.entries, updatedEvent),
+      }));
     },
     [api],
   );
 
-  const visibleEvents = enabled ? events : [];
+  const visibleEvents = enabled ? list.entries : [];
   const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
 
   return {
@@ -79,7 +139,10 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     error,
     events: visibleEvents,
     groups,
+    hasMore: enabled && list.nextCursor !== null,
     loadActivity,
+    loadMore,
+    loadMoreStatus,
     loading,
     updateActivity,
   };
@@ -91,7 +154,7 @@ export function replaceActivityEvent(
 ) {
   return events
     .map((event) => (event.id === updatedEvent.id ? updatedEvent : event))
-    .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime());
+    .sort(compareActivityEntries);
 }
 
 function groupEventsByWeek(events: ActivityEntryResponse[]) {

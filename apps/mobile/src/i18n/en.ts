@@ -156,6 +156,7 @@ export const en = {
   "errors.settings.load": "Could not load settings.",
   "errors.settings.save": "Could not save settings.",
   "errors.signIn": "Unable to sign in",
+  "home.addFirstItem": "Add your first item",
   "home.empty.body": "Add something you want to keep close: a walk, a journal, a friendship.",
   "home.empty.title": "Nothing to tend yet",
   "home.title": "Welcome back, {{name}}",

@@ -10,6 +10,7 @@ interface PrimaryButtonProps {
 export function PrimaryButton({ label, onPress, disabled = false }: PrimaryButtonProps) {
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       style={[styles.primaryButton, disabled ? styles.buttonDisabled : null]}
       disabled={disabled}
       onPress={onPress}

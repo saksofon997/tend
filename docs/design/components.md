@@ -682,11 +682,13 @@ interface PresetSuggestionsProps {
 
 Drag a card left or right to mark it tended. The hands icon grows in behind it and the card fades. At 96px the background turns sage: letting go now tends it, and the card slides out and its space closes. Shorter drags settle back. Vertical movement always scrolls. On web, drags that start at the screen edge are left to the browser's back gesture. If saving fails the card returns.
 
-`SwipeHint` explains the gesture until it has worked once on that device. `UndoToast` offers **Undo** for 6 seconds after a tend from home.
+`SwipeHint` explains the gesture until it has worked once on that device. In the app it sits right under the first card of the first section that has items, so the card comes first. `UndoToast` offers **Undo** for 6 seconds after a tend from home.
 
 ### Home highlight
 
 The greeting subtitle names one thing to start with: the first surfaced reminder that needs attention, want or must. See "What comes first" in `design-language.md`.
+
+In the app, `HomeHeader` (`src/components/home-header.tsx`) keeps this block short so the first card fits on a small screen with large text: a smaller greeting of at most two lines, then the suggestion as a row that opens the item's detail. Screen readers get both in full. The row goes away once its item is tended.
 
 ### Shared pieces
 
@@ -720,6 +722,8 @@ interface EmptyStateProps {
 | `all-fresh` | "Nothing needs attention right now" | "Your rhythms are in good shape. Tend will let you know when something drifts." |
 | `no-activity` | "No tending logged yet" | "When you mark items as tended, they'll show up here." |
 | `no-availability` | "No availability set yet" | — |
+
+**Mobile:** `src/components/empty-state.tsx`, with an optional `action` shown as a `PrimaryButton`. Home uses it for "Add your first item", only after items loaded and there are none. A failed load shows the error alone.
 
 **Styles:** Centered, `text-muted`, no illustration required for pre-alpha (optional `Leaf` icon 32px muted).
 

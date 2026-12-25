@@ -15,6 +15,25 @@ export const deviceState = {
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
+type ReduceMotionListener = (enabled: boolean) => void;
+
+export const motionState = {
+  reduceMotion: false,
+  listeners: new Set<ReduceMotionListener>(),
+  runningLoops: 0,
+  startedTransitions: 0,
+};
+
+export class AnimatedValueMock {
+  constructor(public value: number) {}
+
+  setValue(value: number) {
+    this.value = value;
+  }
+
+  stopAnimation() {}
+}
+
 mock.module("expo-constants", () => ({
   default: constantsState,
 }));
@@ -25,12 +44,29 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
-  Animated: {
-    Value: class {
-      constructor(readonly value: number) {}
+  AccessibilityInfo: {
+    addEventListener: (_event: string, listener: ReduceMotionListener) => {
+      motionState.listeners.add(listener);
+      return { remove: () => motionState.listeners.delete(listener) };
     },
+    isReduceMotionEnabled: async () => motionState.reduceMotion,
+  },
+  Animated: {
+    Value: AnimatedValueMock,
     View: "Animated.View",
-    loop: () => ({ start: () => undefined, stop: () => undefined }),
+    loop: () => ({
+      start: () => {
+        motionState.runningLoops += 1;
+      },
+      stop: () => {
+        motionState.runningLoops -= 1;
+      },
+    }),
+    parallel: () => ({
+      start: () => {
+        motionState.startedTransitions += 1;
+      },
+    }),
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },

@@ -22,13 +22,9 @@ import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
-import {
-  type AppScreenKey,
-  type TabKey,
-  getTabTransitionTarget,
-  resolveHardwareBackAction,
-} from "@/utils/tabTransition";
+import { type AppScreenKey, type TabKey, resolveHardwareBackAction } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { AnimatedTabScreen } from "@components/animated-tab-screen";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -52,6 +48,7 @@ import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
+import { useReduceMotion } from "@hooks/useReduceMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
@@ -105,7 +102,6 @@ import {
 } from "lucide-react-native";
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Animated,
@@ -561,7 +557,7 @@ function AuthedApp({
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
       <SceneBackground />
-      <AnimatedTabScreen activeTab={activeTab}>
+      <AnimatedTabScreen activeTab={activeTab} style={styles.screenFrame}>
         {(tab) => {
           if (tab === "home") {
             return <HomeScreen api={api} user={user} />;
@@ -596,64 +592,6 @@ function AuthedApp({
       </AnimatedTabScreen>
       <BottomBar activeTab={activeTab} onChange={setActiveTab} />
     </SafeAreaView>
-  );
-}
-
-function AnimatedTabScreen({
-  activeTab,
-  children,
-}: {
-  activeTab: AppScreenKey;
-  children: (tab: AppScreenKey) => ReactNode;
-}) {
-  const previousTab = useRef(activeTab);
-  const opacity = useRef(new Animated.Value(1)).current;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (activeTab === previousTab.current) {
-      return;
-    }
-
-    const transition = getTabTransitionTarget(previousTab.current, activeTab);
-    const translate = transition.axis === "x" ? translateX : translateY;
-    const idleTranslate = transition.axis === "x" ? translateY : translateX;
-    previousTab.current = transition.renderedTab;
-
-    opacity.stopAnimation();
-    translateX.stopAnimation();
-    translateY.stopAnimation();
-    idleTranslate.setValue(0);
-    translate.setValue(transition.enterOffset);
-    opacity.setValue(0);
-
-    Animated.parallel([
-      Animated.timing(opacity, {
-        duration: 180,
-        toValue: 1,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translate, {
-        duration: 180,
-        toValue: 0,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [activeTab, opacity, translateX, translateY]);
-
-  return (
-    <Animated.View
-      style={[
-        styles.screenFrame,
-        {
-          opacity,
-          transform: [{ translateX }, { translateY }],
-        },
-      ]}
-    >
-      {children(activeTab)}
-    </Animated.View>
   );
 }
 
@@ -709,7 +647,8 @@ function BottomBar({
   activeKeyRef.current = activeKey;
   const centers = useRef<Partial<Record<TabKey, { center: number; y: number }>>>({});
   const placed = useRef(false);
-  const reduceMotion = useRef(false);
+  const reduceMotion = useRef(true);
+  reduceMotion.current = useReduceMotion() !== false;
   const dropX = useRef(new Animated.Value(0)).current;
   const dropBaseY = useRef(new Animated.Value(0)).current;
   const dropLift = useRef(new Animated.Value(0)).current;
@@ -777,22 +716,6 @@ function BottomBar({
     },
     [dropBaseY, dropLift, dropOpacity, dropX],
   );
-
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (mounted) {
-        reduceMotion.current = enabled;
-      }
-    });
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
-      reduceMotion.current = enabled;
-    });
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
 
   useEffect(() => {
     syncDew(activeKey, true);

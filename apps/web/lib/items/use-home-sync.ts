@@ -1,7 +1,6 @@
 import type { ItemResponse } from "@/lib/items/serialize";
 import { REMINDER_POLL_MS } from "@/lib/reminders/polling";
 import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
-import { pickHighlight } from "@/lib/reminders/surface-reminders";
 import { HOME_DAY_CHECK_MS, createHomeSchedule, createHomeSync } from "@tend/domain";
 import { useEffect, useState } from "react";
 
@@ -17,7 +16,7 @@ async function getJson<Body>(url: string): Promise<Body> {
 
 export function useHomeSync(initialItems: ItemResponse[], timeZone: string) {
   const [items, setItems] = useState(initialItems);
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
   const [sync] = useState(() =>
     createHomeSync({
       load: () =>
@@ -30,7 +29,7 @@ export function useHomeSync(initialItems: ItemResponse[], timeZone: string) {
           setItems(itemsBody.items);
         }
         if (remindersBody) {
-          setHighlight(pickHighlight(remindersBody.surfaceNow));
+          setSurfaceNow(remindersBody.surfaceNow);
         }
       },
     }),
@@ -70,5 +69,5 @@ export function useHomeSync(initialItems: ItemResponse[], timeZone: string) {
     setItems((current) => current.map((item) => (item.id === next.id ? next : item)));
   }
 
-  return { items, highlight, replaceItem, mutate: sync.mutate };
+  return { items, surfaceNow, replaceItem, mutate: sync.mutate };
 }

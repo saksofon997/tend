@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n/client";
 import type { ItemResponse, TendEventResponse } from "@/lib/items/serialize";
 import { useHomeSync } from "@/lib/items/use-home-sync";
 import { LIFE_AREA_ORDER } from "@/lib/onboarding/constants";
+import { pickHighlight } from "@/lib/reminders/surface-reminders";
 import { type LifeArea, lifeAreasInUse } from "@tend/domain";
 import { Plus } from "lucide-react";
 import Link from "next/link";
@@ -40,7 +41,7 @@ interface HomeViewProps {
 export function HomeView({ user, initialItems, timeZone }: HomeViewProps) {
   const router = useRouter();
   const { t } = useI18n();
-  const { items, highlight, replaceItem, mutate } = useHomeSync(initialItems, timeZone);
+  const { items, surfaceNow, replaceItem, mutate } = useHomeSync(initialItems, timeZone);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
   const [tendError, setTendError] = useState<string | null>(null);
@@ -53,6 +54,10 @@ export function HomeView({ user, initialItems, timeZone }: HomeViewProps) {
     return items.filter((item) => item.lifeArea === lifeAreaFilter);
   }, [items, lifeAreaFilter]);
 
+  const highlight = useMemo(
+    () => pickHighlight(surfaceNow, filteredItems),
+    [surfaceNow, filteredItems],
+  );
   const groups = useMemo(() => buildAttentionGroups(filteredItems), [filteredItems]);
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),

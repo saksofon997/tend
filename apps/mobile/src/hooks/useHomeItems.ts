@@ -10,14 +10,15 @@ import {
   createHomeSync,
 } from "@tend/domain";
 import { pickHighlight } from "@utils/highlight";
+import { retainLifeAreaFilter } from "@utils/homeGroups";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 export function useHomeItems(api: TendApi) {
   const [items, setItems] = useState<ItemResponse[]>([]);
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
@@ -38,15 +39,15 @@ export function useHomeItems(api: TendApi) {
         apply: ([itemsBody, reminders, settingsBody]) => {
           setItems(itemsBody.items);
           if (reminders) {
-            setHighlight(pickHighlight(reminders.surfaceNow));
+            setSurfaceNow(reminders.surfaceNow);
           }
           timeZone.current = settingsBody?.settings.timezone ?? timeZone.current;
+          setLifeAreaFilter((selected) => retainLifeAreaFilter(selected, itemsBody.items));
           setError(null);
-          setLoading(false);
+          setLoaded(true);
         },
         fail: (loadError) => {
           setError(getErrorMessage(loadError, t("errors.item.load")));
-          setLoading(false);
         },
       }),
     [api],
@@ -58,6 +59,7 @@ export function useHomeItems(api: TendApi) {
         setRefreshing(true);
       }
 
+      setError(null);
       await sync.revalidate();
       setRefreshing(false);
     },
@@ -108,16 +110,22 @@ export function useHomeItems(api: TendApi) {
     return items.filter((item) => item.lifeArea === lifeAreaFilter);
   }, [items, lifeAreaFilter]);
 
+  const highlight = useMemo(
+    () => pickHighlight(surfaceNow, filteredItems),
+    [surfaceNow, filteredItems],
+  );
+
   const groups = useMemo(() => groupItemsByAttention(filteredItems), [filteredItems]);
 
   return {
     error,
+    filteredItems,
     groups,
     highlight,
     items,
     lifeAreaFilter,
     loadItems,
-    loading,
+    loaded,
     markTended,
     refreshing,
     setLifeAreaFilter,

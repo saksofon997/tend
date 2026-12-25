@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
-import { isoToDateInputValue } from "@/lib/onboarding/constants";
+import { isoToDateInputValue, todayDateInputValue } from "@/lib/onboarding/constants";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -85,6 +85,7 @@ export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: Activi
               id={`activity-date-${entry.id}`}
               value={chosenDate ?? tendedDate}
               onChange={setChosenDate}
+              max={todayDateInputValue(timeZone)}
             />
           </FormField>
 

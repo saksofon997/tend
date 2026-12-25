@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import type { TendEventResponse } from "@/lib/items/serialize";
-import { isoToDateInputValue } from "@/lib/onboarding/constants";
+import { isoToDateInputValue, todayDateInputValue } from "@/lib/onboarding/constants";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -82,6 +82,7 @@ export function TendEventRow({ event, timeZone, onUpdate, onDelete }: TendEventR
               id={`event-date-${event.id}`}
               value={chosenDate ?? tendedDate}
               onChange={setChosenDate}
+              max={todayDateInputValue(timeZone)}
             />
           </FormField>
 

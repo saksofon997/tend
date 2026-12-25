@@ -11,6 +11,7 @@ import { SecondaryButton } from "@components/secondary-button";
 import { StatRow } from "@components/stat-row";
 import { getLocale, lifeAreaLabel, t } from "@i18n";
 import {
+  calendarDateParts,
   calendarDateString,
   firstWeekday,
   formatCalendarDate,
@@ -23,7 +24,7 @@ import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
 import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -63,33 +64,20 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState(todayDateInputValue());
-  const todayRef = useRef(today);
-  todayRef.current = today;
-  const [visibleMonth, setVisibleMonth] = useState(() => {
-    const [year, month] = todayDateInputValue().split("-").map(Number);
-    return { year: year ?? new Date().getFullYear(), month: month ?? new Date().getMonth() + 1 };
-  });
-  const [selectedDate, setSelectedDate] = useState(todayDateInputValue());
+  const [chosenMonth, setChosenMonth] = useState<{ year: number; month: number } | null>(null);
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const monthOfToday = calendarDateParts(today);
+  const visibleMonth = chosenMonth ?? monthOfToday;
+  const selectedDate = chosenDate ?? today;
 
   const loadDetail = useCallback(async () => {
     setError(null);
     try {
       const [nextDetail, settings] = await Promise.all([api.getItem(item.id), api.getSettings()]);
       const nextTimeZone = settings.settings.timezone || "UTC";
-      const nextToday = calendarDateString(new Date(), nextTimeZone);
       setDetail(nextDetail);
       setTimeZone(nextTimeZone);
-      setToday(nextToday);
-      setSelectedDate((current) => (current === todayRef.current ? nextToday : current));
-      setVisibleMonth((current) => {
-        const [deviceYear, deviceMonth] = todayDateInputValue().split("-").map(Number);
-        if (current.year !== deviceYear || current.month !== deviceMonth) {
-          return current;
-        }
-
-        const [year, month] = nextToday.split("-").map(Number);
-        return { year: year ?? current.year, month: month ?? current.month };
-      });
+      setToday(calendarDateString(new Date(), nextTimeZone));
     } catch (loadError) {
       setError(getErrorMessage(loadError, t("errors.item.load")));
     } finally {
@@ -126,6 +114,13 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     } finally {
       setPending(false);
     }
+  }
+
+  function showMonth(delta: 1 | -1) {
+    setChosenMonth((current) => {
+      const { year, month } = current ?? monthOfToday;
+      return shiftYearMonth(year, month, delta);
+    });
   }
 
   function addSelectedDay() {
@@ -250,9 +245,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("calendar.previousMonth")}
-              onPress={() =>
-                setVisibleMonth((current) => shiftYearMonth(current.year, current.month, -1))
-              }
+              onPress={() => showMonth(-1)}
               style={styles.monthNav}
             >
               <ChevronLeft size={18} color={colors.text} />
@@ -263,9 +256,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("calendar.nextMonth")}
-              onPress={() =>
-                setVisibleMonth((current) => shiftYearMonth(current.year, current.month, 1))
-              }
+              onPress={() => showMonth(1)}
               style={styles.monthNav}
             >
               <ChevronRight size={18} color={colors.text} />
@@ -293,7 +284,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                       : formatDisplayDate(cell.date ?? today)
                   }
                   accessibilityState={{ selected: cell.date === selectedDate }}
-                  onPress={() => setSelectedDate(cell.date ?? today)}
+                  onPress={() => setChosenDate(cell.date ?? today)}
                   style={[
                     styles.dayCell,
                     tendedDates.has(cell.date ?? "") ? styles.dayTended : null,

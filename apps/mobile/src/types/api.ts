@@ -42,6 +42,11 @@ export interface ActivityEntryResponse {
   createdAt: string;
 }
 
+export interface ActivityPageResponse {
+  events: ActivityEntryResponse[];
+  nextCursor: string | null;
+}
+
 export interface ReflectionResponse {
   id: string;
   entryDate: string;

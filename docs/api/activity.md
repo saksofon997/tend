@@ -13,13 +13,14 @@ List recent tending events across all items for the signed-in user. The web and 
 | type | `"must"` \| `"want"` | no | Filter by tend type |
 | from | `YYYY-MM-DD` | no | Inclusive start date (calendar day in the user's timezone) |
 | to | `YYYY-MM-DD` | no | Inclusive end date (calendar day in the user's timezone) |
+| cursor | string | no | `nextCursor` from the previous response; continues right after its last event |
 
 **Responses**
 
 | Status | Body | Description |
 |--------|------|-------------|
-| 200 | `{ events: ActivityEntry[] }` | Recent events, newest first |
-| 400 | `{ error: string }` | Invalid query |
+| 200 | `{ events: ActivityEntry[], nextCursor: string \| null }` | Events, newest first. `nextCursor` is `null` when there are no older events |
+| 400 | `{ error: string }` | Invalid query or cursor |
 | 401 | `{ error: string }` | Not signed in |
 
 **ActivityEntry shape**
@@ -34,6 +35,17 @@ List recent tending events across all items for the signed-in user. The web and 
 | createdAt | ISO datetime | When the event was logged |
 
 Omitted filters are ignored. `from` must be on or before `to` when both are set. Extra query fields are ignored so older clients that only send `limit` keep working.
+
+**Pagination**
+
+Events are ordered by `tendedAt`, then `id`, both descending, so events that share a timestamp are neither skipped nor repeated between pages. To read older events, repeat the request with the same filters and `cursor` set to the last `nextCursor`, until it is `null`. Drop the cursor when a filter changes. Treat it as opaque: its format can change.
+
+A cursor marks a position, not a row, so it still works after its event is removed. If an event's date is corrected between requests, it can appear again in a later page; match on `id`.
+
+```
+GET /api/v1/activity?q=plants&limit=50
+GET /api/v1/activity?q=plants&limit=50&cursor=MjAyNi0wNi0xM1QxMjowMDowMC4wMDBafDBmOGZhZDViLWQ5Y2ItNDY5Zi1hMTY1LTcwODY3NzI4OTUwZQ
+```
 
 ---
 

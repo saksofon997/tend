@@ -8,7 +8,14 @@ import { PUT as putSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
+import {
+  createItemForUser,
+  deleteItemsForUser,
+  deleteUserByEmail,
+  isDatabaseAvailable,
+  tendEvents,
+} from "@tend/db";
+import { compareActivityEntries } from "@tend/domain";
 import { unsetEnv } from "../env";
 
 function uniqueEmail(): string {
@@ -190,6 +197,94 @@ describe("activity list integration", () => {
       expect(utcDay.events).toEqual([]);
     } finally {
       await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("pages through more than 100 matching events without gaps or repeats", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const database = getDb();
+      const itemInput = { type: "want", rhythmDays: 7, status: "fresh" } as const;
+      const tendedAt = new Date("2026-06-10T12:00:00.000Z");
+      const plants = await createItemForUser(database, userId, {
+        ...itemInput,
+        name: "Water plants",
+        lastTendedAt: new Date("2026-06-11T12:00:00.000Z"),
+      });
+      const other = await createItemForUser(database, userId, {
+        ...itemInput,
+        name: "Call a friend",
+        lastTendedAt: tendedAt,
+      });
+
+      const sameMoment = Array.from({ length: 120 }, () => ({ itemId: plants.id, tendedAt }));
+      const older = Array.from({ length: 5 }, (_, day) => ({
+        itemId: plants.id,
+        tendedAt: new Date(Date.UTC(2026, 4, day + 1)),
+      }));
+      await database.insert(tendEvents).values([...older, ...sameMoment]);
+      await database.insert(tendEvents).values({ itemId: other.id, tendedAt });
+
+      const pages: Array<Array<{ id: string; itemId: string; tendedAt: string }>> = [];
+      let cursor: string | null = null;
+      do {
+        const query: string = cursor ? `&cursor=${cursor}` : "";
+        const response = await getActivity(
+          authedRequest(`http://localhost/api/v1/activity?q=plants&limit=42${query}`, sessionId),
+        );
+        expect(response.status).toBe(200);
+        const page = (await response.json()) as {
+          events: (typeof pages)[number];
+          nextCursor: string | null;
+        };
+        pages.push(page.events);
+        cursor = page.nextCursor;
+
+        const removed = page.events.at(-1);
+        if (pages.length === 1 && removed) {
+          const deleteResponse = await deleteEvent(
+            authedRequest(`http://localhost/api/v1/activity/${removed.id}`, sessionId, {
+              method: "DELETE",
+            }),
+            { params: Promise.resolve({ eventId: removed.id }) },
+          );
+          expect(deleteResponse.status).toBe(200);
+        }
+      } while (cursor && pages.length < 10);
+
+      const events = pages.flat();
+      // 126 events in pages of exactly 42: the last full page must not offer another.
+      expect(pages.map((page) => page.length)).toEqual([42, 42, 42]);
+      expect(new Set(events.map((event) => event.id)).size).toBe(126);
+      expect(events.every((event) => event.itemId === plants.id)).toBe(true);
+      expect(events).toEqual([...events].sort(compareActivityEntries));
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("rejects a malformed cursor", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, sessionId } = await registerTestUser();
+
+    try {
+      const response = await getActivity(
+        authedRequest("http://localhost/api/v1/activity?cursor=nonsense", sessionId),
+      );
+      expect(response.status).toBe(400);
+    } finally {
       await deleteUserByEmail(getDb(), email);
     }
   });

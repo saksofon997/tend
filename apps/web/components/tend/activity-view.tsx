@@ -3,9 +3,11 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActivityFilters } from "@/components/tend/activity-filters";
-import { ActivityListItem } from "@/components/tend/activity-list-item";
+import { ActivityListItem, activityListItemId } from "@/components/tend/activity-list-item";
 import { EmptyStatePreset } from "@/components/tend/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import type { ActivityPageResponse } from "@/lib/activity/load";
 import { activityLoadErrorMessage, isAbortError } from "@/lib/activity/load-error";
 import {
   type ActivitySearchFilters,
@@ -17,24 +19,56 @@ import {
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { groupActivityEntriesByWeek } from "@/lib/activity/week-groups";
 import { useI18n } from "@/lib/i18n/client";
+import { type ActivityList, appendActivityPage, compareActivityEntries } from "@tend/domain";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+
+type LoadedActivity = ActivityList<ActivityEntryResponse, ActivitySearchFilters>;
+
+interface LoadMoreAttempt {
+  from: Pick<LoadedActivity, "filters" | "nextCursor">;
+  status: "loading" | "failed";
+}
+
+function toLoadedActivity(
+  page: ActivityPageResponse,
+  filters: ActivitySearchFilters,
+): LoadedActivity {
+  return { entries: page.events, nextCursor: page.nextCursor, filters };
+}
 
 interface ActivityViewProps {
   user: { displayName: string };
-  initialEvents: ActivityEntryResponse[];
+  initialPage: ActivityPageResponse;
 }
 
-export function ActivityView({ user, initialEvents }: ActivityViewProps) {
+export function ActivityView({ user, initialPage }: ActivityViewProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const [filters, setFilters] = useState<ActivitySearchFilters>(EMPTY_ACTIVITY_SEARCH_FILTERS);
-  const [events, setEvents] = useState(initialEvents);
+  const [list, setList] = useState(() =>
+    toLoadedActivity(initialPage, EMPTY_ACTIVITY_SEARCH_FILTERS),
+  );
+  const [loadMoreAttempt, setLoadMoreAttempt] = useState<LoadMoreAttempt | null>(null);
+  const [loadedMoreMessage, setLoadedMoreMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const skipInitialFetch = useRef(true);
-  const weekGroups = groupActivityEntriesByWeek(events, new Date(), locale);
+  const loadMoreButton = useRef<HTMLButtonElement>(null);
+  // Refs, so a router refresh after an edit does not reload the list and drop the older pages.
+  const initialPageRef = useRef(initialPage);
+  initialPageRef.current = initialPage;
+  const listRef = useRef(list);
+  listRef.current = list;
+  const weekGroups = groupActivityEntriesByWeek(list.entries, new Date(), locale);
   const filtersActive = hasActivitySearchFilters(filters);
+  const loadMoreStatus =
+    loadMoreAttempt?.from.filters === list.filters &&
+    loadMoreAttempt.from.nextCursor === list.nextCursor
+      ? loadMoreAttempt.status
+      : "idle";
 
   useEffect(() => {
     if (skipInitialFetch.current && !hasActivitySearchFilters(filters)) {
@@ -42,12 +76,14 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
       return;
     }
 
+    setLoadedMoreMessage("");
+
     if (!canRequestActivitySearch(filters)) {
       return;
     }
 
     if (!hasActivitySearchFilters(filters)) {
-      setEvents(initialEvents);
+      setList(toLoadedActivity(initialPageRef.current, filters));
       setError(null);
     }
 
@@ -66,8 +102,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
           throw new Error(fallback);
         }
 
-        const body = (await response.json()) as { events: ActivityEntryResponse[] };
-        setEvents(body.events);
+        setList(toLoadedActivity((await response.json()) as ActivityPageResponse, filters));
       } catch (loadError) {
         if (isAbortError(loadError)) {
           return;
@@ -85,7 +120,50 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [filters, initialEvents, t]);
+  }, [filters, t]);
+
+  async function handleLoadMore() {
+    const requested = list;
+    if (!requested.nextCursor || loading || loadMoreStatus === "loading") {
+      return;
+    }
+
+    setLoadMoreAttempt({ from: requested, status: "loading" });
+    setLoadedMoreMessage("");
+
+    try {
+      const query = activitySearchQueryString(requested.filters, { cursor: requested.nextCursor });
+      const response = await fetch(`/api/v1/activity${query}`);
+      if (!response.ok) {
+        throw new Error("Load more failed");
+      }
+
+      const page = (await response.json()) as ActivityPageResponse;
+      if (listRef.current.filters !== requested.filters) {
+        return;
+      }
+
+      const loadedIds = new Set(listRef.current.entries.map((entry) => entry.id));
+      const firstOlderEntry = page.events.find((entry) => !loadedIds.has(entry.id));
+      const buttonHadFocus = document.activeElement === loadMoreButton.current;
+
+      flushSync(() => {
+        setList((current) =>
+          appendActivityPage(current, requested, {
+            entries: page.events,
+            nextCursor: page.nextCursor,
+          }),
+        );
+        setLoadedMoreMessage(t("activity.loadedMore", { count: page.events.length }));
+      });
+
+      if (firstOlderEntry && buttonHadFocus) {
+        document.getElementById(activityListItemId(firstOlderEntry.id))?.focus();
+      }
+    } catch {
+      setLoadMoreAttempt({ from: requested, status: "failed" });
+    }
+  }
 
   async function handleEventUpdate(eventId: string, tendedAt: string) {
     setError(null);
@@ -101,13 +179,16 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
     }
 
     const body = (await response.json()) as { event: { id: string; tendedAt: string } };
-    setEvents((current) =>
-      current
+    setList((current) => ({
+      ...current,
+      entries: current.entries
         .map((entry) =>
           entry.id === eventId ? { ...entry, tendedAt: body.event.tendedAt } : entry,
         )
-        .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime()),
-    );
+        .sort(compareActivityEntries),
+    }));
+    // The corrected date may fall outside the range, so ask again from the first page.
+    setFilters((current) => (current.from || current.to ? { ...current } : current));
     router.refresh();
   }
 
@@ -122,7 +203,10 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
       throw new Error("Delete failed");
     }
 
-    setEvents((current) => current.filter((entry) => entry.id !== eventId));
+    setList((current) => ({
+      ...current,
+      entries: current.entries.filter((entry) => entry.id !== eventId),
+    }));
     router.refresh();
   }
 
@@ -138,7 +222,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
         </Alert>
       ) : null}
 
-      {events.length === 0 ? (
+      {list.entries.length === 0 && !list.nextCursor ? (
         <EmptyStatePreset preset={filtersActive ? "no-activity-matches" : "no-activity"} />
       ) : (
         <div className={loading ? "pointer-events-none opacity-70" : undefined} aria-busy={loading}>
@@ -172,8 +256,38 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
               </section>
             ))}
           </div>
+
+          {list.nextCursor ? (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              {loadMoreStatus === "failed" ? (
+                <Alert variant="error">
+                  <AlertDescription>{t("errors.activity.loadMore")}</AlertDescription>
+                </Alert>
+              ) : null}
+              {/* aria-disabled keeps keyboard focus on the button while the page loads. */}
+              <Button
+                ref={loadMoreButton}
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="aria-disabled:opacity-50"
+                onClick={handleLoadMore}
+                aria-disabled={loading || loadMoreStatus === "loading"}
+              >
+                {loadMoreStatus === "loading" ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden
+                  />
+                ) : null}
+                {t(loadMoreStatus === "loading" ? "activity.loadingMore" : "activity.loadMore")}
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
+
+      <output className="sr-only">{loadedMoreMessage}</output>
     </AppShell>
   );
 }

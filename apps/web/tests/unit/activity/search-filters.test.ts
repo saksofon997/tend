@@ -72,3 +72,14 @@ describe("activitySearchQueryString", () => {
     ).toBe("");
   });
 });
+
+describe("activitySearchQueryString with a cursor", () => {
+  it("keeps the filters while continuing the list", () => {
+    expect(
+      activitySearchQueryString(
+        { ...EMPTY_ACTIVITY_SEARCH_FILTERS, q: "plants", type: "want" },
+        { cursor: "abc-_1" },
+      ),
+    ).toBe("?cursor=abc-_1&q=plants&type=want");
+  });
+});

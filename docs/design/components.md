@@ -798,6 +798,8 @@ interface ActivityFiltersProps {
 
 Quiet look-up bar on `/history`: tend name, must/want type, and an inclusive date range via `DatePickerField` (calendar trigger, formatted date, optional clear). Clearing restores the unfiltered list. Empty results use a distinct “nothing matches” state, not the never-tended empty copy.
 
+When older events remain, `/history` ends with a centred secondary **Load more** button. It keeps focus while loading, then hands it to the first older event; a failed page keeps the list and shows a calm error above the button. Changing a filter starts over from the newest matches.
+
 **Stories:** 14
 
 ---

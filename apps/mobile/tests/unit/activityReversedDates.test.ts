@@ -10,13 +10,14 @@ describe("ActivityScreen reversed date range", () => {
   it("explains reversed dates, keeps Clear available, and gates the request", () => {
     expect(appSource).toContain("resolveActivitySearch({ q: debouncedName, type, from, to })");
     expect(appSource).toContain("{hasFilters ? (");
-    expect(appSource).toMatch(/useActivityEvents\(\s*api,\s*filters,\s*canRequest,\s*\)/);
+    expect(appSource).toMatch(/useActivityEvents\(\s*api,\s*filters,\s*canRequest,?\s*\)/);
     expect(appSource).toContain('t("activity.search.reversedDates")');
     expect(appSource).toContain("!invertedDates && !loading");
   });
 
   it("does not request or expose unfiltered events while the search is disabled", () => {
     expect(hookSource).toContain("if (!enabled)");
-    expect(hookSource).toContain("const visibleEvents = enabled ? events : [];");
+    expect(hookSource).toContain("const visibleEvents = enabled ? list.entries : [];");
+    expect(hookSource).toContain("hasMore: enabled && ");
   });
 });

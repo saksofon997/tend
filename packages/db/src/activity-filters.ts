@@ -1,4 +1,4 @@
-import { type SQL, eq, gte, lte, sql } from "drizzle-orm";
+import { type SQL, and, desc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
 import { tendEvents, tendItems } from "./schema";
 
 export interface ActivityEventFilter {
@@ -6,6 +6,22 @@ export interface ActivityEventFilter {
   type?: "must" | "want";
   from?: Date;
   to?: Date;
+}
+
+/** Where an event sits in the activity order, so a later page can start right after it. */
+export interface ActivityEventPosition {
+  tendedAt: Date;
+  id: string;
+}
+
+/** The id breaks ties: many events can share one `tendedAt`. */
+export const activityEventOrder = [desc(tendEvents.tendedAt), desc(tendEvents.id)];
+
+export function activityEventsAfter(position: ActivityEventPosition): SQL | undefined {
+  return or(
+    lt(tendEvents.tendedAt, position.tendedAt),
+    and(eq(tendEvents.tendedAt, position.tendedAt), lt(tendEvents.id, position.id)),
+  );
 }
 
 export function escapeIlikePattern(value: string): string {

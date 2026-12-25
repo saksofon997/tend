@@ -1952,11 +1952,30 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     () => resolveActivitySearch({ q: debouncedName, type, from, to }),
     [debouncedName, type, from, to],
   );
-  const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
-    api,
-    filters,
-    canRequest,
-  );
+  const {
+    deleteActivity,
+    error,
+    events,
+    groups,
+    hasMore,
+    loadMore,
+    loadMoreStatus,
+    loading,
+    updateActivity,
+  } = useActivityEvents(api, filters, canRequest);
+
+  useEffect(() => {
+    if (loadMoreStatus === "failed") {
+      AccessibilityInfo.announceForAccessibility(t("errors.activity.loadMore"));
+    }
+  }, [loadMoreStatus]);
+
+  async function handleLoadMore() {
+    const count = await loadMore();
+    if (count !== null) {
+      AccessibilityInfo.announceForAccessibility(t("activity.loadedMore", { count }));
+    }
+  }
 
   function confirmDelete(eventId: string) {
     Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
@@ -2075,7 +2094,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
 
       {!invertedDates && error ? <AlertBox message={error} tone="error" /> : null}
       {!invertedDates && loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
-      {!invertedDates && !loading && events.length === 0 ? (
+      {!invertedDates && !loading && events.length === 0 && !hasMore ? (
         <EmptyState
           title={t(hasFilters ? "activity.empty.filtered.title" : "activity.empty.title")}
           body={t(hasFilters ? "activity.empty.filtered.body" : "activity.empty.body")}
@@ -2102,6 +2121,19 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
             </View>
           ))
         : null}
+
+      {!loading && hasMore ? (
+        <View style={styles.section}>
+          {loadMoreStatus === "failed" ? (
+            <AlertBox message={t("errors.activity.loadMore")} tone="error" />
+          ) : null}
+          <SecondaryButton
+            label={t(loadMoreStatus === "loading" ? "activity.loadingMore" : "activity.loadMore")}
+            disabled={loadMoreStatus === "loading"}
+            onPress={() => void handleLoadMore()}
+          />
+        </View>
+      ) : null}
     </ScreenScroll>
   );
 }

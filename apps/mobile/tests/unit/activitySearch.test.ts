@@ -29,6 +29,12 @@ describe("buildActivityListQuery", () => {
       }),
     ).toBe("");
   });
+
+  it("continues a filtered look-up from a cursor", () => {
+    expect(buildActivityListQuery({ q: "plants", cursor: "abc-_1" })).toBe(
+      "?cursor=abc-_1&q=plants",
+    );
+  });
 });
 
 describe("resolveActivitySearch", () => {

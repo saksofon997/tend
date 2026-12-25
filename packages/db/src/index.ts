@@ -32,6 +32,7 @@ export {
 export {
   createItemForUser,
   deleteEventForUser,
+  deleteItemEventsOnDayForUser,
   deleteItemForUser,
   deleteItemsForUser,
   getEventForUser,

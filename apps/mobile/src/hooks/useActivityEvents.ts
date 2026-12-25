@@ -4,51 +4,59 @@ import { t } from "@i18n";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}) {
-  const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function createActivityLoader({
+  setError,
+  setEvents,
+  onLoaded,
+}: {
+  setError: (error: string | null) => void;
+  setEvents: Dispatch<SetStateAction<ActivityEntryResponse[]>>;
+  onLoaded?: (filters: ActivityListParams) => void;
+}) {
+  let latestRequest = 0;
+  let reload = async () => {};
 
-  const loadActivity = useCallback(async () => {
+  async function fetchLatest(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+    latestRequest += 1;
+    const request = latestRequest;
     setError(null);
     try {
       const body = await api.listActivity(filters);
-      setEvents(body.events);
+      if (request === latestRequest) {
+        setEvents(body.events);
+        onLoaded?.(filters);
+      }
     } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.activity.load")));
-    } finally {
-      setLoading(false);
-    }
-  }, [api, filters]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadInitialActivity() {
-      await loadActivity();
-      if (!mounted) {
-        return;
+      if (request === latestRequest) {
+        setError(getErrorMessage(loadError, t("errors.activity.load")));
       }
     }
+  }
 
-    loadInitialActivity();
-    return () => {
-      mounted = false;
-    };
-  }, [loadActivity]);
-
-  const deleteActivity = useCallback(
-    async (eventId: string) => {
+  return {
+    cancel() {
+      latestRequest += 1;
+      reload = async () => {};
+    },
+    load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+      reload = () => fetchLatest(api, filters);
+      return reload();
+    },
+    async deleteEvent(api: Pick<TendApi, "deleteActivity">, eventId: string) {
       await api.deleteActivity(eventId);
       setEvents((current) => current.filter((event) => event.id !== eventId));
+      await reload();
     },
-    [api],
-  );
-
-  const updateActivity = useCallback(
-    async (eventId: string, tendedAt: string) => {
+    async updateEvent(api: Pick<TendApi, "updateActivity">, eventId: string, tendedAt: string) {
       const body = await api.updateActivity(eventId, tendedAt);
       const updatedEvent: ActivityEntryResponse = {
         id: body.event.id,
@@ -59,19 +67,54 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
         createdAt: body.event.createdAt,
       };
       setEvents((current) => replaceActivityEvent(current, updatedEvent));
+      await reload();
     },
-    [api],
+  };
+}
+
+export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
+  const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
+  const [loadedFilters, setLoadedFilters] = useState<ActivityListParams | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [loader] = useState(() =>
+    createActivityLoader({ setError, setEvents, onLoaded: setLoadedFilters }),
   );
 
-  const groups = useMemo(() => groupEventsByWeek(events), [events]);
+  const loadActivity = useCallback(() => loader.load(api, filters), [loader, api, filters]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setLoadedFilters(null);
+      setError(null);
+      setEvents((current) => (current.length > 0 ? [] : current));
+      return;
+    }
+
+    loadActivity();
+    return loader.cancel;
+  }, [enabled, loader, loadActivity]);
+
+  const deleteActivity = useCallback(
+    (eventId: string) => loader.deleteEvent(api, eventId),
+    [loader, api],
+  );
+
+  const updateActivity = useCallback(
+    (eventId: string, tendedAt: string) => loader.updateEvent(api, eventId, tendedAt),
+    [loader, api],
+  );
+
+  const visibleEvents = enabled ? events : [];
+  const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
 
   return {
     deleteActivity,
     error,
-    events,
+    events: visibleEvents,
     groups,
     loadActivity,
-    loading,
+    loaded: loadedFilters === filters,
     updateActivity,
   };
 }

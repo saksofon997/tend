@@ -78,6 +78,20 @@ describe("resolveHardwareBackAction", () => {
     expect(resolveHardwareBackAction("settings")).toEqual({ consume: true, nextTab: "home" });
   });
 
+  it("closes Availability before leaving Settings", () => {
+    expect(resolveHardwareBackAction("settings", true)).toEqual({
+      consume: true,
+      closeChild: true,
+    });
+  });
+
+  it("returns to home from Settings once the child is closed", () => {
+    expect(resolveHardwareBackAction("settings", false)).toEqual({
+      consume: true,
+      nextTab: "home",
+    });
+  });
+
   it("returns to Check In from the activity screen", () => {
     expect(resolveHardwareBackAction("activity")).toEqual({ consume: true, nextTab: "checkIn" });
   });

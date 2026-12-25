@@ -75,6 +75,7 @@ import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
+import { requestLeave } from "@utils/requestLeave";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
@@ -102,7 +103,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MutableRefObject,
+  type ReactNode,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -542,12 +552,26 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
+  const availabilityLeaveGuard = useRef<LeaveGuard | null>(null);
+
+  const leaveAvailability = useCallback((leave: () => void) => {
+    const guard = availabilityLeaveGuard.current;
+
+    if (guard) {
+      guard(leave);
+    } else {
+      leave();
+    }
+  }, []);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      const action = resolveHardwareBackAction(activeTab);
+      const action = resolveHardwareBackAction(activeTab, availabilityOpen);
 
-      if (action.nextTab) {
+      if (action.closeChild) {
+        leaveAvailability(() => setAvailabilityOpen(false));
+      } else if (action.nextTab) {
         setActiveTab(action.nextTab);
       }
 
@@ -555,7 +579,18 @@ function AuthedApp({
     });
 
     return () => subscription.remove();
-  }, [activeTab]);
+  }, [activeTab, availabilityOpen, leaveAvailability]);
+
+  function changeTab(tab: TabKey) {
+    if (tab === activeTab) {
+      return;
+    }
+
+    leaveAvailability(() => {
+      setAvailabilityOpen(false);
+      setActiveTab(tab);
+    });
+  }
 
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
@@ -589,11 +624,15 @@ function AuthedApp({
               onLocaleChange={onLocaleChange}
               user={user}
               onSignedOut={onSignedOut}
+              availabilityOpen={availabilityOpen}
+              onOpenAvailability={() => setAvailabilityOpen(true)}
+              onCloseAvailability={() => leaveAvailability(() => setAvailabilityOpen(false))}
+              availabilityLeaveGuard={availabilityLeaveGuard}
             />
           );
         }}
       </AnimatedTabScreen>
-      <BottomBar activeTab={activeTab} onChange={setActiveTab} />
+      <BottomBar activeTab={activeTab} onChange={changeTab} />
     </SafeAreaView>
   );
 }
@@ -2668,7 +2707,29 @@ function EditItemScreen({
   );
 }
 
-function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
+type LeaveGuard = (leave: () => void) => void;
+
+function confirmDiscardAvailability(discard: () => void) {
+  Alert.alert(
+    t("availability.discard.title"),
+    t("availability.discard.message"),
+    [
+      { text: t("availability.discard.keep"), style: "cancel" },
+      { text: t("availability.discard.confirm"), style: "destructive", onPress: discard },
+    ],
+    { cancelable: true },
+  );
+}
+
+function AvailabilityScreen({
+  api,
+  onBack,
+  leaveGuard,
+}: {
+  api: TendApi;
+  onBack: () => void;
+  leaveGuard: MutableRefObject<LeaveGuard | null>;
+}) {
   const {
     addWindow,
     byDay,
@@ -2682,14 +2743,19 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
     updateWindow,
   } = useAvailabilityWindows(api);
 
+  useEffect(() => {
+    leaveGuard.current = (leave) =>
+      requestLeave({ dirty: hasChanges, saving, leave, confirm: confirmDiscardAvailability });
+
+    return () => {
+      leaveGuard.current = null;
+    };
+  }, [hasChanges, leaveGuard, saving]);
+
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
+        <BackLink label={t("nav.settings")} onPress={onBack} />
         <Text style={styles.pageTitle}>{t("availability.title")}</Text>
         <Text style={styles.pageSubtitle}>{t("availability.subtitle")}</Text>
       </View>
@@ -2773,15 +2839,25 @@ function SettingsScreen({
   onLocaleChange,
   user,
   onSignedOut,
+  availabilityOpen,
+  onOpenAvailability,
+  onCloseAvailability,
+  availabilityLeaveGuard,
 }: {
   api: TendApi;
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
   user: UserResponse;
   onSignedOut: () => void;
+  availabilityOpen: boolean;
+  onOpenAvailability: () => void;
+  onCloseAvailability: () => void;
+  availabilityLeaveGuard: MutableRefObject<LeaveGuard | null>;
 }) {
   const [apiBaseUrl, setApiBaseUrl] = useState(api.baseUrl);
-  const [showAvailability, setShowAvailability] = useState(false);
+  const scrollOffset = useRef(0);
+  const availabilityRow = useRef<View>(null);
+  const wasAvailabilityOpen = useRef(availabilityOpen);
   const [saved, setSaved] = useState(false);
   const [timezone, setTimezone] = useState(deviceTimeZone());
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
@@ -2864,17 +2940,31 @@ function SettingsScreen({
     }
   }
 
+  useEffect(() => {
+    if (wasAvailabilityOpen.current && !availabilityOpen && availabilityRow.current) {
+      AccessibilityInfo.sendAccessibilityEvent(availabilityRow.current, "focus");
+    }
+
+    wasAvailabilityOpen.current = availabilityOpen;
+  }, [availabilityOpen]);
+
   async function signOut() {
     await api.logout();
     onSignedOut();
   }
 
-  if (showAvailability) {
-    return <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />;
+  if (availabilityOpen) {
+    return (
+      <AvailabilityScreen
+        api={api}
+        onBack={onCloseAvailability}
+        leaveGuard={availabilityLeaveGuard}
+      />
+    );
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll scrollOffset={scrollOffset}>
       <View style={styles.pageHeader}>
         <View>
           <Text style={styles.pageTitle}>{t("settings.account.title")}</Text>
@@ -2950,9 +3040,10 @@ function SettingsScreen({
           />
         </View>
         <TouchableOpacity
+          ref={availabilityRow}
           accessibilityRole="button"
           style={styles.secondaryButton}
-          onPress={() => setShowAvailability(true)}
+          onPress={onOpenAvailability}
         >
           <CalendarClock size={17} color={colors.primary} />
           <Text style={styles.secondaryButtonText}>{t("settings.availability.button")}</Text>
@@ -3268,12 +3359,17 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollOffset,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollOffset?: MutableRefObject<number>;
 }) {
+  // Held from mount: a fresh object on a later render would move the scroll position.
+  const [initialOffset] = useState(() => ({ x: 0, y: scrollOffset?.current ?? 0 }));
+
   return (
     <KeyboardAwareScreen>
       <ScrollView
@@ -3281,6 +3377,15 @@ function ScreenScroll({
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         keyboardDismissMode="on-drag"
+        contentOffset={initialOffset}
+        onScroll={
+          scrollOffset
+            ? (event) => {
+                scrollOffset.current = event.nativeEvent.contentOffset.y;
+              }
+            : undefined
+        }
+        scrollEventThrottle={16}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -3854,11 +3959,14 @@ const styles = StyleSheet.create({
   dayHeader: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
     justifyContent: "space-between",
   },
   windowRow: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   toText: {

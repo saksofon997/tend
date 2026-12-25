@@ -18,6 +18,13 @@ import {
 } from "react-native";
 
 const MENU_MAX_HEIGHT = 220;
+const TRIGGER_CHROME_WIDTH = 50;
+const TRIGGER_TEXT_WIDTH = 44;
+
+// Makes the row wrap before a large font can break "18:00" across two lines.
+function triggerMinWidth(fontScale: number) {
+  return TRIGGER_CHROME_WIDTH + TRIGGER_TEXT_WIDTH * fontScale;
+}
 
 interface TimeSelectProps {
   value: string;
@@ -37,7 +44,7 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
   const triggerRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
-  const { height: windowHeight } = useWindowDimensions();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
   const baseOptions = useMemo(
     () => (afterTime ? timeOptionsAfter(afterTime) : TIME_OPTIONS),
     [afterTime],
@@ -94,7 +101,11 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
   return (
     <>
-      <View ref={triggerRef} collapsable={false} style={styles.wrap}>
+      <View
+        ref={triggerRef}
+        collapsable={false}
+        style={[styles.wrap, { minWidth: triggerMinWidth(fontScale) }]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}

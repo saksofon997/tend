@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { TendLogoLink } from "@/components/layout/tend-logo-link";
 import { TendSceneBackground } from "@/components/layout/tend-scene-background";
 import { LandingCheckInSample } from "@/components/marketing/landing-check-in-sample";
-import { LandingPromoPreview } from "@/components/marketing/landing-promo-preview";
+import { LandingHomeExample } from "@/components/marketing/landing-home-example";
 import { LandingRitualWalkthrough } from "@/components/marketing/landing-ritual-walkthrough";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -51,7 +51,7 @@ export function LandingPage() {
           </div>
 
           <div className="w-full min-w-0">
-            <LandingPromoPreview />
+            <LandingHomeExample />
           </div>
         </section>
 

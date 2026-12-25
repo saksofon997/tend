@@ -41,7 +41,7 @@ Core product posture:
 - Let either user mark the item as tended.
 - Show the other user's display name with a `With {{name}}` label next to `Want` / `Must`.
 - Update landing page hero copy, carousel content, and product feature section.
-- Add onboarding promo imagery for the feature in the web onboarding carousel, landing carousel, and mobile auth/onboarding carousel.
+- Add onboarding promo imagery for the feature in the web onboarding carousel and mobile auth/onboarding carousel.
 
 ### Out of Scope
 
@@ -148,7 +148,7 @@ See [`api/items.md`](./api/items.md) for request and response details. The MVP-s
 ### Landing and Promo
 
 - Landing hero copy now mentions recurring care that can be tended alone or together.
-- The landing carousel includes a Tend-style promo mockup for Tend with a Friend.
+- The landing hero shows one Home example instead of a carousel; Tend with a Friend is covered by its own section below.
 - The main product feature section includes the "Care can belong to two people" content, with the dinner-table image beside the section intro.
 - The supporting feature points are:
   - "Tend with a friend"

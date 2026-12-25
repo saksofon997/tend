@@ -184,6 +184,11 @@ export const en = {
   "landing.howItWorks": "How Tend works",
   "landing.closing.title": "Start with one small thing, whenever it suits you.",
   "landing.createAccount": "Create an account",
+  "landing.eyebrow": "Everyday care, without turning it into a chore.",
+  "landing.example.item": "Long walk",
+  "landing.example.label": "An example from Home",
+  "landing.example.reason.body": "{{lastTended}}, a little longer than its usual rhythm.",
+  "landing.example.reason.title": "Why it's here",
   "landing.features.imageAlt":
     "Two people setting a dinner table for a shared recurring care moment",
   "landing.features.story.shared":
@@ -597,6 +602,11 @@ export const sr = {
   "landing.howItWorks": "Kako Tend radi",
   "landing.closing.title": "Počni od jedne male stvari, kad ti odgovara.",
   "landing.createAccount": "Napravi nalog",
+  "landing.eyebrow": "Svakodnevna briga, bez pretvaranja u obavezu.",
+  "landing.example.item": "Duga šetnja",
+  "landing.example.label": "Primer sa početne strane",
+  "landing.example.reason.body": "{{lastTended}}, malo duže od uobičajenog ritma.",
+  "landing.example.reason.title": "Zašto je ovde",
   "landing.features.imageAlt": "Dve osobe postavljaju sto za deljeni ponavljajući trenutak brige",
   "landing.features.story.shared": "Maja dodaje Lukin email, pa ovaj nedeljni Tend vide oboje.",
   "landing.features.story.tended":

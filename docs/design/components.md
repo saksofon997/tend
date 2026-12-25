@@ -400,9 +400,9 @@ Footer row                    — if counter and/or error
 
 **File:** `components/marketing/landing-page.tsx`
 
-**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy. The compact header holds logo, language and the only Sign in; the hero has a single Create an account button.
+**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, one readable Home example (`LandingHomeExample`), differentiation copy. The compact header holds logo, language and the only Sign in; the hero has a single Create an account button.
 
-**Layout:** Hero is copy-left + preview-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the preview in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`). How-it-works and Check In open with a centered `h2` intro (`max-w-2xl`); how-it-works follows it with [`LandingRitualWalkthrough`](#landingritualwalkthrough). Shared care is a single `Card` spread: the uncropped photograph beside the heading and one two-person ritual story from `lg`; below `lg` it stacks heading, photo, story. The Check In section ends with one compact example (`LandingCheckInSample`).
+**Layout:** Hero is copy-left + example-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the example in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`). How-it-works and Check In open with a centered `h2` intro (`max-w-2xl`); how-it-works follows it with [`LandingRitualWalkthrough`](#landingritualwalkthrough). Shared care is a single `Card` spread: the uncropped photograph beside the heading and one two-person ritual story from `lg`; below `lg` it stacks heading, photo, story. The Check In section ends with one compact example (`LandingCheckInSample`).
 
 **Routes:** `/` (when no session)
 
@@ -426,11 +426,11 @@ Footer row                    — if counter and/or error
 
 ---
 
-### LandingPromoPreview
+### LandingHomeExample
 
-**File:** `components/marketing/landing-promo-preview.tsx`
+**File:** `components/marketing/landing-home-example.tsx`
 
-**Purpose:** Client wrapper for the landing hero product preview. Manages carousel state and shows slide title + description beneath `PromoCarousel`.
+**Purpose:** One native-size sample of Home on parchment: the "Needs attention" group, a card with `LifeAreaTile` and `TendItemMeta`, and a plain sentence saying why it surfaced. It is real text in a labelled `figure`, with no links or buttons.
 
 **Used in:** `LandingPage`
 
@@ -561,6 +561,7 @@ One tend on home. A `LifeAreaTile` tinted by status and the full name. Names wra
 - **Not swiping:** on web the button stays in the page for screen readers. In the app the details also expose a "Mark tended" accessibility action, and their spoken label includes the status. Item detail always has the button.
 - **Must + needs attention:** whole card tinted `--tend-type-must-bg`, normal border. No side stripe.
 - The whole card opens `/items/[id]`.
+- The quiet line is `TendItemMeta` (`components/tend/tend-item-meta.tsx`), shared with `LandingHomeExample`.
 
 **Stories:** 5, 7, 11
 

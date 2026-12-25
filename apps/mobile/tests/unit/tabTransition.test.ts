@@ -69,13 +69,18 @@ describe("getTabTransitionTarget", () => {
 });
 
 describe("resolveHardwareBackAction", () => {
-  it("keeps the app open on the home tab", () => {
-    expect(resolveHardwareBackAction("home")).toEqual({ consume: true });
+  it("leaves Back to Android at the home root", () => {
+    expect(resolveHardwareBackAction("home")).toEqual({ consume: false });
   });
 
-  it("returns to home from secondary tabs instead of letting Android quit the app", () => {
+  it("returns to home from secondary tabs instead of letting Android leave the app", () => {
     expect(resolveHardwareBackAction("add")).toEqual({ consume: true, nextTab: "home" });
     expect(resolveHardwareBackAction("settings")).toEqual({ consume: true, nextTab: "home" });
+  });
+
+  it("returns to home from reflections and check in", () => {
+    expect(resolveHardwareBackAction("reflections")).toEqual({ consume: true, nextTab: "home" });
+    expect(resolveHardwareBackAction("checkIn")).toEqual({ consume: true, nextTab: "home" });
   });
 
   it("returns to Check In from the activity screen", () => {

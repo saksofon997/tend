@@ -355,8 +355,23 @@ export const en = {
   "items.detail.calendar.addDay": "Add this day",
   "items.detail.calendar.confirmRemoveDay.message":
     "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
+  "items.detail.calendar.confirmRemoveDay.messageMany":
+    "All {{count}} tends logged on {{date}} will be removed. The item status will update from remaining history.",
+  "items.detail.calendar.confirmRemoveDay.messageOne":
+    "The only tend logged on {{date}} will be removed. The item status will update from remaining history.",
   "items.detail.calendar.confirmRemoveDay.title": "Remove this day?",
-  "items.detail.calendar.removeDay": "Remove",
+  "items.detail.calendar.removeDay": "Remove day",
+  "items.detail.calendar.removeDayNamed": "Remove the whole day, {{date}}",
+  "items.detail.calendar.removeDayNamedMany": "Remove all {{count}} tends on {{date}}",
+  "items.detail.calendar.removeDayNamedOne": "Remove the only tend on {{date}}",
+  "items.detail.tend.at": "{{date}} at {{time}}",
+  "items.detail.tend.confirmRemove.message":
+    "Only the tend on {{when}} will be removed. The item status will update from remaining history.",
+  "items.detail.tend.confirmRemove.messageKeepsDay":
+    "Only the tend on {{when}} will be removed. Other tends that day stay. The item status will update from remaining history.",
+  "items.detail.tend.confirmRemove.title": "Remove this tend?",
+  "items.detail.tend.remove": "Remove tend",
+  "items.detail.tend.removeNamed": "Remove the tend on {{when}}",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",
   "items.detail.stats.usualGap": "Usually every",

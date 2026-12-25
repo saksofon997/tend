@@ -272,7 +272,7 @@ async function fetchDetail(itemId: string, sessionId: string) {
   return (await response.json()) as {
     item: { lastTendedAt: string | null };
     recentEvents: Array<{ tendedAt: string }>;
-    regularity: { tendedDates: string[] };
+    regularity: { tendedDates: string[]; tendedDayEventCounts: Record<string, number> };
   };
 }
 
@@ -372,6 +372,7 @@ describe("removing a calendar day", () => {
 
       const before = await fetchDetail(item.id, sessionId);
       expect(before.recentEvents.filter((event) => onOldestDay(event.tendedAt))).toHaveLength(1);
+      expect(before.regularity.tendedDayEventCounts[OLDEST_DAY]).toBe(3);
 
       const response = await removeDay(item.id, OLDEST_DAY, sessionId);
       expect(response.status).toBe(200);

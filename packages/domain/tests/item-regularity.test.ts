@@ -7,6 +7,7 @@ describe("buildItemRegularity", () => {
   it("returns empty stats when nothing has been tended", () => {
     expect(buildItemRegularity([], now, "UTC")).toEqual({
       tendedDates: [],
+      tendedDayEventCounts: {},
       tendedDayCount: 0,
       tendedDaysThisMonth: 0,
       typicalGapDays: null,
@@ -46,5 +47,20 @@ describe("buildItemRegularity", () => {
 
     expect(regularity.tendedDates).toEqual(["2026-06-16"]);
     expect(regularity.tendedDaysThisMonth).toBe(1);
+  });
+
+  it("counts every event on a day, including days older than the event preview", () => {
+    const events = [
+      { tendedAt: "2026-05-01T08:00:00.000Z" },
+      { tendedAt: "2026-05-01T18:00:00.000Z" },
+      ...Array.from({ length: 20 }, (_, index) => ({
+        tendedAt: new Date(Date.UTC(2026, 5, index + 1, 12)),
+      })),
+    ];
+
+    const regularity = buildItemRegularity(events, new Date("2026-07-01T12:00:00.000Z"), "UTC");
+
+    expect(regularity.tendedDayEventCounts["2026-05-01"]).toBe(2);
+    expect(regularity.tendedDayEventCounts["2026-06-01"]).toBe(1);
   });
 });

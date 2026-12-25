@@ -360,8 +360,23 @@ export const sr = {
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
   "items.detail.calendar.confirmRemoveDay.message":
     "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.messageMany":
+    "Broj zapisa za {{date}} koji se uklanjaju: {{count}}. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.messageOne":
+    "Uklanja se jedini zapis za {{date}}. Status stavke će se ažurirati iz preostale istorije.",
   "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
-  "items.detail.calendar.removeDay": "Ukloni",
+  "items.detail.calendar.removeDay": "Ukloni dan",
+  "items.detail.calendar.removeDayNamed": "Ukloni ceo dan, {{date}}",
+  "items.detail.calendar.removeDayNamedMany": "Ukloni sve zapise za {{date}}, ukupno {{count}}",
+  "items.detail.calendar.removeDayNamedOne": "Ukloni jedini zapis za {{date}}",
+  "items.detail.tend.at": "{{date}} u {{time}}",
+  "items.detail.tend.confirmRemove.message":
+    "Uklanja se samo zapis od {{when}}. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.tend.confirmRemove.messageKeepsDay":
+    "Uklanja se samo zapis od {{when}}. Ostali zapisi tog dana ostaju. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.tend.confirmRemove.title": "Ukloniti ovaj zapis?",
+  "items.detail.tend.remove": "Ukloni zapis",
+  "items.detail.tend.removeNamed": "Ukloni zapis od {{when}}",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",
   "items.detail.stats.usualGap": "Obično na",

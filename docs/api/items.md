@@ -66,8 +66,10 @@ days in the user's timezone.
 | 401 | `{ error: string }` | Not signed in |
 
 `recentEvents` returns the latest 20 events. `regularity` includes `tendedDates`
-(`YYYY-MM-DD` in the user's timezone), `tendedDayCount`, `tendedDaysThisMonth`,
-and `typicalGapDays` (median gap between tended days, or `null`).
+(`YYYY-MM-DD` in the user's timezone), `tendedDayEventCounts` (number of events
+on each of those dates, not limited to the `recentEvents` preview),
+`tendedDayCount`, `tendedDaysThisMonth`, and `typicalGapDays` (median gap
+between tended days, or `null`).
 
 ---
 

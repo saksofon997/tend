@@ -357,7 +357,11 @@ export const sr = {
   "home.swipeHint": "Prevuci karticu levo ili desno da označiš kao pobrinuto.",
   "items.add.moreOptions": "Više opcija",
   "items.tendedNamed": "Pobrinuto: {{name}}",
+  "errors.item.removeDay": "Nije moguće ukloniti ovaj dan. Pokušaj ponovo.",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
   "items.detail.calendar.removeDay": "Ukloni",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",

@@ -1,13 +1,27 @@
 import { describe, expect, it } from "bun:test";
 import { DELETE as deleteEvent, PATCH as patchEvent } from "@/app/api/v1/activity/[eventId]/route";
 import { POST as register } from "@/app/api/v1/auth/register/route";
+import { DELETE as deleteItemDay } from "@/app/api/v1/items/[id]/days/[date]/route";
 import { GET as getItem, PATCH as patchItem } from "@/app/api/v1/items/[id]/route";
 import { POST as tendItem } from "@/app/api/v1/items/[id]/tend/route";
 import { POST as createItem } from "@/app/api/v1/items/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
+import {
+  type Database,
+  ITEM_EVENT_LIST_LIMIT,
+  createItemForUser,
+  deleteItemEventsOnDayForUser,
+  deleteItemsForUser,
+  deleteUserByEmail,
+  getEventsForItem,
+  getItemForUser,
+  isDatabaseAvailable,
+  tendItemForUser,
+  updateUserTimezone,
+} from "@tend/db";
+import { calendarDateString, shiftCalendarDate } from "@tend/domain";
 import { unsetEnv } from "../env";
 
 function uniqueEmail(): string {
@@ -216,6 +230,244 @@ describe("item detail and activity integration", () => {
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);
+    }
+  });
+});
+
+const TIME_ZONE = "Europe/Belgrade";
+const OLDEST_DAY = "2026-05-01";
+
+async function createLoggedItem(userId: string, tendedAt: string[]) {
+  const [first, ...rest] = tendedAt.map((value) => new Date(value));
+  if (!first) {
+    throw new Error("Expected at least one tend");
+  }
+
+  await updateUserTimezone(getDb(), userId, TIME_ZONE);
+  const item = await createItemForUser(getDb(), userId, {
+    name: "Water plants",
+    type: "want",
+    rhythmDays: 3,
+    lastTendedAt: first,
+    status: "fresh",
+  });
+  for (const date of rest) {
+    await tendItemForUser(getDb(), userId, item.id, date, "fresh");
+  }
+  return item;
+}
+
+function laterDays(count: number): string[] {
+  return Array.from(
+    { length: count },
+    (_, index) => `${shiftCalendarDate(OLDEST_DAY, index + 1)}T10:00:00.000Z`,
+  );
+}
+
+async function fetchDetail(itemId: string, sessionId: string) {
+  const response = await getItem(
+    authedRequest(`http://localhost/api/v1/items/${itemId}`, sessionId),
+    { params: Promise.resolve({ id: itemId }) },
+  );
+  return (await response.json()) as {
+    item: { lastTendedAt: string | null };
+    recentEvents: Array<{ tendedAt: string }>;
+    regularity: { tendedDates: string[] };
+  };
+}
+
+function removeDay(itemId: string, date: string, sessionId: string) {
+  return deleteItemDay(
+    authedRequest(`http://localhost/api/v1/items/${itemId}/days/${date}`, sessionId, {
+      method: "DELETE",
+    }),
+    { params: Promise.resolve({ id: itemId, date }) },
+  );
+}
+
+function onOldestDay(tendedAt: Date | string): boolean {
+  return calendarDateString(new Date(tendedAt), TIME_ZONE) === OLDEST_DAY;
+}
+
+/** Runs real transactions whose item update fails, after the events were deleted. */
+function databaseFailingOnUpdate(): Database {
+  const database = getDb();
+  return new Proxy(database, {
+    get(target, property) {
+      if (property !== "transaction") {
+        return Reflect.get(target, property);
+      }
+      return (run: Parameters<Database["transaction"]>[0]) =>
+        target.transaction((tx) =>
+          run(
+            new Proxy(tx, {
+              get(inner, innerProperty) {
+                if (innerProperty === "update") {
+                  return () => {
+                    throw new Error("Update failed");
+                  };
+                }
+                const value = Reflect.get(inner, innerProperty);
+                return typeof value === "function" ? value.bind(inner) : value;
+              },
+            }),
+          ),
+        );
+    },
+  });
+}
+
+describe("removing a calendar day", () => {
+  it("removes the oldest of 21 days, which the recent events leave out", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const item = await createLoggedItem(userId, [
+        `${OLDEST_DAY}T10:00:00.000Z`,
+        ...laterDays(ITEM_EVENT_LIST_LIMIT),
+      ]);
+
+      const before = await fetchDetail(item.id, sessionId);
+      expect(before.regularity.tendedDates).toHaveLength(21);
+      expect(before.regularity.tendedDates[0]).toBe(OLDEST_DAY);
+      expect(before.recentEvents.some((event) => onOldestDay(event.tendedAt))).toBe(false);
+
+      const response = await removeDay(item.id, OLDEST_DAY, sessionId);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ deletedEvents: 1 });
+
+      const after = await fetchDetail(item.id, sessionId);
+      expect(after.regularity.tendedDates).toEqual(before.regularity.tendedDates.slice(1));
+      expect(after.item.lastTendedAt).toBe(before.item.lastTendedAt);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("removes a whole account-local day that spans the recent events cutoff", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const dayBefore = "2026-04-30T21:59:59.999Z";
+      const dayAfter = "2026-05-01T22:00:00.000Z";
+      const item = await createLoggedItem(userId, [
+        dayBefore,
+        "2026-04-30T22:00:00.000Z",
+        "2026-05-01T10:00:00.000Z",
+        "2026-05-01T21:59:59.999Z",
+        dayAfter,
+        ...laterDays(ITEM_EVENT_LIST_LIMIT - 2),
+      ]);
+
+      const before = await fetchDetail(item.id, sessionId);
+      expect(before.recentEvents.filter((event) => onOldestDay(event.tendedAt))).toHaveLength(1);
+
+      const response = await removeDay(item.id, OLDEST_DAY, sessionId);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ deletedEvents: 3 });
+
+      const remaining = await getEventsForItem(getDb(), userId, item.id);
+      const instants = remaining.map((event) => event.tendedAt.toISOString());
+      expect(instants).toHaveLength(ITEM_EVENT_LIST_LIMIT);
+      expect(instants).toContain(dayBefore);
+      expect(instants).toContain(dayAfter);
+      expect(remaining.some((event) => onOldestDay(event.tendedAt))).toBe(false);
+
+      const repeated = await removeDay(item.id, OLDEST_DAY, sessionId);
+      expect(repeated.status).toBe(200);
+      expect(await repeated.json()).toMatchObject({ deletedEvents: 0 });
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("clears last tended when the only day is removed", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const item = await createLoggedItem(userId, [`${OLDEST_DAY}T10:00:00.000Z`]);
+
+      const response = await removeDay(item.id, OLDEST_DAY, sessionId);
+      expect(await response.json()).toMatchObject({
+        item: { lastTendedAt: null },
+        deletedEvents: 1,
+      });
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("keeps every event when the removal fails partway", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId } = await registerTestUser();
+
+    try {
+      const item = await createLoggedItem(userId, [
+        "2026-05-01T08:00:00.000Z",
+        "2026-05-01T10:00:00.000Z",
+        ...laterDays(2),
+      ]);
+      const eventsBefore = await getEventsForItem(getDb(), userId, item.id);
+      const itemBefore = await getItemForUser(getDb(), userId, item.id);
+
+      await expect(
+        deleteItemEventsOnDayForUser(databaseFailingOnUpdate(), userId, item.id, onOldestDay),
+      ).rejects.toThrow("Update failed");
+
+      expect(await getEventsForItem(getDb(), userId, item.id)).toEqual(eventsBefore);
+      expect(await getItemForUser(getDb(), userId, item.id)).toEqual(itemBefore);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("rejects impossible dates and items the user cannot open", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const owner = await registerTestUser();
+    const stranger = await registerTestUser();
+
+    try {
+      const item = await createLoggedItem(owner.userId, [`${OLDEST_DAY}T10:00:00.000Z`]);
+
+      expect((await removeDay(item.id, "2026-02-30", owner.sessionId)).status).toBe(400);
+      expect((await removeDay(item.id, OLDEST_DAY, stranger.sessionId)).status).toBe(404);
+
+      const malformed = await removeDay("not-a-uuid", OLDEST_DAY, owner.sessionId);
+      expect(malformed.status).toBe(404);
+      expect(await malformed.json()).toEqual({ error: "Item not found" });
+
+      expect(await getEventsForItem(getDb(), owner.userId, item.id)).toHaveLength(1);
+    } finally {
+      await deleteItemsForUser(getDb(), owner.userId);
+      await deleteUserByEmail(getDb(), owner.email);
+      await deleteUserByEmail(getDb(), stranger.email);
     }
   });
 });

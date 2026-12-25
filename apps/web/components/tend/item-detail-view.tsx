@@ -451,6 +451,7 @@ export function ItemDetailView({
                   <TendEventRow
                     key={event.id}
                     event={event}
+                    timeZone={timeZone}
                     onUpdate={handleEventUpdate}
                     onDelete={handleEventDelete}
                   />

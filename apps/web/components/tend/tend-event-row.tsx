@@ -13,14 +13,15 @@ import { useState } from "react";
 
 interface TendEventRowProps {
   event: TendEventResponse;
+  timeZone: string;
   onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 
-export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
+export function TendEventRow({ event, timeZone, onUpdate, onDelete }: TendEventRowProps) {
   const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt));
+  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt, timeZone));
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
     setError(null);
 
     try {
-      await onUpdate(event.id, dateInputToIso(dateValue));
+      await onUpdate(event.id, dateInputToIso(dateValue, timeZone));
       setEditing(false);
     } catch {
       setError(t("errors.activity.update"));
@@ -59,8 +60,12 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
     }
   }
 
+  function handleEdit() {
+    setDateValue(isoToDateInputValue(event.tendedAt, timeZone));
+    setEditing(true);
+  }
+
   function handleCancel() {
-    setDateValue(isoToDateInputValue(event.tendedAt));
     setEditing(false);
     setError(null);
   }
@@ -101,7 +106,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
       ) : (
         <div className="flex items-center justify-between gap-3">
           <time className="text-sm text-foreground" dateTime={event.tendedAt}>
-            {formatEventDate(event.tendedAt, locale)}
+            {formatEventDate(event.tendedAt, locale, timeZone)}
           </time>
 
           <div className="flex items-center ">
@@ -109,7 +114,7 @@ export function TendEventRow({ event, onUpdate, onDelete }: TendEventRowProps) {
               type="button"
               size="icon"
               variant="ghost"
-              onClick={() => setEditing(true)}
+              onClick={handleEdit}
               disabled={deleting}
               aria-label={t("activity.event.edit")}
             >

@@ -35,6 +35,8 @@ Tests live in a dedicated `tests/` folder within each package — not next to so
 | `@tend/domain` | `packages/domain/tests/` | — |
 | `@tend/db` | `packages/db/tests/` | — |
 
+Web tests that need a DOM go in `apps/web/tests/dom/`. They run in their own process because Radix checks for a DOM when it is first imported.
+
 Run from the repo root with `bun run test`, or per package with `bun test` from that package directory.
 
 ## Agents Must

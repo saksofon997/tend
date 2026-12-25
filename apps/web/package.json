@@ -7,7 +7,7 @@
     "dev:clean": "rm -rf .next && next dev --hostname 0.0.0.0 --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "test": "bun --env-file=../../.env test tests/unit && bun --env-file=../../.env test tests/integration"
+    "test": "bun --env-file=../../.env test tests/unit && bun --env-file=../../.env test tests/dom && bun --env-file=../../.env test tests/integration"
   },
   "dependencies": {
     "@lucia-auth/adapter-drizzle": "^1.1.0",
@@ -37,6 +37,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
     "@types/bcryptjs": "^3.0.0",
     "@types/bun": "^1.3.14",
     "@types/node": "^22.15.30",

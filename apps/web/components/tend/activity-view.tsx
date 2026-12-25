@@ -23,17 +23,19 @@ import { useEffect, useRef, useState } from "react";
 interface ActivityViewProps {
   user: { displayName: string };
   initialEvents: ActivityEntryResponse[];
+  initialTimeZone: string;
 }
 
-export function ActivityView({ user, initialEvents }: ActivityViewProps) {
+export function ActivityView({ user, initialEvents, initialTimeZone }: ActivityViewProps) {
   const router = useRouter();
   const { locale, t } = useI18n();
   const [filters, setFilters] = useState<ActivitySearchFilters>(EMPTY_ACTIVITY_SEARCH_FILTERS);
   const [events, setEvents] = useState(initialEvents);
+  const [timeZone, setTimeZone] = useState(initialTimeZone);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const skipInitialFetch = useRef(true);
-  const weekGroups = groupActivityEntriesByWeek(events, new Date(), locale);
+  const weekGroups = groupActivityEntriesByWeek(events, timeZone, new Date(), locale);
   const filtersActive = hasActivitySearchFilters(filters);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
 
     if (!hasActivitySearchFilters(filters)) {
       setEvents(initialEvents);
+      setTimeZone(initialTimeZone);
       setError(null);
     }
 
@@ -66,8 +69,12 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
           throw new Error(fallback);
         }
 
-        const body = (await response.json()) as { events: ActivityEntryResponse[] };
+        const body = (await response.json()) as {
+          events: ActivityEntryResponse[];
+          timezone: string;
+        };
         setEvents(body.events);
+        setTimeZone(body.timezone);
       } catch (loadError) {
         if (isAbortError(loadError)) {
           return;
@@ -85,7 +92,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [filters, initialEvents, t]);
+  }, [filters, initialEvents, initialTimeZone, t]);
 
   async function handleEventUpdate(eventId: string, tendedAt: string) {
     setError(null);
@@ -130,7 +137,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
     <AppShell user={user} activePath="/history">
       <PageHeader title={t("activity.title")} subtitle={t("activity.subtitle")} />
 
-      <ActivityFilters value={filters} onChange={setFilters} />
+      <ActivityFilters value={filters} timeZone={timeZone} onChange={setFilters} />
 
       {error ? (
         <Alert variant="error" className="mb-6">
@@ -164,6 +171,7 @@ export function ActivityView({ user, initialEvents }: ActivityViewProps) {
                     <ActivityListItem
                       key={entry.id}
                       entry={entry}
+                      timeZone={timeZone}
                       onUpdate={handleEventUpdate}
                       onDelete={handleEventDelete}
                     />

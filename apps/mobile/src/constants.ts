@@ -1,4 +1,4 @@
-import type { LifeArea } from "@tend/domain";
+import { type LifeArea, calendarDateString, zonedCalendarDayNoon } from "@tend/domain";
 
 export const ITEM_NAME_MAX_LENGTH = 200;
 export const RHYTHM_MIN_DAYS = 1;
@@ -69,14 +69,19 @@ export function todayDateInputValue(from = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function dateInputToIso(dateValue: string) {
+/** Pass the account timezone so the saved instant reads as the picked day there. */
+export function dateInputToIso(dateValue: string, timeZone?: string) {
+  if (timeZone) {
+    return zonedCalendarDayNoon(dateValue, timeZone).toISOString();
+  }
+
   return `${dateValue}T12:00:00.000Z`;
 }
 
-export function isoToDateInputValue(iso: string | null | undefined) {
+export function isoToDateInputValue(iso: string | null | undefined, timeZone?: string) {
   if (!iso) {
     return todayDateInputValue();
   }
 
-  return todayDateInputValue(new Date(iso));
+  return calendarDateString(new Date(iso), timeZone);
 }

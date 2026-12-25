@@ -9,9 +9,11 @@ function parseDateValue(value: string | Date) {
     return value;
   }
 
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (/^\d{4,}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-").map(Number);
-    return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+    const date = new Date(0);
+    date.setFullYear(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+    return date;
   }
 
   return new Date(value);

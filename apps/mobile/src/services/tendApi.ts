@@ -210,7 +210,7 @@ export class TendApi {
   }
 
   async listActivity(limitOrOptions?: number | ActivityListParams) {
-    return this.request<{ events: ActivityEntryResponse[] }>(
+    return this.request<{ events: ActivityEntryResponse[]; timezone?: string }>(
       `/api/v1/activity${buildActivityListQuery(limitOrOptions)}`,
     );
   }

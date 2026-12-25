@@ -44,5 +44,6 @@ export async function GET(request: Request) {
 
   return jsonData({
     events: rows.map(serializeActivityEntry),
+    timezone: timeZone,
   });
 }

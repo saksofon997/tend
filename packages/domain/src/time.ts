@@ -56,6 +56,21 @@ export function shiftCalendarDate(value: string, days: number): string {
   );
 }
 
+/** Sunday on or before the day `date` falls on in `timeZone`. */
+export function calendarWeekStart(date: Date, timeZone: string): string {
+  const { year, month, day } = zonedParts(date, timeZone);
+  // Date.UTC reads years 0-99 as 1900-1999, and stored events may hold any year.
+  const weekStart = new Date(0);
+  weekStart.setUTCFullYear(year, month - 1, day);
+  weekStart.setUTCDate(day - weekStart.getUTCDay());
+
+  return formatCalendarDate(
+    weekStart.getUTCFullYear(),
+    weekStart.getUTCMonth() + 1,
+    weekStart.getUTCDate(),
+  );
+}
+
 export function calendarDatesInclusive(from: string, to: string): string[] {
   if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) {
     return [];

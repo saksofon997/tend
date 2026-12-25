@@ -753,7 +753,7 @@ interface EmptyStateProps {
 
 **File:** `components/tend/check-in-view.tsx`
 
-**Purpose:** Authenticated Check In page showing calm tending patterns derived from active items and recent tended events. It uses the shared `buildCheckInSummary` domain helper, not a separate analytics model.
+**Purpose:** Authenticated Check In page showing calm tending patterns derived from active items and every tended event in the selected period. It uses the shared `summarizeCheckInTallies` domain helper, not a separate analytics model.
 
 **Anatomy:**
 ```

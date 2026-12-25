@@ -40,7 +40,8 @@ Return a Check In summary for the selected period.
 
 **Notes**
 
-- History fields respect `period`. `attentionCounts`, `activeItemCount`, and `sharedItemCount` describe the present.
+- History fields cover every tend in `period`, however long the history. The response size does not grow with it.
+- `attentionCounts`, `activeItemCount`, and `sharedItemCount` describe the present.
 - Counts are awareness, not scores. Clients must not present them as streaks.
 - Extra query fields are ignored so older clients keep working.
 

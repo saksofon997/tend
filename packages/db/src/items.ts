@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
 import { type ActivityEventFilter, activityEventFilterConditions } from "./activity-filters";
 import type { Database, DbClient } from "./client";
 import { tendEvents, tendItems } from "./schema";
@@ -247,6 +247,51 @@ export async function listRecentEventsForUser(
     .where(and(userItemsFilter(userId), ...filterConditions))
     .orderBy(desc(tendEvents.tendedAt))
     .limit(limit);
+}
+
+export interface TendItemTally {
+  itemId: string;
+  itemName: string;
+  count: number;
+}
+
+export interface TendTimeTally {
+  tendedAt: Date;
+  count: number;
+}
+
+/** Tend counts per item over the whole period, most recently tended item first. */
+export async function tallyTendsByItemForUser(
+  database: Database,
+  userId: string,
+  from?: Date,
+): Promise<TendItemTally[]> {
+  return database
+    .select({ itemId: tendItems.id, itemName: tendItems.name, count: count() })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(and(userItemsFilter(userId), ...activityEventFilterConditions({ from })))
+    .groupBy(tendItems.id)
+    .orderBy(desc(max(tendEvents.tendedAt)));
+}
+
+/**
+ * Tend counts per quarter hour over the whole period. Time zone offsets are multiples of 15 minutes,
+ * so callers can place each tally on a local day without Postgres having to know the zone's name.
+ */
+export async function tallyTendsByQuarterHourForUser(
+  database: Database,
+  userId: string,
+  from?: Date,
+): Promise<TendTimeTally[]> {
+  const quarterHour = sql<Date>`date_bin('15 minutes', ${tendEvents.tendedAt}, 'epoch'::timestamptz)`;
+
+  return database
+    .select({ tendedAt: quarterHour.mapWith(tendEvents.tendedAt), count: count() })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(and(userItemsFilter(userId), ...activityEventFilterConditions({ from })))
+    .groupBy(quarterHour);
 }
 
 export const ITEM_EVENT_LIST_LIMIT = 20;

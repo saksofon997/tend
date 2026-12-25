@@ -55,6 +55,7 @@ import { ActivitySkeleton, CheckInSkeleton, HomeItemsSkeleton } from "@component
 import { StatRow } from "@components/stat-row";
 import { TimeZonePicker } from "@components/time-zone-picker";
 import { UndoToast } from "@components/undo-toast";
+import { WeekdayRhythm } from "@components/weekday-rhythm";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
 import { useHardwareBack } from "@hooks/useHardwareBack";
@@ -82,6 +83,7 @@ import type {
 import { EMPTY_ACTIVITY_FILTERS } from "@utils/activityFilters";
 import { confirmActivityRemoval } from "@utils/activityRemoval";
 import { resolveActivitySearch } from "@utils/activitySearch";
+import { LARGE_TEXT_SCALE, periodColumns } from "@utils/adaptiveLayout";
 import { isDevMode } from "@utils/devMode";
 import { resolveEditDismissal } from "@utils/editDismissal";
 import {
@@ -2157,6 +2159,13 @@ function CheckInScreen({
   memory: CheckInMemory;
   onOpenActivity: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale >= LARGE_TEXT_SCALE;
+  const columns = periodColumns(
+    CHECK_IN_PERIODS.map((entry) => t(CHECK_IN_PERIOD_LABELS[entry])),
+    width - spacing.lg * 2,
+    fontScale,
+  );
   const {
     error,
     loading,
@@ -2177,8 +2186,8 @@ function CheckInScreen({
       scrollHandlers={scrollHandlers}
     >
       <View style={styles.pageHeader}>
-        <View style={styles.pageHeaderRow}>
-          <View style={styles.pageHeaderText}>
+        <View style={largeText ? styles.pageHeaderStacked : styles.pageHeaderRow}>
+          <View style={largeText ? null : styles.pageHeaderText}>
             <Text style={styles.pageTitle}>{t("checkIn.title")}</Text>
             <Text style={styles.pageSubtitle}>{t("checkIn.subtitle")}</Text>
           </View>
@@ -2193,7 +2202,7 @@ function CheckInScreen({
       <View
         accessibilityRole="tablist"
         accessibilityLabel={t("checkIn.period.label")}
-        style={styles.periodRow}
+        style={[styles.periodRow, columns < CHECK_IN_PERIODS.length ? styles.periodWrap : null]}
       >
         {CHECK_IN_PERIODS.map((entry) => {
           const selected = entry === period;
@@ -2302,27 +2311,7 @@ function CheckInSummaryContent({ summary }: { summary: CheckInSummary }) {
 
       <View style={styles.checkInCard}>
         <Text style={styles.cardTitle}>{t("checkIn.weekday.title")}</Text>
-        <View style={styles.weekdayGrid} accessibilityLabel={t("checkIn.weekday.label")}>
-          {weekOrder(summary.weekdayCounts, getLocale()).map((entry) => (
-            <View key={entry.weekday} style={styles.weekdayCell}>
-              <View
-                style={[styles.weekdayCount, entry.count > 0 ? styles.weekdayCountActive : null]}
-              >
-                <Text
-                  style={[
-                    styles.weekdayCountText,
-                    entry.count > 0 ? styles.weekdayCountTextActive : null,
-                  ]}
-                >
-                  {entry.count}
-                </Text>
-              </View>
-              <Text style={styles.weekdayLabel} numberOfLines={1}>
-                {t(WEEKDAYS[entry.weekday]).slice(0, 3)}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <WeekdayRhythm counts={summary.weekdayCounts} />
         {summary.totalTends === 0 ? (
           <Text style={styles.metaText}>{t("checkIn.weekday.empty")}</Text>
         ) : null}
@@ -3435,6 +3424,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     justifyContent: "space-between",
   },
+  pageHeaderStacked: {
+    alignItems: "flex-start",
+    gap: spacing.md,
+  },
   pageHeaderText: {
     flex: 1,
     minWidth: 0,
@@ -3806,6 +3799,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 44,
   },
+  periodWrap: {
+    flexWrap: "wrap",
+  },
+  periodChipHalf: {
+    flexBasis: "40%",
+    paddingVertical: spacing.sm,
+  },
+  periodChipFull: {
+    flexBasis: "100%",
+    paddingVertical: spacing.sm,
+  },
   periodChipSelected: {
     backgroundColor: colors.primaryMuted,
     borderColor: colors.sage,
@@ -3814,6 +3818,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
     fontSize: 12,
+    textAlign: "center",
   },
   periodChipTextSelected: {
     color: colors.primaryPressed,
@@ -3836,44 +3841,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 18,
-  },
-  weekdayGrid: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    marginTop: spacing.md,
-  },
-  weekdayCell: {
-    alignItems: "center",
-    flex: 1,
-    minWidth: 0,
-  },
-  weekdayCount: {
-    alignItems: "center",
-    backgroundColor: colors.muted,
-    borderColor: colors.border,
-    ...thoughtRadius,
-    borderWidth: 1,
-    height: 42,
-    justifyContent: "center",
-    width: "100%",
-  },
-  weekdayCountActive: {
-    backgroundColor: colors.freshBg,
-    borderColor: colors.fresh,
-  },
-  weekdayCountText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 14,
-  },
-  weekdayCountTextActive: {
-    color: colors.fresh,
-  },
-  weekdayLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11,
-    marginTop: spacing.xs,
   },
   attentionStatsRow: {
     gap: spacing.sm,

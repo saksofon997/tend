@@ -332,7 +332,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
 
           <View style={styles.weekRow}>
             {weekOrder(WEEKDAYS, getLocale()).map((key) => (
-              <Text key={key} style={styles.weekday}>
+              <Text key={key} accessibilityLabel={t(key)} style={styles.weekday}>
                 {t(key).slice(0, 2)}
               </Text>
             ))}
@@ -556,9 +556,10 @@ const styles = StyleSheet.create({
     width: 44,
   },
   monthLabel: {
+    flex: 1,
+    textAlign: "center",
     color: colors.text,
     flexShrink: 1,
-    textAlign: "center",
     fontFamily: fonts.display,
     fontSize: 18,
     textTransform: "capitalize",

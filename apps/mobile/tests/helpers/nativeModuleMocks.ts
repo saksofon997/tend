@@ -13,6 +13,7 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const windowState = { width: 360, height: 640, fontScale: 1 };
 export const focusEvents: Array<[unknown, string]> = [];
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
@@ -57,7 +58,7 @@ mock.module("react-native", () => ({
   Text: "Text",
   TextInput: "TextInput",
   View: "View",
-  useWindowDimensions: () => ({ width: 360, height: 640 }),
+  useWindowDimensions: () => windowState,
 }));
 
 mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));

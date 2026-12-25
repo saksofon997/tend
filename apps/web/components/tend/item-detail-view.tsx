@@ -361,6 +361,7 @@ export function ItemDetailView({
           <div className="flex flex-wrap gap-2">
             <MarkTendedButton
               itemId={item.id}
+              itemName={item.name}
               onTend={(itemId) => logTend(itemId)}
               className="min-h-11 grow-[3]"
             />

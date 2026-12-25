@@ -562,6 +562,7 @@ Collapsible group on home: display title, count pill, cards. Renders nothing whe
 ```tsx
 interface MarkTendedButtonProps {
   itemId: string;
+  itemName?: string;
   onTend: (id: string) => Promise<boolean | undefined>; // false: it did not save
   size?: "sm" | "default" | "lg";
   className?: string;

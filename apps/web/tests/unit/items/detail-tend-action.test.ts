@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { runDetailTendAction } from "@/lib/items/detail-tend-action";
 
 const itemId = "item-1";
-const tendedAt = "2026-06-14T12:00:00.000Z";
+const tendedOn = "2026-06-14";
 
 afterEach(() => mock.restore());
 
@@ -15,7 +15,7 @@ describe("item detail tend action", () => {
     const setPending = mock((_pending: boolean) => {});
     const addDay = () =>
       runDetailTendAction({
-        action: { type: "save", tendedAt },
+        action: { type: "save", tendedOn },
         itemId,
         refreshDetail,
         setPending,
@@ -29,7 +29,7 @@ describe("item detail tend action", () => {
     expect(request).toHaveBeenLastCalledWith(`/api/v1/items/${itemId}/tend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tendedAt }),
+      body: JSON.stringify({ tendedOn }),
     });
   });
 
@@ -40,7 +40,7 @@ describe("item detail tend action", () => {
 
     expect(
       await runDetailTendAction({
-        action: { type: "save", tendedAt },
+        action: { type: "save", tendedOn },
         itemId,
         refreshDetail,
         setPending,
@@ -58,7 +58,7 @@ describe("item detail tend action", () => {
     const setPending = mock((_pending: boolean) => {});
     const options = { itemId, refreshDetail, setPending };
 
-    expect(await runDetailTendAction({ ...options, action: { type: "save", tendedAt } })).toBe(
+    expect(await runDetailTendAction({ ...options, action: { type: "save", tendedOn } })).toBe(
       "refreshFailed",
     );
     expect(setPending.mock.calls).toEqual([[true], [false]]);

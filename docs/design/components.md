@@ -832,9 +832,10 @@ Quiet look-up bar on `/history`: tend name, must/want type, and an inclusive dat
 
 ```tsx
 interface ActivityListItemProps {
-  itemName: string;
-  tendedAt: Date | string;
-  onEdit?: () => void;
+  timeZone: string; // account time zone, used to show the day
+  entry: ActivityEntryResponse;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
+  onDelete: (eventId: string) => Promise<void>;
 }
 ```
 
@@ -902,6 +903,7 @@ Calendar-styled date control. Shows a formatted date (or placeholder) with a cal
 
 ```tsx
 interface ItemFormProps {
+  timeZone: string; // account time zone, used for today's date
   initial?: Partial<ItemFormValues>;
   onSubmit: (values: ItemFormValues) => Promise<void>;
   onCancel?: () => void;
@@ -914,6 +916,7 @@ interface ItemFormValues {
   rhythmDays: number;
   lifeArea: LifeArea | null;
   lastTendedDate: string; // YYYY-MM-DD input value
+  chosenTendedDate?: string; // only set when a day was picked
   sharedWithEmail: string;
 }
 ```
@@ -962,8 +965,9 @@ Month grid for one tend. Marks days that were tended. The week starts on Sunday 
 
 ```tsx
 interface TendEventRowProps {
+  timeZone: string; // account time zone, used to show the day
   event: TendEventResponse;
-  onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 ```

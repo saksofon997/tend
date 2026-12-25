@@ -2,7 +2,6 @@ import { describe, expect, it, mock, spyOn } from "bun:test";
 import type { ItemFormValues } from "@/components/forms/item-form";
 import { sr } from "@/lib/i18n/dictionaries";
 import { submitItem } from "@/lib/items/submit-item";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 
 const draft: ItemFormValues = {
   name: " Water plants ",
@@ -10,6 +9,7 @@ const draft: ItemFormValues = {
   rhythmDays: 5,
   lifeArea: "household",
   lastTendedDate: "2026-12-20",
+  chosenTendedDate: "2026-12-20",
   sharedWithEmail: " friend@example.com ",
 };
 
@@ -63,7 +63,7 @@ describe.each([
         type: draft.type,
         rhythmDays: draft.rhythmDays,
         lifeArea: draft.lifeArea,
-        lastTendedAt: dateInputToIso(draft.lastTendedDate),
+        lastTendedOn: draft.chosenTendedDate,
         sharedWithEmail: draft.sharedWithEmail.trim(),
       });
     } finally {

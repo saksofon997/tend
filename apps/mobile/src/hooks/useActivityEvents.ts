@@ -1,6 +1,7 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
+import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
@@ -56,8 +57,8 @@ export function createActivityLoader({
       setEvents((current) => current.filter((event) => event.id !== eventId));
       await reload();
     },
-    async updateEvent(api: Pick<TendApi, "updateActivity">, eventId: string, tendedAt: string) {
-      const body = await api.updateActivity(eventId, tendedAt);
+    async updateEvent(api: Pick<TendApi, "updateActivity">, eventId: string, tendedOn: string) {
+      const body = await api.updateActivity(eventId, tendedOn);
       const updatedEvent: ActivityEntryResponse = {
         id: body.event.id,
         itemId: body.event.itemId,
@@ -72,7 +73,12 @@ export function createActivityLoader({
   };
 }
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
+export function useActivityEvents(
+  api: TendApi,
+  filters: ActivityListParams,
+  enabled: boolean,
+  timeZone: string,
+) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
   const [loadedFilters, setLoadedFilters] = useState<ActivityListParams | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,12 +107,15 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
   );
 
   const updateActivity = useCallback(
-    (eventId: string, tendedAt: string) => loader.updateEvent(api, eventId, tendedAt),
+    (eventId: string, tendedOn: string) => loader.updateEvent(api, eventId, tendedOn),
     [loader, api],
   );
 
   const visibleEvents = enabled ? events : [];
-  const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
+  const groups = useMemo(
+    () => groupEventsByWeek(visibleEvents, timeZone),
+    [visibleEvents, timeZone],
+  );
 
   return {
     deleteActivity,
@@ -128,14 +137,17 @@ export function replaceActivityEvent(
     .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime());
 }
 
-function groupEventsByWeek(events: ActivityEntryResponse[]) {
+export function groupEventsByWeek(
+  events: ActivityEntryResponse[],
+  timeZone: string,
+  now = new Date(),
+) {
+  const today = calendarDateString(now, timeZone);
   const groups = new Map<string, ActivityEntryResponse[]>();
 
   for (const event of events) {
-    const date = new Date(event.tendedAt);
-    const start = new Date(date);
-    start.setDate(date.getDate() - date.getDay());
-    const label = weekLabel(start);
+    const start = calendarWeekStart(calendarDateString(new Date(event.tendedAt), timeZone));
+    const label = weekLabel(start, today);
     groups.set(label, [...(groups.get(label) ?? []), event]);
   }
 
@@ -145,21 +157,16 @@ function groupEventsByWeek(events: ActivityEntryResponse[]) {
   }));
 }
 
-function weekLabel(start: Date) {
-  const today = new Date();
-  const currentWeekStart = new Date(today);
-  currentWeekStart.setDate(today.getDate() - today.getDay());
+function weekLabel(start: string, today: string) {
+  const currentWeekStart = calendarWeekStart(today);
 
-  if (start.toDateString() === currentWeekStart.toDateString()) {
+  if (start === currentWeekStart) {
     return t("activity.group.thisWeek");
   }
 
-  const previousWeekStart = new Date(currentWeekStart);
-  previousWeekStart.setDate(currentWeekStart.getDate() - 7);
-
-  if (start.toDateString() === previousWeekStart.toDateString()) {
+  if (start === shiftCalendarDate(currentWeekStart, -7)) {
     return t("activity.group.lastWeek");
   }
 
-  return t("activity.group.weekOf", { date: formatDateInSentence(start.toISOString()) });
+  return t("activity.group.weekOf", { date: formatDateInSentence(start) });
 }

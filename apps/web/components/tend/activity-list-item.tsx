@@ -5,33 +5,42 @@ import { FormField } from "@/components/forms/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
-import { formatEventDate } from "@/lib/design/relative-time";
+import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
-import { dateInputToIso, isoToDateInputValue } from "@/lib/onboarding/constants";
+import { isoToDateInputValue, todayDateInputValue } from "@/lib/onboarding/constants";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 interface ActivityListItemProps {
+  timeZone: string;
   entry: ActivityEntryResponse;
-  onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 
-export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItemProps) {
+export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: ActivityListItemProps) {
   const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(entry.tendedAt));
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const tendedDate = isoToDateInputValue(entry.tendedAt, timeZone);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleEdit() {
+    setChosenDate(null);
+    setEditing(true);
+  }
 
   async function handleSave() {
     setSaving(true);
     setError(null);
 
     try {
-      await onUpdate(entry.id, dateInputToIso(dateValue));
+      if (chosenDate) {
+        await onUpdate(entry.id, chosenDate);
+      }
       setEditing(false);
     } catch {
       setError(t("errors.activity.update"));
@@ -61,7 +70,6 @@ export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItem
   }
 
   function handleCancel() {
-    setDateValue(isoToDateInputValue(entry.tendedAt));
     setEditing(false);
     setError(null);
   }
@@ -75,8 +83,9 @@ export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItem
           <FormField id={`activity-date-${entry.id}`} label={t("activity.event.tendedOn")}>
             <DatePickerField
               id={`activity-date-${entry.id}`}
-              value={dateValue}
-              onChange={setDateValue}
+              value={chosenDate ?? tendedDate}
+              onChange={setChosenDate}
+              max={todayDateInputValue(timeZone)}
             />
           </FormField>
 
@@ -114,7 +123,7 @@ export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItem
               {t(entry.itemType === "must" ? "type.must" : "type.want")}
             </p>
             <time className="mt-0.5 block text-sm text-muted-foreground" dateTime={entry.tendedAt}>
-              {formatEventDate(entry.tendedAt, locale)}
+              {formatDatePickerLabel(tendedDate, locale)}
             </time>
           </div>
 
@@ -123,7 +132,7 @@ export function ActivityListItem({ entry, onUpdate, onDelete }: ActivityListItem
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setEditing(true)}
+              onClick={handleEdit}
               disabled={deleting}
               aria-label={t("activity.event.editForItem", { name: entry.itemName })}
             >

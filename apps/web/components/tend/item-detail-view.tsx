@@ -27,12 +27,7 @@ import type {
 } from "@/lib/items/serialize";
 import { submitItem } from "@/lib/items/submit-item";
 import { cn } from "@/lib/utils";
-import {
-  calendarDateParts,
-  calendarDateString,
-  serbianDayForms,
-  zonedCalendarDayNoon,
-} from "@tend/domain";
+import { calendarDateParts, calendarDateString, serbianDayForms } from "@tend/domain";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -171,11 +166,11 @@ export function ItemDetailView({
     router.refresh();
   }
 
-  async function handleEventUpdate(eventId: string, tendedAt: string) {
+  async function handleEventUpdate(eventId: string, tendedOn: string) {
     const response = await fetch(`/api/v1/activity/${eventId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tendedAt }),
+      body: JSON.stringify({ tendedOn }),
     });
 
     if (!response.ok) {
@@ -200,13 +195,7 @@ export function ItemDetailView({
   const selectedDayTended = tendedDates.has(selectedDate);
 
   async function handleAddSelectedDay() {
-    await handleTendAction({
-      type: "save",
-      tendedAt:
-        selectedDate === today
-          ? undefined
-          : zonedCalendarDayNoon(selectedDate, timeZone).toISOString(),
-    });
+    await handleTendAction({ type: "save", tendedOn: selectedDate });
   }
 
   async function handleRemoveSelectedDay() {
@@ -264,6 +253,7 @@ export function ItemDetailView({
         ) : null}
         <Card className="p-4 sm:p-6">
           <ItemForm
+            timeZone={timeZone}
             initial={{
               name: item.name,
               type: item.type,
@@ -464,6 +454,7 @@ export function ItemDetailView({
                   <TendEventRow
                     key={event.id}
                     event={event}
+                    timeZone={timeZone}
                     onUpdate={handleEventUpdate}
                     onDelete={handleEventDelete}
                   />

@@ -21,6 +21,7 @@ import { AccessibilityInfo, BackHandler, StyleSheet, Text, TextInput, View } fro
 interface ActivityFiltersProps {
   values: ActivityFilterValues;
   onChange: (values: ActivityFilterValues) => void;
+  today?: string;
 }
 
 const TYPE_OPTIONS = [
@@ -39,7 +40,7 @@ function criterionLabel(values: ActivityFilterValues, criterion: ActivityCriteri
   });
 }
 
-export function ActivityFilters({ values, onChange }: ActivityFiltersProps) {
+export function ActivityFilters({ values, onChange, today }: ActivityFiltersProps) {
   const [expanded, setExpanded] = useState(false);
   const toggleRef = useRef<View>(null);
   const criteria = activeCriteria(values);
@@ -148,6 +149,7 @@ export function ActivityFilters({ values, onChange }: ActivityFiltersProps) {
             <FormField key={bound} label={t(`activity.search.${bound}`)}>
               <DatePickerField
                 value={values[bound]}
+                maxDate={today}
                 onChange={(date) => onChange({ ...values, [bound]: date })}
                 placeholder={t("activity.search.anyDate")}
                 accessibilityLabel={t(`activity.search.${bound}`)}

@@ -36,6 +36,7 @@ Create a tend item. If `lastTendedAt` is omitted, it defaults to now and an init
 | rhythmDays | integer | yes | Target rhythm in days (1–365) |
 | lifeArea | string | no | Life area enum value |
 | lastTendedAt | ISO datetime | no | Defaults to now |
+| lastTendedOn | `YYYY-MM-DD` | no | Last tended calendar day, read in the user's saved timezone. Today is stored as now. Wins over `lastTendedAt` |
 | sharedWithEmail | email \| null | no | Existing Tend user's email to share the item with |
 
 **Responses**
@@ -89,6 +90,7 @@ The returned item includes `canDelete`, which is `true` only when the signed-in 
 | rhythmDays | integer | no | Target rhythm in days |
 | lifeArea | string \| null | no | Life area |
 | lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. `null` does not erase history or mark the item never tended: it resets `lastTendedAt` to the newest event, or to `null` when the item has no events. The returned `lastTendedAt` is the newest event. |
+| lastTendedOn | `YYYY-MM-DD` | no | Same correction as a calendar day in the user's saved timezone. Wins over `lastTendedAt` |
 | archived | boolean | no | `true` archives; `false` restores |
 | sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing |
 
@@ -131,6 +133,7 @@ Mark an item as tended. Appends a tend event. `lastTendedAt` becomes the later o
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | tendedAt | ISO datetime | no | Defaults to now |
+| tendedOn | `YYYY-MM-DD` | no | Tended calendar day, read in the user's saved timezone. Today is stored as now. Wins over `tendedAt` |
 
 **Responses**
 

@@ -11,14 +11,26 @@ export interface ItemFormValues {
   sharedWithEmail: string;
 }
 
+/** `lastTendedDate` stays empty until a day is chosen; `withLastTendedDate` fills it in. */
 export function itemFormValuesFromItem(item: ItemResponse): ItemFormValues {
   return {
     name: item.name,
     type: item.type,
     rhythmDays: item.rhythmDays,
     lifeArea: item.lifeArea,
-    lastTendedDate: isoToDateInputValue(item.lastTendedAt),
+    lastTendedDate: "",
     sharedWithEmail: item.sharedWith?.email ?? "",
+  };
+}
+
+export function withLastTendedDate(
+  values: ItemFormValues,
+  lastTendedAt: string | null,
+  timeZone: string,
+): ItemFormValues {
+  return {
+    ...values,
+    lastTendedDate: values.lastTendedDate || isoToDateInputValue(lastTendedAt, timeZone),
   };
 }
 

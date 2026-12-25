@@ -1,4 +1,4 @@
-import { ITEM_NAME_MAX_LENGTH, isPresetRhythm, todayDateInputValue } from "@/constants";
+import { ITEM_NAME_MAX_LENGTH, isPresetRhythm } from "@/constants";
 import { colors, fonts, radius, spacing } from "@/theme";
 import { DatePickerField } from "@components/date-picker-field";
 import { FormField, formInputStyles } from "@components/form-field";
@@ -7,6 +7,7 @@ import { PrimaryButton } from "@components/primary-button";
 import { RhythmPicker } from "@components/rhythm-picker";
 import { TypeSelector } from "@components/type-selector";
 import { t } from "@i18n";
+import { calendarDateString } from "@tend/domain";
 import { getItemFormErrorFeedback, getItemFormOptionsSummary } from "@utils/itemFormFeedback";
 import type { ItemFormValues } from "@utils/itemFormValidation";
 import { prepareItemFormSubmission } from "@utils/itemFormValidation";
@@ -23,6 +24,7 @@ import {
 } from "react-native";
 
 interface ItemFormProps {
+  timeZone: string;
   values: ItemFormValues;
   onChange: (patch: Partial<ItemFormValues>) => void;
   onSubmit: (values: ItemFormValues) => void | Promise<void>;
@@ -36,6 +38,7 @@ interface ItemFormProps {
 }
 
 export function ItemForm({
+  timeZone,
   values,
   onChange,
   onSubmit,
@@ -46,7 +49,7 @@ export function ItemForm({
   onRevealError,
   foldOptional = false,
 }: ItemFormProps) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
+  const todayDate = calendarDateString(new Date(), timeZone);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [customRhythmDraft, setCustomRhythmDraft] = useState(() =>

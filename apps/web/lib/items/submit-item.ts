@@ -1,5 +1,4 @@
 import type { ItemFormValues } from "@/components/forms/item-form";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 
 interface ItemSubmissionFeedback {
   setSubmitting: (submitting: boolean) => void;
@@ -25,7 +24,7 @@ export async function submitItem(
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
+        lastTendedOn: values.chosenTendedDate,
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       }),
     });

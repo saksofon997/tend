@@ -1,4 +1,4 @@
-export type DetailTendAction = { type: "save"; tendedAt?: string } | { type: "refresh" };
+export type DetailTendAction = { type: "save"; tendedOn?: string } | { type: "refresh" };
 
 export async function runDetailTendAction({
   action,
@@ -18,7 +18,7 @@ export async function runDetailTendAction({
         const response = await fetch(`/api/v1/items/${itemId}/tend`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(action.tendedAt ? { tendedAt: action.tendedAt } : {}),
+          body: JSON.stringify(action.tendedOn ? { tendedOn: action.tendedOn } : {}),
         });
         if (!response.ok) {
           return "writeFailed";

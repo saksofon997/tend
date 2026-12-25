@@ -11,13 +11,13 @@ import { SecondaryButton } from "@components/secondary-button";
 import { StatRow } from "@components/stat-row";
 import { getLocale, lifeAreaLabel, t } from "@i18n";
 import {
+  calendarDateParts,
   calendarDateString,
   firstWeekday,
   formatCalendarDate,
   serbianDayForms,
   shiftYearMonth,
   weekOrder,
-  zonedCalendarDayNoon,
 } from "@tend/domain";
 import {
   calendarDayAction,
@@ -81,9 +81,9 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     try {
       const [nextDetail, settings] = await Promise.all([api.getItem(item.id), api.getSettings()]);
       const nextTimeZone = settings.settings.timezone || "UTC";
-      const nextToday = calendarDateString(new Date(), nextTimeZone);
       setDetail(nextDetail);
       setTimeZone(nextTimeZone);
+      const nextToday = calendarDateString(new Date(), nextTimeZone);
       const previousToday = todayRef.current;
       setToday(nextToday);
       setSelectedDate((current) => (current === previousToday ? nextToday : current));
@@ -137,9 +137,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   }
 
   function addDay(date: string) {
-    const tendedAt =
-      date === today ? undefined : zonedCalendarDayNoon(date, timeZone).toISOString();
-    void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
+    void change(() => api.tendItem(currentItem.id, date), t("errors.item.mark"));
   }
 
   function confirmRemove(

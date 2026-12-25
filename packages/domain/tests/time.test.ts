@@ -1,6 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import {
+  calendarDateString,
+  calendarDatesInclusive,
   calendarDaysBetween,
+  calendarWeekStart,
+  instantForCalendarDay,
   isCalendarDate,
   isValidTimeZone,
   localDateInTimeZone,
@@ -47,6 +51,63 @@ describe("calendarDaysBetween", () => {
     expect(calendarDaysBetween(earlier, later)).toBe(1);
     expect(calendarDaysBetween(earlier, later, "Europe/Belgrade")).toBe(0);
   });
+});
+
+describe("calendarWeekStart", () => {
+  it("returns the Sunday on or before a day", () => {
+    expect(calendarWeekStart("2026-03-08")).toBe("2026-03-08");
+    expect(calendarWeekStart("2026-03-14")).toBe("2026-03-08");
+    expect(calendarWeekStart("2027-01-01")).toBe("2026-12-27");
+  });
+});
+
+describe("instantForCalendarDay", () => {
+  const now = new Date("2027-01-15T00:00:00.000Z");
+  const originalDeviceZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  afterEach(() => {
+    process.env.TZ = originalDeviceZone;
+  });
+
+  it("keeps Dec 24 on Dec 24 in Auckland", () => {
+    expect(instantForCalendarDay("2026-12-24", "Pacific/Auckland", now).toISOString()).toBe(
+      "2026-12-23T23:00:00.000Z",
+    );
+  });
+
+  it("stores today as now instead of a later noon", () => {
+    const morning = new Date("2026-12-24T14:00:00.000Z");
+    expect(instantForCalendarDay("2026-12-24", "America/Los_Angeles", morning)).toEqual(morning);
+  });
+
+  it("keeps a day the device's own calendar skipped", () => {
+    process.env.TZ = "Pacific/Apia";
+    expect(instantForCalendarDay("2011-12-30", "UTC", now).toISOString()).toBe(
+      "2011-12-30T12:00:00.000Z",
+    );
+  });
+
+  for (const deviceZone of ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"]) {
+    it(`round-trips every day of a year with the device in ${deviceZone}`, () => {
+      process.env.TZ = deviceZone;
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(deviceZone);
+
+      for (const accountZone of [
+        "Pacific/Auckland",
+        "Pacific/Kiritimati",
+        "Pacific/Pago_Pago",
+        "America/New_York",
+        "Europe/Belgrade",
+        "Australia/Lord_Howe",
+      ]) {
+        for (const day of calendarDatesInclusive("2026-01-01", "2026-12-31")) {
+          expect(
+            calendarDateString(instantForCalendarDay(day, accountZone, now), accountZone),
+          ).toBe(day);
+        }
+      }
+    });
+  }
 });
 
 describe("timezone helpers", () => {

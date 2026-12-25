@@ -31,6 +31,7 @@ Reference for exposed HTTP endpoints. Update this index and the linked resource 
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | Item create, update and tend accept a calendar day (`lastTendedOn`, `tendedOn`), as does `PATCH /api/v1/activity/:eventId`; it is read in the user's saved timezone |
 | 2026-12-25 | `GET /api/v1/items/:id` returns `regularity.tendedDayEventCounts` |
 | 2026-12-25 | Added `DELETE /api/v1/items/:id/days/:date` to remove every tend event on one calendar day |
 | 2026-12-24 | `POST /api/v1/items/:id/tend` keeps `lastTendedAt` at the latest tend time when a backdated event is logged |

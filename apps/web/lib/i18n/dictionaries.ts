@@ -653,8 +653,8 @@ export const sr = {
   "notifications.body.gettingStale": "Počinje da izlazi iz svog ritma, bez žurbe.",
   "notifications.body.must": "Označeno je kao „Mora”, pa Tend to drži vidljivim.",
   "notifications.body.needsAttention":
-    "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
-  "notifications.title": "{{name}} bi moglo da se odradi",
+    "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
+  "notifications.title": "{{name}}: dobro bi došlo malo pažnje",
   "pageError.retry": "Pokušaj ponovo",
   "pageError.title": "Nešto je pošlo naopako",
   "promo.activity.alt": "Tend istorija sa datumima posvećenosti, bez poena i nizova",

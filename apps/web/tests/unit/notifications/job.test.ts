@@ -318,8 +318,8 @@ describe("notification job", () => {
 
       expect(await pushedText()).toEqual({
         sr: {
-          title: "Posteljina bi moglo da se odradi",
-          body: "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
+          title: "Posteljina: dobro bi došlo malo pažnje",
+          body: "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
         },
         en: english,
         unknown: english,

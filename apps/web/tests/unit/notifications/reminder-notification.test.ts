@@ -325,13 +325,13 @@ describe("buildTendNotificationRequest in Serbian", () => {
   } satisfies ReminderResponse;
 
   const mustText = {
-    title: "Lekovi bi moglo da se odradi",
+    title: "Lekovi: dobro bi došlo malo pažnje",
     body: "Označeno je kao „Mora”, pa Tend to drži vidljivim.",
     itemId: "must-1",
   };
   const wantText = {
-    title: "Posteljina bi moglo da se odradi",
-    body: "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
+    title: "Posteljina: dobro bi došlo malo pažnje",
+    body: "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
     itemId: "want-1",
   };
 

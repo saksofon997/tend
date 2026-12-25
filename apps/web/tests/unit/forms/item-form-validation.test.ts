@@ -116,4 +116,20 @@ describe("validateItemForm", () => {
 
     expect(errors?.name).toBe("Unesi naziv stavke");
   });
+
+  it("accepts a blank last tended date only when it is optional", () => {
+    const values = {
+      name: "Water plants",
+      type: "want" as const,
+      rhythmDays: 7,
+      lifeArea: null,
+      lastTendedDate: "",
+      sharedWithEmail: "",
+    };
+
+    expect(validateItemForm(values, todayDate)).toEqual({
+      lastTendedDate: "Last tended date is required",
+    });
+    expect(validateItemForm(values, todayDate, "en", { lastTendedOptional: true })).toBeNull();
+  });
 });

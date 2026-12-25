@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ItemResponse } from "../../src/types";
-import { itemFormValuesFromItem } from "../../src/utils/itemFormValues";
+import { itemFormValuesFromItem, itemUpdateBody } from "../../src/utils/itemFormValues";
 
 const baseItem: ItemResponse = {
   id: "item-1",
@@ -39,9 +39,47 @@ describe("itemFormValuesFromItem", () => {
     expect(itemFormValuesFromItem(item).sharedWithEmail).toBe("mira@example.com");
   });
 
-  it("uses today when lastTendedAt is missing", () => {
+  it("leaves the date blank when nothing has been tended", () => {
     const item = { ...baseItem, lastTendedAt: null };
 
-    expect(itemFormValuesFromItem(item).lastTendedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(itemFormValuesFromItem(item).lastTendedDate).toBe("");
+  });
+});
+
+describe("itemUpdateBody", () => {
+  const opened = itemFormValuesFromItem(baseItem);
+  const openedWithoutTends = itemFormValuesFromItem({ ...baseItem, lastTendedAt: null });
+
+  it("leaves tend history out of a rename", () => {
+    expect(itemUpdateBody({ ...opened, name: " Water the plants " }, opened)).toEqual({
+      name: "Water the plants",
+      type: "want",
+      rhythmDays: 7,
+      lifeArea: "home",
+      sharedWithEmail: null,
+    });
+  });
+
+  it("does not log a tend when renaming an item without tends", () => {
+    const body = itemUpdateBody({ ...openedWithoutTends, name: "Renamed" }, openedWithoutTends);
+
+    expect(body).not.toHaveProperty("lastTendedAt");
+  });
+
+  it("does not log a tend when a picked date is cleared again", () => {
+    const picked = { ...openedWithoutTends, lastTendedDate: "2026-06-08" };
+    const body = itemUpdateBody({ ...picked, lastTendedDate: "" }, openedWithoutTends);
+
+    expect(body).not.toHaveProperty("lastTendedAt");
+  });
+
+  it("sends a date the user picked", () => {
+    expect(itemUpdateBody({ ...opened, lastTendedDate: "2026-06-08" }, opened)).toHaveProperty(
+      "lastTendedAt",
+      "2026-06-08T12:00:00.000Z",
+    );
+    expect(
+      itemUpdateBody({ ...openedWithoutTends, lastTendedDate: "2026-06-08" }, openedWithoutTends),
+    ).toHaveProperty("lastTendedAt", "2026-06-08T12:00:00.000Z");
   });
 });

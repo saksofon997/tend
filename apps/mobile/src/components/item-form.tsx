@@ -23,6 +23,8 @@ interface ItemFormProps {
   formError?: string | null;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
+  /** Lets an item without any tends be saved without inventing one. */
+  lastTendedOptional?: boolean;
 }
 
 export function ItemForm({
@@ -34,6 +36,7 @@ export function ItemForm({
   submitting = false,
   formError = null,
   foldOptional = false,
+  lastTendedOptional = false,
 }: ItemFormProps) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
@@ -52,7 +55,7 @@ export function ItemForm({
   }
 
   async function handleSubmit() {
-    const validationErrors = validateItemForm(values, todayDate);
+    const validationErrors = validateItemForm(values, todayDate, { lastTendedOptional });
 
     if (validationErrors) {
       setFieldErrors(validationErrors);
@@ -123,6 +126,8 @@ export function ItemForm({
               value={values.lastTendedDate}
               onChange={(lastTendedDate) => updateField("lastTendedDate", lastTendedDate)}
               maxDate={todayDate}
+              placeholder={t("relative.lastTendedNever")}
+              allowEmpty={lastTendedOptional}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />
           </FormField>

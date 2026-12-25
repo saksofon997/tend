@@ -331,6 +331,7 @@ export const sr = {
   "activity.removeEvent": "Ukloni događaj",
   "activity.saveDate": "Sačuvaj datum",
   "activity.search.anyDate": "Bilo koji datum",
+  "activity.search.clearDate": "Poništi datum",
   "activity.search.clear": "Poništi",
   "activity.search.from": "Od",
   "activity.search.name": "Ime tenda",

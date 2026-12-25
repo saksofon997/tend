@@ -15,6 +15,7 @@ export interface ItemFormValues {
 export function validateItemForm(
   values: ItemFormValues,
   todayDate: string,
+  { lastTendedOptional = false }: { lastTendedOptional?: boolean } = {},
 ): Record<string, string> | null {
   const errors: Record<string, string> = {};
   const trimmedName = values.name.trim();
@@ -25,7 +26,7 @@ export function validateItemForm(
     errors.name = t("errors.item.nameTooLong", { max: ITEM_NAME_MAX_LENGTH });
   }
 
-  if (!values.lastTendedDate) {
+  if (!values.lastTendedDate && !lastTendedOptional) {
     errors.lastTendedDate = t("errors.item.lastTendedRequired");
   } else if (values.lastTendedDate > todayDate) {
     errors.lastTendedDate = t("errors.item.lastTendedFuture");

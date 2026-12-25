@@ -103,4 +103,20 @@ describe("validateItemForm", () => {
       ),
     ).toEqual({ sharedWithEmail: t("errors.item.friendEmailInvalid") });
   });
+
+  it("accepts a blank last tended date only when it is optional", () => {
+    const values = {
+      name: "Water plants",
+      type: "want" as const,
+      rhythmDays: 7,
+      lifeArea: null,
+      lastTendedDate: "",
+      sharedWithEmail: "",
+    };
+
+    expect(validateItemForm(values, todayDate)).toEqual({
+      lastTendedDate: t("errors.item.lastTendedRequired"),
+    });
+    expect(validateItemForm(values, todayDate, { lastTendedOptional: true })).toBeNull();
+  });
 });

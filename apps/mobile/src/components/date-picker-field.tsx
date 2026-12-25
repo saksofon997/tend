@@ -3,7 +3,7 @@ import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { formatDisplayDate } from "@utils/dates";
-import { Calendar } from "lucide-react-native";
+import { Calendar, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -14,6 +14,7 @@ interface DatePickerFieldProps {
   invalid?: boolean;
   accessibilityLabel?: string;
   placeholder?: string;
+  allowEmpty?: boolean;
 }
 
 function parseDateInput(value: string) {
@@ -35,12 +36,17 @@ export function DatePickerField({
   invalid = false,
   accessibilityLabel = t("items.add.lastTended.label"),
   placeholder,
+  allowEmpty = false,
 }: DatePickerFieldProps) {
   const [showPicker, setShowPicker] = useState(false);
   const maximumDate = useMemo(
     () => (maxDate ? parseDateInput(maxDate) : parseDateInput(todayDateInputValue())),
     [maxDate],
   );
+  const displayedDate = value
+    ? formatDisplayDate(value)
+    : (placeholder ?? formatDisplayDate(todayDateInputValue()));
+  const clearable = allowEmpty && Boolean(value);
   const selectedDate = useMemo(() => parseDateInput(value || todayDateInputValue()), [value]);
 
   useEffect(() => {
@@ -63,21 +69,36 @@ export function DatePickerField({
 
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={[styles.trigger, invalid ? styles.triggerInvalid : null]}
-        onPress={() => setShowPicker((open) => !open)}
-      >
-        <Calendar size={18} color={colors.textMuted} />
-        <Text
-          style={[styles.triggerText, !value && placeholder ? styles.triggerPlaceholder : null]}
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityValue={{ text: displayedDate }}
+          style={[
+            styles.trigger,
+            clearable ? styles.triggerClearable : null,
+            invalid ? styles.triggerInvalid : null,
+          ]}
+          onPress={() => setShowPicker((open) => !open)}
         >
-          {value
-            ? formatDisplayDate(value)
-            : (placeholder ?? formatDisplayDate(todayDateInputValue()))}
-        </Text>
-      </Pressable>
+          <Calendar size={18} color={colors.textMuted} />
+          <Text
+            style={[styles.triggerText, !value && placeholder ? styles.triggerPlaceholder : null]}
+          >
+            {displayedDate}
+          </Text>
+        </Pressable>
+        {clearable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("activity.search.clearDate")}
+            style={styles.clear}
+            onPress={() => onChange("")}
+          >
+            <X size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+      </View>
 
       {showPicker ? (
         <DateTimePicker
@@ -101,6 +122,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: 48,
     paddingHorizontal: spacing.md,
+  },
+  triggerClearable: {
+    paddingRight: 48,
+  },
+  clear: {
+    alignItems: "center",
+    bottom: 0,
+    justifyContent: "center",
+    position: "absolute",
+    right: 0,
+    top: 0,
+    width: 48,
   },
   triggerText: {
     color: colors.text,

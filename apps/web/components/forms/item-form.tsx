@@ -35,6 +35,8 @@ interface ItemFormProps {
   submitting?: boolean;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
+  /** Lets an item without any tends be saved without inventing one. */
+  lastTendedOptional?: boolean;
 }
 
 export function ItemForm({
@@ -45,6 +47,7 @@ export function ItemForm({
   error,
   submitting = false,
   foldOptional = false,
+  lastTendedOptional = false,
 }: ItemFormProps) {
   const { locale, t } = useI18n();
   const todayDate = React.useMemo(() => todayDateInputValue(), []);
@@ -63,7 +66,9 @@ export function ItemForm({
     event.preventDefault();
 
     const values = { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail };
-    const validationErrors = validateItemForm(values, todayDate, locale);
+    const validationErrors = validateItemForm(values, todayDate, locale, {
+      lastTendedOptional,
+    });
 
     if (validationErrors) {
       setFieldErrors(validationErrors);
@@ -140,6 +145,8 @@ export function ItemForm({
               value={lastTendedDate}
               onChange={setLastTendedDate}
               max={todayDate}
+              placeholder={t("items.add.lastTended.never")}
+              allowEmpty={lastTendedOptional}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />
           </FormField>

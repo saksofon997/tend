@@ -326,6 +326,7 @@ export const en = {
   "activity.removeEvent": "Remove tended event",
   "activity.saveDate": "Save date",
   "activity.search.anyDate": "Any date",
+  "activity.search.clearDate": "Clear date",
   "activity.search.clear": "Clear",
   "activity.search.from": "From",
   "activity.search.name": "Tend name",

@@ -7,6 +7,8 @@ import { POST as createItem } from "@/app/api/v1/items/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
+import { itemEditValues, itemUpdateBody } from "@/lib/items/item-edit";
+import type { ItemResponse } from "@/lib/items/serialize";
 import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
 import { unsetEnv } from "../env";
 
@@ -216,6 +218,131 @@ describe("item detail and activity integration", () => {
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  async function openItem(itemId: string, sessionId: string) {
+    const response = await getItem(
+      authedRequest(`http://localhost/api/v1/items/${itemId}`, sessionId),
+      { params: Promise.resolve({ id: itemId }) },
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      item: ItemResponse;
+      recentEvents: Array<{ id: string; tendedAt: string }>;
+    };
+  }
+
+  async function saveEdit(itemId: string, sessionId: string, body: object) {
+    const response = await patchItem(
+      authedRequest(`http://localhost/api/v1/items/${itemId}`, sessionId, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: itemId }) },
+    );
+    expect(response.status).toBe(200);
+    return openItem(itemId, sessionId);
+  }
+
+  it("does not log a tend when renaming an item whose only event was deleted", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({ name: "Water plants", type: "want", rhythmDays: 3 }),
+        }),
+      );
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+      const [onlyEvent] = (await openItem(item.id, sessionId)).recentEvents;
+      const deleteResponse = await deleteEvent(
+        authedRequest(`http://localhost/api/v1/activity/${onlyEvent?.id}`, sessionId, {
+          method: "DELETE",
+        }),
+        { params: Promise.resolve({ eventId: onlyEvent?.id ?? "" }) },
+      );
+      expect(deleteResponse.status).toBe(200);
+
+      const opened = itemEditValues((await openItem(item.id, sessionId)).item, "UTC");
+      const renamed = await saveEdit(
+        item.id,
+        sessionId,
+        itemUpdateBody({ ...opened, name: "Water the plants" }, opened),
+      );
+      expect(renamed.item.name).toBe("Water the plants");
+      expect(renamed.item.lastTendedAt).toBeNull();
+      expect(renamed.recentEvents).toEqual([]);
+
+      const dated = await saveEdit(
+        item.id,
+        sessionId,
+        itemUpdateBody({ ...opened, lastTendedDate: "2026-06-12" }, opened),
+      );
+      expect(dated.item.lastTendedAt).toBe("2026-06-12T12:00:00.000Z");
+      expect(dated.recentEvents).toHaveLength(1);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("keeps a partner's tend when a form opened before it is saved", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const owner = await registerTestUser();
+    const partner = await registerTestUser();
+
+    try {
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", owner.sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Dinner together",
+            type: "want",
+            rhythmDays: 14,
+            lastTendedAt: "2026-06-10T12:00:00.000Z",
+            sharedWithEmail: partner.email,
+          }),
+        }),
+      );
+      expect(createResponse.status).toBe(201);
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+      const opened = itemEditValues((await openItem(item.id, owner.sessionId)).item, "UTC");
+
+      const tendResponse = await tendItem(
+        authedRequest(`http://localhost/api/v1/items/${item.id}/tend`, partner.sessionId, {
+          method: "POST",
+          body: JSON.stringify({ tendedAt: "2026-06-14T18:00:00.000Z" }),
+        }),
+        { params: Promise.resolve({ id: item.id }) },
+      );
+      expect(tendResponse.status).toBe(200);
+
+      const saved = await saveEdit(
+        item.id,
+        owner.sessionId,
+        itemUpdateBody({ ...opened, name: "Dinner for two" }, opened),
+      );
+      expect(saved.item.name).toBe("Dinner for two");
+      expect(saved.item.lastTendedAt).toBe("2026-06-14T18:00:00.000Z");
+      expect(saved.recentEvents.map((event) => event.tendedAt)).toEqual([
+        "2026-06-14T18:00:00.000Z",
+        "2026-06-10T12:00:00.000Z",
+      ]);
+    } finally {
+      await deleteItemsForUser(getDb(), owner.userId);
+      await deleteUserByEmail(getDb(), owner.email);
+      await deleteUserByEmail(getDb(), partner.email);
     }
   });
 });

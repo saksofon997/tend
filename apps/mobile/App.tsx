@@ -8,6 +8,7 @@ import {
   todayDateInputValue,
 } from "@/constants";
 import { tendFonts } from "@/fonts";
+import { useFocusReturn } from "@/hooks/useFocusReturn";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
 import { formatDisplayDate } from "@/utils/dates";
@@ -33,10 +34,10 @@ import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
 import { ItemCard } from "@components/item-card";
-import { ItemForm } from "@components/item-form";
+import { ItemForm, type ItemFormHandle } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
-import { PresetSuggestions } from "@components/preset-suggestions";
+import { PresetSuggestionsSheet } from "@components/preset-suggestions-sheet";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
 import {
@@ -47,6 +48,7 @@ import {
 } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
+import { TimeZonePicker } from "@components/time-zone-picker";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
@@ -72,14 +74,22 @@ import type {
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
+import type { ItemFormValues } from "@utils/itemFormValidation";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
+import {
+  type SuggestedFields,
+  editedFieldsReplacedBy,
+  replacementMessage,
+  suggestedFields,
+} from "@utils/presetSuggestion";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
-import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
+import { emptyTimeZoneDraft, timeZoneDraftReducer } from "@utils/timeZoneDraft";
+import { markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -103,7 +113,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -112,6 +131,7 @@ import {
   BackHandler,
   Easing,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -173,29 +193,6 @@ function authPromoSlides() {
     },
   ] as const;
 }
-
-const TIMEZONE_OPTIONS = [
-  "UTC",
-  "Europe/Belgrade",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Europe/Madrid",
-  "Europe/Rome",
-  "Europe/Amsterdam",
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "America/Toronto",
-  "America/Mexico_City",
-  "America/Sao_Paulo",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Sydney",
-] as const;
 
 type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
 
@@ -2459,32 +2456,54 @@ function ActivityEventRow({
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
-  const [values, setValues] = useState({
+  const blankValues: ItemFormValues = {
     name: "",
-    type: "want" as TendItemType,
+    type: "want",
     rhythmDays: 7,
-    lifeArea: null as LifeArea | null,
+    lifeArea: null,
     lastTendedDate: todayDate,
     sharedWithEmail: "",
-  });
+  };
+  const [values, setValues] = useState(blankValues);
   const [formKey, setFormKey] = useState(0);
+  const formRef = useRef<ItemFormHandle>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedPresetName, setSelectedPresetName] = useState<string | undefined>();
+  const suggestionsFocus = useFocusReturn();
+  const [lastSuggestion, setLastSuggestion] = useState<SuggestedFields | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function applyPreset(preset: TendPreset) {
-    setValues({
-      name: preset.name,
-      type: preset.type,
-      rhythmDays: preset.rhythmDays,
-      lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
-      sharedWithEmail: "",
-    });
-    setSelectedPresetName(preset.name);
-    setError(null);
-    setFormKey((current) => current + 1);
+  function openSuggestions() {
+    Keyboard.dismiss();
+    suggestionsFocus.cancelFocusReturn();
+    setShowSuggestions(true);
+  }
+
+  function dismissSuggestions() {
+    setShowSuggestions(false);
+    suggestionsFocus.returnFocus();
+  }
+
+  function selectPreset(preset: TendPreset) {
+    const suggestion = suggestedFields(preset);
+    const replaced = editedFieldsReplacedBy(suggestion, values, lastSuggestion ?? blankValues);
+
+    function apply() {
+      formRef.current?.fill(suggestion);
+      setLastSuggestion(suggestion);
+      setError(null);
+      setShowSuggestions(false);
+    }
+
+    if (replaced.length === 0) {
+      apply();
+      return;
+    }
+
+    Alert.alert(t("items.add.suggestions.replace.title"), replacementMessage(replaced), [
+      { text: t("items.add.suggestions.replace.keep"), style: "cancel" },
+      { text: t("items.add.suggestions.replace.confirm"), onPress: apply },
+    ]);
   }
 
   async function saveItem(formValues: typeof values) {
@@ -2500,16 +2519,8 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
-      setValues({
-        name: "",
-        type: "want",
-        rhythmDays: 7,
-        lifeArea: null,
-        lastTendedDate: todayDate,
-        sharedWithEmail: "",
-      });
-      setSelectedPresetName(undefined);
-      setShowSuggestions(false);
+      setValues(blankValues);
+      setLastSuggestion(null);
       setFormKey((current) => current + 1);
       onSaved();
     } catch (saveError) {
@@ -2522,27 +2533,30 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
-        <View style={styles.pageHeaderRow}>
-          <View style={styles.pageHeaderText}>
-            <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
-            <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
-          </View>
+        <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
+        <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
+        <View style={styles.addSuggestions}>
           <SecondaryButton
+            ref={suggestionsFocus.ref}
             Icon={Lightbulb}
             label={t("items.add.suggestions.button")}
-            expanded={showSuggestions}
-            onPress={() => setShowSuggestions((open) => !open)}
+            disabled={submitting}
+            onPress={openSuggestions}
           />
         </View>
       </View>
 
-      {showSuggestions ? (
-        <PresetSuggestions onSelect={applyPreset} selectedPresetName={selectedPresetName} />
-      ) : null}
+      <PresetSuggestionsSheet
+        visible={showSuggestions}
+        onClose={dismissSuggestions}
+        onSelect={selectPreset}
+        selectedName={values.name}
+      />
 
       <View style={styles.settingsCard}>
         <ItemForm
           key={formKey}
+          ref={formRef}
           values={values}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           onSubmit={saveItem}
@@ -2784,7 +2798,8 @@ function SettingsScreen({
   const [apiBaseUrl, setApiBaseUrl] = useState(api.baseUrl);
   const [showAvailability, setShowAvailability] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [timezone, setTimezone] = useState(deviceTimeZone());
+  const [timezoneDraft, dispatchTimezone] = useReducer(timeZoneDraftReducer, emptyTimeZoneDraft);
+  const timezone = timezoneDraft.draft ?? timezoneDraft.saved;
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [timezoneSaving, setTimezoneSaving] = useState(false);
@@ -2800,7 +2815,7 @@ function SettingsScreen({
       try {
         const response = await api.getSettings();
         if (mounted) {
-          setTimezone(response.settings.timezone);
+          dispatchTimezone({ type: "loaded", timezone: response.settings.timezone });
         }
       } catch {
         if (mounted) {
@@ -2821,13 +2836,17 @@ function SettingsScreen({
   }
 
   async function saveTimezone() {
+    if (!timezone) {
+      return;
+    }
+
     setTimezoneSaving(true);
     setSettingsMessage(null);
     setSettingsError(null);
 
     try {
-      const response = await api.saveSettings({ timezone: timezone.trim() });
-      setTimezone(response.settings.timezone);
+      const response = await api.saveSettings({ timezone });
+      dispatchTimezone({ type: "saved", timezone: response.settings.timezone });
       await markTimezoneChosen();
       setSettingsMessage(t("settings.timezone.saved"));
     } catch (saveError) {
@@ -2875,7 +2894,7 @@ function SettingsScreen({
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
         <View>
           <Text style={styles.pageTitle}>{t("settings.account.title")}</Text>
@@ -2897,10 +2916,12 @@ function SettingsScreen({
       <View style={styles.settingsCard}>
         <Text style={styles.cardTitle}>{t("settings.timezone.title")}</Text>
         <Text style={styles.metaText}>{t("settings.timezone.subtitle")}</Text>
-        <TimezoneDropdown
+        <TimeZonePicker
           value={timezone}
+          savedValue={timezoneDraft.saved}
+          disabled={timezoneSaving}
           onChange={(value) => {
-            setTimezone(value);
+            dispatchTimezone({ type: "picked", timezone: value });
             setSettingsMessage(null);
             setSettingsError(null);
           }}
@@ -2908,8 +2929,12 @@ function SettingsScreen({
         {settingsMessage ? <AlertBox message={settingsMessage} tone="info" /> : null}
         {settingsError ? <AlertBox message={settingsError} tone="error" /> : null}
         <TouchableOpacity
-          style={[styles.secondaryButton, timezoneSaving ? styles.buttonDisabled : null]}
-          disabled={timezoneSaving}
+          accessibilityRole="button"
+          style={[
+            styles.secondaryButton,
+            timezoneSaving || !timezone ? styles.buttonDisabled : null,
+          ]}
+          disabled={timezoneSaving || !timezone}
           onPress={saveTimezone}
         >
           <Text style={styles.secondaryButtonText}>
@@ -3057,72 +3082,6 @@ function AttentionSection({
               onTend={() => onTend(item.id)}
             />
           ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function TimezoneDropdown({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const options = useMemo(() => {
-    if (TIMEZONE_OPTIONS.includes(value as (typeof TIMEZONE_OPTIONS)[number])) {
-      return [...TIMEZONE_OPTIONS];
-    }
-
-    return [value, ...TIMEZONE_OPTIONS];
-  }, [value]);
-
-  return (
-    <View style={styles.dropdownWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.dropdownButton}
-        onPress={() => setOpen((current) => !current)}
-      >
-        <Text style={styles.dropdownButtonText} numberOfLines={1}>
-          {value || t("settings.timezone.placeholder")}
-        </Text>
-        <View style={[styles.dropdownChevron, open ? styles.sectionChevronOpen : null]}>
-          <ChevronDown size={16} color={colors.textMuted} />
-        </View>
-      </Pressable>
-
-      {open ? (
-        <View style={styles.dropdownMenu}>
-          {options.map((option) => {
-            const selected = option === value;
-
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[styles.dropdownOption, selected ? styles.dropdownOptionSelected : null]}
-                onPress={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.dropdownOptionText,
-                    selected ? styles.dropdownOptionTextSelected : null,
-                  ]}
-                >
-                  {option}
-                </Text>
-                {selected ? <Check size={16} color={colors.primary} /> : null}
-              </Pressable>
-            );
-          })}
         </View>
       ) : null}
     </View>
@@ -3492,6 +3451,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  addSuggestions: {
+    alignSelf: "flex-start",
+    marginTop: spacing.md,
+  },
   homeLogo: {
     height: 24,
     marginBottom: spacing.md,
@@ -3593,58 +3556,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md,
   },
-  dropdownWrap: {
-    marginTop: spacing.md,
-  },
-  dropdownButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownButtonText: {
-    color: colors.text,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
-  dropdownChevron: {
-    marginLeft: spacing.sm,
-  },
-  dropdownMenu: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    marginTop: spacing.sm,
-    overflow: "hidden",
-  },
-  dropdownOption: {
-    alignItems: "center",
-    borderBottomColor: colors.borderSubtle,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownOptionSelected: {
-    backgroundColor: colors.primaryMuted,
-  },
-  dropdownOptionText: {
-    color: colors.textMuted,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
-  dropdownOptionTextSelected: {
-    color: colors.primary,
-    fontFamily: fonts.bodySemibold,
-  },
   segmented: {
     backgroundColor: colors.muted,
     borderRadius: radius.md,
@@ -3692,6 +3603,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     minHeight: 46,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   buttonDisabled: {
     opacity: 0.55,

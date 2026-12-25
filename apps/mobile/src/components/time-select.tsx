@@ -1,4 +1,6 @@
+import { useFocusReturn } from "@/hooks/useFocusReturn";
 import { colors, fonts, radius, spacing } from "@/theme";
+import { TransitionModal } from "@components/transition-modal";
 import {
   TIME_OPTIONS,
   normalizeTimeValue,
@@ -6,16 +8,8 @@ import {
   timeOptionsIncluding,
 } from "@utils/timeOptions";
 import { Check, ChevronDown } from "lucide-react-native";
-import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 const MENU_MAX_HEIGHT = 220;
 
@@ -34,7 +28,7 @@ type TriggerLayout = {
 };
 
 export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: TimeSelectProps) {
-  const triggerRef = useRef<View>(null);
+  const { ref: triggerRef, returnFocus, cancelFocusReturn } = useFocusReturn();
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
   const { height: windowHeight } = useWindowDimensions();
@@ -47,14 +41,16 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
   const closeMenu = useCallback(() => {
     setOpen(false);
-  }, []);
+    returnFocus();
+  }, [returnFocus]);
 
   const openMenu = useCallback(() => {
+    cancelFocusReturn();
     triggerRef.current?.measureInWindow((x, y, width, height) => {
       setTriggerLayout({ x, y, width, height });
       setOpen(true);
     });
-  }, []);
+  }, [cancelFocusReturn, triggerRef]);
 
   const toggleMenu = useCallback(() => {
     if (open) {
@@ -94,8 +90,9 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
   return (
     <>
-      <View ref={triggerRef} collapsable={false} style={styles.wrap}>
+      <View style={styles.wrap}>
         <Pressable
+          ref={triggerRef}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
           accessibilityState={{ expanded: open }}
@@ -109,55 +106,48 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
         </Pressable>
       </View>
 
-      <Modal animationType="fade" transparent visible={open} onRequestClose={closeMenu}>
-        <View style={styles.overlay}>
-          <Pressable accessibilityRole="button" style={styles.backdrop} onPress={closeMenu} />
+      <TransitionModal
+        variant="popover"
+        visible={open}
+        onRequestClose={closeMenu}
+        surfaceStyle={[
+          styles.menu,
+          menuPosition && {
+            top: menuPosition.top,
+            left: menuPosition.left,
+            width: menuPosition.width,
+            maxHeight: menuPosition.maxHeight,
+          },
+        ]}
+      >
+        <ScrollView
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          style={{ maxHeight: menuPosition?.maxHeight }}
+        >
+          {options.map((option) => {
+            const selected = option === displayValue;
 
-          {menuPosition ? (
-            <View
-              style={[
-                styles.menu,
-                {
-                  top: menuPosition.top,
-                  left: menuPosition.left,
-                  width: menuPosition.width,
-                  maxHeight: menuPosition.maxHeight,
-                },
-              ]}
-            >
-              <ScrollView
-                nestedScrollEnabled
-                keyboardShouldPersistTaps="handled"
-                style={{ maxHeight: menuPosition.maxHeight }}
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={[styles.option, selected ? styles.optionSelected : null]}
+                onPress={() => {
+                  onChange(option);
+                  closeMenu();
+                }}
               >
-                {options.map((option) => {
-                  const selected = option === displayValue;
-
-                  return (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={[styles.option, selected ? styles.optionSelected : null]}
-                      onPress={() => {
-                        onChange(option);
-                        closeMenu();
-                      }}
-                    >
-                      <Text
-                        style={[styles.optionText, selected ? styles.optionTextSelected : null]}
-                      >
-                        {option}
-                      </Text>
-                      {selected ? <Check size={16} color={colors.primary} /> : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
-        </View>
-      </Modal>
+                <Text style={[styles.optionText, selected ? styles.optionTextSelected : null]}>
+                  {option}
+                </Text>
+                {selected ? <Check size={16} color={colors.primary} /> : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </TransitionModal>
     </>
   );
 }
@@ -187,13 +177,6 @@ const styles = StyleSheet.create({
   },
   chevronOpen: {
     transform: [{ rotate: "180deg" }],
-  },
-  overlay: {
-    flex: 1,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "transparent",
   },
   menu: {
     backgroundColor: colors.card,

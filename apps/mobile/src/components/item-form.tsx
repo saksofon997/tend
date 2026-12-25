@@ -10,10 +10,18 @@ import { t } from "@i18n";
 import type { ItemFormValues } from "@utils/itemFormValidation";
 import { validateItemForm } from "@utils/itemFormValidation";
 import { ChevronDown } from "lucide-react-native";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { type Ref, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+
+// Sent while the sheet is still closing, the event loses to Android returning focus to the opener.
+const FOCUS_AFTER_SHEET_MS = 400;
+
+export interface ItemFormHandle {
+  fill: (patch: Partial<ItemFormValues>) => void;
+}
 
 interface ItemFormProps {
+  ref?: Ref<ItemFormHandle>;
   values: ItemFormValues;
   onChange: (patch: Partial<ItemFormValues>) => void;
   onSubmit: (values: ItemFormValues) => void | Promise<void>;
@@ -21,11 +29,12 @@ interface ItemFormProps {
   submittingLabel: string;
   submitting?: boolean;
   formError?: string | null;
-  /** Keeps area, last tended, and sharing folded away until asked for. */
+  /** Folds area, last tended, and sharing away below the submit button until asked for. */
   foldOptional?: boolean;
 }
 
 export function ItemForm({
+  ref,
   values,
   onChange,
   onSubmit,
@@ -38,6 +47,24 @@ export function ItemForm({
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const [fillCount, setFillCount] = useState(0);
+  const nameRef = useRef<TextInput>(null);
+
+  useImperativeHandle(ref, () => ({
+    fill(patch) {
+      onChange(patch);
+      setFieldErrors((current) =>
+        Object.fromEntries(Object.entries(current).filter(([field]) => !(field in patch))),
+      );
+      setFillCount((count) => count + 1);
+      setTimeout(() => {
+        if (nameRef.current) {
+          AccessibilityInfo.sendAccessibilityEvent(nameRef.current, "focus");
+        }
+      }, FOCUS_AFTER_SHEET_MS);
+    },
+  }));
 
   function updateField<K extends keyof ItemFormValues>(key: K, nextValue: ItemFormValues[K]) {
     onChange({ [key]: nextValue });
@@ -63,6 +90,22 @@ export function ItemForm({
     await onSubmit(values);
   }
 
+  const submitSection = (
+    <>
+      {formError ? (
+        <View style={styles.formErrorBox} accessibilityRole="alert">
+          <Text style={styles.formErrorText}>{formError}</Text>
+        </View>
+      ) : null}
+
+      <PrimaryButton
+        label={submitting ? submittingLabel : submitLabel}
+        disabled={submitting}
+        onPress={handleSubmit}
+      />
+    </>
+  );
+
   return (
     <View>
       <FormField
@@ -72,6 +115,7 @@ export function ItemForm({
         counter={{ length: values.name.length, max: ITEM_NAME_MAX_LENGTH }}
       >
         <TextInput
+          ref={nameRef}
           maxLength={ITEM_NAME_MAX_LENGTH}
           value={values.name}
           onChangeText={(name) => updateField("name", name.slice(0, ITEM_NAME_MAX_LENGTH))}
@@ -82,17 +126,20 @@ export function ItemForm({
         />
       </FormField>
 
-      <FormField label={t("items.add.type.label")}>
-        <TypeSelector value={values.type} onChange={(type) => updateField("type", type)} />
-      </FormField>
-
       <FormField label={t("items.add.rhythm.label")} error={fieldErrors.rhythmDays}>
         <RhythmPicker
+          key={fillCount}
           value={values.rhythmDays}
           onChange={(rhythmDays) => updateField("rhythmDays", rhythmDays)}
           invalid={Boolean(fieldErrors.rhythmDays)}
         />
       </FormField>
+
+      <FormField label={t("items.add.type.label")}>
+        <TypeSelector value={values.type} onChange={(type) => updateField("type", type)} />
+      </FormField>
+
+      {foldOptional ? submitSection : null}
 
       {foldOptional ? (
         <Pressable
@@ -114,7 +161,6 @@ export function ItemForm({
             <LifeAreaPicker
               selected={values.lifeArea}
               onChange={(lifeArea) => updateField("lifeArea", lifeArea)}
-              includeNone
             />
           </FormField>
 
@@ -151,17 +197,7 @@ export function ItemForm({
         </>
       ) : null}
 
-      {formError ? (
-        <View style={styles.formErrorBox} accessibilityRole="alert">
-          <Text style={styles.formErrorText}>{formError}</Text>
-        </View>
-      ) : null}
-
-      <PrimaryButton
-        label={submitting ? submittingLabel : submitLabel}
-        disabled={submitting}
-        onPress={handleSubmit}
-      />
+      {foldOptional ? null : submitSection}
     </View>
   );
 }
@@ -172,7 +208,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     flexDirection: "row",
     gap: 6,
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
     minHeight: 44,
   },
   moreOptionsText: {

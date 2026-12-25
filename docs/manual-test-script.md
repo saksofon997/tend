@@ -47,6 +47,8 @@ Run through this checklist on a clean local setup before sharing the pre-alpha w
 | 4.1 | Open preset picker (onboarding or add flow) | Presets grouped by life area |
 | 4.2 | Add a preset without edits | Item created with preset defaults |
 | 4.3 | Customize type/rhythm/last tended before save | Saved item reflects edits |
+| 4.4 | Mobile: enter a name, date, and friend email, then pick a suggestion | Alert names the edited fields; **Keep mine** changes nothing, **Replace** keeps the date and email |
+| 4.5 | Mobile: open each picker sheet and the time menu, then close with Cancel, Back, and a backdrop tap | Sheets rise and fall with the backdrop, menus fade; nothing behind reacts; screen-reader focus returns to the opener; with Remove animations on, changes are instant |
 
 ---
 

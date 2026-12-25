@@ -49,7 +49,7 @@ describe("formatActivityWeekLabel", () => {
 });
 
 describe("groupActivityEntriesByWeek", () => {
-  const originalDeviceZone = process.env.TZ;
+  const originalDeviceZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   afterEach(() => {
     process.env.TZ = originalDeviceZone;

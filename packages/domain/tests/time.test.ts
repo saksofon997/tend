@@ -63,7 +63,7 @@ describe("calendarWeekStart", () => {
 
 describe("instantForCalendarDay", () => {
   const now = new Date("2027-01-15T00:00:00.000Z");
-  const originalDeviceZone = process.env.TZ;
+  const originalDeviceZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   afterEach(() => {
     process.env.TZ = originalDeviceZone;

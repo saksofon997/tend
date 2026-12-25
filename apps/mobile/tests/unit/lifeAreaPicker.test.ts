@@ -4,29 +4,6 @@ import { focusEvents } from "../helpers/nativeModuleMocks";
 
 const trigger = { name: "trigger" };
 
-mock.module("lucide-react-native", () =>
-  Object.fromEntries(
-    [
-      "Baby",
-      "Car",
-      "Check",
-      "ChevronDown",
-      "CookingPot",
-      "Feather",
-      "FileText",
-      "Flower2",
-      "Hammer",
-      "HeartPulse",
-      "House",
-      "MessageCircleHeart",
-      "PawPrint",
-      "Sprout",
-      "TreePine",
-      "Wallet",
-    ].map((name) => [name, name]),
-  ),
-);
-
 const { act, create } = await import("react-test-renderer");
 const { FOCUS_RETURN_DELAY_MS, LifeAreaPicker } = await import(
   "../../src/components/life-area-picker"

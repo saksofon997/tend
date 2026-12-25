@@ -28,6 +28,7 @@ mock.module("expo-device", () => ({
 
 mock.module("react-native", () => ({
   AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
     sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
   },
   Animated: {
@@ -35,10 +36,15 @@ mock.module("react-native", () => ({
       constructor(readonly value: number) {}
     },
     View: "Animated.View",
+    multiply: () => 0,
     loop: () => ({ start: () => undefined, stop: () => undefined }),
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  ActivityIndicator: "ActivityIndicator",
+  Easing: {},
+  PanResponder: { create: () => ({ panHandlers: {} }) },
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
   Keyboard: { dismiss: () => undefined },
   Modal: "Modal",
   Platform: platformState,
@@ -49,8 +55,20 @@ mock.module("react-native", () => ({
     create: <T>(styles: T) => styles,
   },
   Text: "Text",
+  TextInput: "TextInput",
   View: "View",
+  useWindowDimensions: () => ({ width: 360, height: 640 }),
 }));
+
+mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
+
+mock.module("lucide-react-native", () =>
+  Object.fromEntries(
+    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet"
+      .split(" ")
+      .map((name) => [name, name]),
+  ),
+);
 
 mock.module("@utils/storage", () => ({
   storage: {

@@ -83,6 +83,24 @@ describe("resolveHardwareBackAction", () => {
     expect(resolveHardwareBackAction("checkIn")).toEqual({ consume: true, nextTab: "home" });
   });
 
+  it("returns from Add to the screen it was opened from", () => {
+    expect(resolveHardwareBackAction("add", "checkIn")).toEqual({
+      consume: true,
+      nextTab: "checkIn",
+    });
+    expect(resolveHardwareBackAction("add", "activity")).toEqual({
+      consume: true,
+      nextTab: "activity",
+    });
+  });
+
+  it("ignores where Add was opened from on other tabs", () => {
+    expect(resolveHardwareBackAction("settings", "checkIn")).toEqual({
+      consume: true,
+      nextTab: "home",
+    });
+  });
+
   it("returns to Check In from the activity screen", () => {
     expect(resolveHardwareBackAction("activity")).toEqual({ consume: true, nextTab: "checkIn" });
   });

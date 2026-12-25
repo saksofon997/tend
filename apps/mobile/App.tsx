@@ -71,7 +71,15 @@ import type {
   TendPreset,
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
+import {
+  type AddItemDraft,
+  addItemDraftValues,
+  createAddItemDraft,
+  hasOptionalDetails,
+  hasUnsavedDraft,
+} from "@utils/addItemDraft";
 import { isDevMode } from "@utils/devMode";
+import type { ItemFormValues } from "@utils/itemFormValidation";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
@@ -103,7 +111,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -543,10 +560,22 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [addOrigin, setAddOrigin] = useState<AppScreenKey>("home");
+  const [addDraft] = useState(createAddItemDraft);
+  const [savedItemCount, setSavedItemCount] = useState(0);
+  // A save can finish after its screen, or the whole session, is gone.
+  const visibleScreen = useRef<AppScreenKey | null>(null);
+
+  useEffect(() => {
+    visibleScreen.current = activeTab;
+    return () => {
+      visibleScreen.current = null;
+    };
+  }, [activeTab]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      const action = resolveHardwareBackAction(activeTab);
+      const action = resolveHardwareBackAction(activeTab, addOrigin);
 
       if (action.nextTab) {
         setActiveTab(action.nextTab);
@@ -556,7 +585,27 @@ function AuthedApp({
     });
 
     return () => subscription.remove();
-  }, [activeTab]);
+  }, [activeTab, addOrigin]);
+
+  function changeTab(tab: TabKey) {
+    if (tab === "add" && activeTab !== "add") {
+      setAddOrigin(activeTab);
+    }
+    setActiveTab(tab);
+  }
+
+  function handleItemSaved() {
+    setSavedItemCount((count) => count + 1);
+    if (visibleScreen.current === "add") {
+      setActiveTab("home");
+    }
+  }
+
+  function handleItemSaveFailed(message: string) {
+    if (visibleScreen.current && visibleScreen.current !== "add") {
+      Alert.alert(t("errors.item.create"), message);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
@@ -564,7 +613,7 @@ function AuthedApp({
       <AnimatedTabScreen activeTab={activeTab}>
         {(tab) => {
           if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
+            return <HomeScreen api={api} savedItemCount={savedItemCount} user={user} />;
           }
 
           if (tab === "reflections") {
@@ -576,7 +625,15 @@ function AuthedApp({
           }
 
           if (tab === "add") {
-            return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
+            return (
+              <AddItemScreen
+                api={api}
+                draft={addDraft}
+                onCancel={() => setActiveTab(addOrigin)}
+                onSaved={handleItemSaved}
+                onSaveFailed={handleItemSaveFailed}
+              />
+            );
           }
 
           if (tab === "checkIn") {
@@ -594,7 +651,7 @@ function AuthedApp({
           );
         }}
       </AnimatedTabScreen>
-      <BottomBar activeTab={activeTab} onChange={setActiveTab} />
+      <BottomBar activeTab={activeTab} onChange={changeTab} />
     </SafeAreaView>
   );
 }
@@ -1740,7 +1797,15 @@ function PromoPager({
   );
 }
 
-function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
+function HomeScreen({
+  api,
+  savedItemCount,
+  user,
+}: {
+  api: TendApi;
+  savedItemCount: number;
+  user: UserResponse;
+}) {
   const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
@@ -1788,6 +1853,16 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     const interval = setInterval(fetchReminders, REMINDER_POLL_MS);
     return () => clearInterval(interval);
   }, [fetchReminders]);
+
+  const loadedItemCount = useRef(savedItemCount);
+  useEffect(() => {
+    if (loadedItemCount.current === savedItemCount) {
+      return;
+    }
+
+    loadedItemCount.current = savedItemCount;
+    void Promise.all([loadItems(), fetchReminders()]);
+  }, [fetchReminders, loadItems, savedItemCount]);
 
   async function handleMarkTended(itemId: string): Promise<boolean> {
     try {
@@ -2457,71 +2532,68 @@ function ActivityEventRow({
   );
 }
 
-function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
-  const [values, setValues] = useState({
-    name: "",
-    type: "want" as TendItemType,
-    rhythmDays: 7,
-    lifeArea: null as LifeArea | null,
-    lastTendedDate: todayDate,
-    sharedWithEmail: "",
-  });
-  const [formKey, setFormKey] = useState(0);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedPresetName, setSelectedPresetName] = useState<string | undefined>();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function AddItemScreen({
+  api,
+  draft,
+  onCancel,
+  onSaved,
+  onSaveFailed,
+}: {
+  api: TendApi;
+  draft: AddItemDraft;
+  onCancel: () => void;
+  onSaved: () => void;
+  onSaveFailed: (message: string) => void;
+}) {
+  const { changes, error, presetName, revision, showSuggestions, submitting } =
+    useSyncExternalStore(draft.subscribe, draft.getState);
+  const [optionalInitiallyOpen] = useState(() => hasOptionalDetails(changes));
 
-  function applyPreset(preset: TendPreset) {
-    setValues({
-      name: preset.name,
-      type: preset.type,
-      rhythmDays: preset.rhythmDays,
-      lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
-      sharedWithEmail: "",
-    });
-    setSelectedPresetName(preset.name);
-    setError(null);
-    setFormKey((current) => current + 1);
-  }
-
-  async function saveItem(formValues: typeof values) {
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      await api.createItem({
+  async function saveItem(formValues: ItemFormValues) {
+    const result = await draft.submit(() =>
+      api.createItem({
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
-      });
-      setValues({
-        name: "",
-        type: "want",
-        rhythmDays: 7,
-        lifeArea: null,
-        lastTendedDate: todayDate,
-        sharedWithEmail: "",
-      });
-      setSelectedPresetName(undefined);
-      setShowSuggestions(false);
-      setFormKey((current) => current + 1);
+      }),
+    );
+
+    if (result.status === "saved") {
       onSaved();
-    } catch (saveError) {
-      setError(getErrorMessage(saveError, t("errors.item.create")));
-    } finally {
-      setSubmitting(false);
+    } else if (result.status === "failed") {
+      onSaveFailed(result.message);
     }
+  }
+
+  function discardAndLeave() {
+    draft.discard();
+    onCancel();
+  }
+
+  function cancel() {
+    if (!hasUnsavedDraft(changes)) {
+      discardAndLeave();
+      return;
+    }
+
+    Alert.alert(
+      t("items.add.discard.title"),
+      t("items.add.discard.message"),
+      [
+        { text: t("items.add.discard.keep"), style: "cancel" },
+        { text: t("items.add.discard.confirm"), style: "destructive", onPress: discardAndLeave },
+      ],
+      { cancelable: true },
+    );
   }
 
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
+        <BackLink label={t("common.cancel")} disabled={submitting} onPress={cancel} />
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
             <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
@@ -2531,26 +2603,27 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
             Icon={Lightbulb}
             label={t("items.add.suggestions.button")}
             expanded={showSuggestions}
-            onPress={() => setShowSuggestions((open) => !open)}
+            onPress={draft.toggleSuggestions}
           />
         </View>
       </View>
 
       {showSuggestions ? (
-        <PresetSuggestions onSelect={applyPreset} selectedPresetName={selectedPresetName} />
+        <PresetSuggestions onSelect={draft.applyPreset} selectedPresetName={presetName} />
       ) : null}
 
       <View style={styles.settingsCard}>
         <ItemForm
-          key={formKey}
-          values={values}
-          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+          key={revision}
+          values={addItemDraftValues(changes)}
+          onChange={draft.change}
           onSubmit={saveItem}
           submitLabel={t("items.add.save")}
           submittingLabel={t("items.add.saving")}
           submitting={submitting}
           formError={error}
           foldOptional
+          optionalInitiallyOpen={optionalInitiallyOpen}
         />
       </View>
     </ScreenScroll>

@@ -67,7 +67,10 @@ export function getTabTransitionTarget(from: AppScreenKey, to: AppScreenKey): Ta
   };
 }
 
-export function resolveHardwareBackAction(activeTab: AppScreenKey): {
+export function resolveHardwareBackAction(
+  activeTab: AppScreenKey,
+  addOrigin: AppScreenKey = "home",
+): {
   consume: boolean;
   nextTab?: AppScreenKey;
 } {
@@ -77,6 +80,10 @@ export function resolveHardwareBackAction(activeTab: AppScreenKey): {
 
   if (activeTab === "activity") {
     return { consume: true, nextTab: "checkIn" };
+  }
+
+  if (activeTab === "add") {
+    return { consume: true, nextTab: addOrigin };
   }
 
   return { consume: true, nextTab: "home" };

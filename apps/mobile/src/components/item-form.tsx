@@ -23,6 +23,7 @@ interface ItemFormProps {
   formError?: string | null;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
+  optionalInitiallyOpen?: boolean;
 }
 
 export function ItemForm({
@@ -34,9 +35,10 @@ export function ItemForm({
   submitting = false,
   formError = null,
   foldOptional = false,
+  optionalInitiallyOpen = !foldOptional,
 }: ItemFormProps) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
-  const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
+  const [optionalOpen, setOptionalOpen] = useState(optionalInitiallyOpen);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function updateField<K extends keyof ItemFormValues>(key: K, nextValue: ItemFormValues[K]) {

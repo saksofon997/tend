@@ -215,6 +215,8 @@ Subtle and functional. No bounce, no confetti.
 | Section expand | 200ms | `--tend-ease` |
 | Compact header fold | 200ms | `--tend-ease` |
 | Swipe to tend | 240ms out, 180ms close | `--tend-ease`; follows the finger while dragging |
+| Calendar month change | 180ms | `--tend-ease`; heading and grid arrive from the direction of travel, controls stay put |
+| Calendar day selection | 150ms | `--tend-ease`; the ring settles onto the tapped day |
 
 Honor `prefers-reduced-motion: reduce` — tokens zero out durations.
 

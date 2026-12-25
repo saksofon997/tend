@@ -4,11 +4,13 @@ import type { ItemDetailResponse, ItemResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
 import { SharedWithBadge, StatusBadge, TypeBadge } from "@components/badges";
+import { MonthSlide, SelectionRing } from "@components/calendar-motion";
 import { LifeAreaTile } from "@components/life-area-icon";
 import { MarkTendedButton } from "@components/mark-tended-button";
 import { SceneBackground } from "@components/scene-background";
 import { SecondaryButton } from "@components/secondary-button";
 import { StatRow } from "@components/stat-row";
+import { useReduceMotion } from "@hooks/useReduceMotion";
 import { getLocale, lifeAreaLabel, t } from "@i18n";
 import {
   calendarDateString,
@@ -20,8 +22,10 @@ import {
   zonedCalendarDayNoon,
 } from "@tend/domain";
 import {
+  type YearMonth,
   calendarDayAction,
   isDateInMonth,
+  monthKeyOf,
   monthOfDate,
   selectionForMonth,
 } from "@utils/calendarSelection";
@@ -43,6 +47,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const RECENT_EVENTS_SHOWN = 5;
+const DAY_CELL_HEIGHT = 44;
+const MOST_WEEKS_IN_MONTH = 6;
 
 interface ItemDetailScreenProps {
   api: TendApi;
@@ -74,6 +80,10 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   todayRef.current = today;
   const [visibleMonth, setVisibleMonth] = useState(() => monthOfDate(todayDateInputValue()));
   const [selectedDate, setSelectedDate] = useState<string | null>(todayDateInputValue());
+
+  const [monthSlide, setMonthSlide] = useState({ monthKey: "", direction: 0 });
+  const [tappedDate, setTappedDate] = useState<string | null>(null);
+  const reduceMotion = useReduceMotion();
 
   const loadDetail = useCallback(async () => {
     setError(null);
@@ -124,13 +134,32 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
 
   function showMonth(delta: number) {
     const next = shiftYearMonth(visibleMonth.year, visibleMonth.month, delta);
-    setVisibleMonth(next);
+    slideToMonth(next, delta);
     setSelectedDate(selectionForMonth(next, today));
+    setTappedDate(null);
   }
 
   function showToday() {
-    setVisibleMonth(monthOfDate(today));
+    const next = monthOfDate(today);
+    if (isDateInMonth(today, visibleMonth)) {
+      setTappedDate(today);
+    } else {
+      slideToMonth(next, monthKeyOf(next) > monthKey ? 1 : -1);
+      setTappedDate(null);
+    }
     setSelectedDate(today);
+  }
+
+  function slideToMonth(next: YearMonth, direction: number) {
+    setMonthSlide({ monthKey: monthKeyOf(next), direction });
+    setVisibleMonth(next);
+  }
+
+  function selectDay(date: string) {
+    if (date !== selectedDate) {
+      setTappedDate(date);
+    }
+    setSelectedDate(date);
   }
 
   function addDay(date: string) {
@@ -156,6 +185,8 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     ]);
   }
 
+  const monthKey = monthKeyOf(visibleMonth);
+  const slideDirection = monthSlide.monthKey === monthKey ? monthSlide.direction : 0;
   const leadingBlanks =
     (new Date(visibleMonth.year, visibleMonth.month - 1, 1).getDay() -
       firstWeekday(getLocale()) +
@@ -308,9 +339,16 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             >
               <ChevronLeft size={18} color={colors.text} />
             </Pressable>
-            <Text style={styles.monthLabel}>
-              {monthLabel(visibleMonth.year, visibleMonth.month)}
-            </Text>
+            <MonthSlide
+              key={monthKey}
+              direction={slideDirection}
+              reduceMotion={reduceMotion}
+              style={styles.monthHeading}
+            >
+              <Text style={styles.monthLabel}>
+                {monthLabel(visibleMonth.year, visibleMonth.month)}
+              </Text>
+            </MonthSlide>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("calendar.nextMonth")}
@@ -328,7 +366,12 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
               </Text>
             ))}
           </View>
-          <View style={styles.grid}>
+          <MonthSlide
+            key={monthKey}
+            direction={slideDirection}
+            reduceMotion={reduceMotion}
+            style={styles.grid}
+          >
             {cells.map((cell) =>
               cell.day === null ? (
                 <View key={cell.key} style={styles.dayCell} />
@@ -342,12 +385,11 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                       : formatDisplayDate(cell.date ?? today)
                   }
                   accessibilityState={{ selected: cell.date === selectedDate }}
-                  onPress={() => setSelectedDate(cell.date ?? today)}
+                  onPress={() => selectDay(cell.date ?? today)}
                   style={[
                     styles.dayCell,
                     tendedDates.has(cell.date ?? "") ? styles.dayTended : null,
                     cell.date === today ? styles.dayToday : null,
-                    cell.date === selectedDate ? styles.daySelected : null,
                   ]}
                 >
                   <Text style={styles.dayNumber}>{cell.day}</Text>
@@ -357,10 +399,13 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                       tendedDates.has(cell.date ?? "") ? styles.dayDotOn : null,
                     ]}
                   />
+                  {cell.date === selectedDate ? (
+                    <SelectionRing animate={cell.date === tappedDate} reduceMotion={reduceMotion} />
+                  ) : null}
                 </Pressable>
               ),
             )}
-          </View>
+          </MonthSlide>
           <View style={styles.selectedDay}>
             <View accessibilityLiveRegion="polite" style={styles.selectedDayContext}>
               {renderSelectedDay()}
@@ -542,9 +587,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 44,
   },
+  monthHeading: {
+    flex: 1,
+  },
   monthLabel: {
     color: colors.text,
-    flexShrink: 1,
     textAlign: "center",
     fontFamily: fonts.display,
     fontSize: 18,
@@ -563,13 +610,14 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
+    minHeight: DAY_CELL_HEIGHT * MOST_WEEKS_IN_MONTH,
   },
   dayCell: {
     alignItems: "center",
     borderColor: "transparent",
     borderRadius: radius.md,
     borderWidth: 1,
-    height: 44,
+    height: DAY_CELL_HEIGHT,
     justifyContent: "center",
     width: "14.28%",
   },
@@ -578,10 +626,6 @@ const styles = StyleSheet.create({
   },
   dayToday: {
     borderColor: colors.sage,
-  },
-  daySelected: {
-    borderColor: colors.primary,
-    borderWidth: 2,
   },
   dayNumber: {
     color: colors.text,

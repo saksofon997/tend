@@ -1,7 +1,6 @@
 import { SceneBackground } from "@/components/scene-background";
 import {
   LIFE_AREA_ORDER,
-  REMINDER_POLL_MS,
   WEEKDAYS,
   dateInputToIso,
   isoToDateInputValue,
@@ -9,7 +8,13 @@ import {
 } from "@/constants";
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
-import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import type { ActivityEntryResponse, ItemResponse, UserResponse } from "@/types";
+import {
+  ADD_BUTTON_RAISE,
+  ADD_BUTTON_SIZE,
+  MIN_TAB_WIDTH,
+  centeredTabWidths,
+} from "@/utils/bottomBar";
 import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
@@ -18,17 +23,16 @@ import {
   dewDropLeft,
   dewDropLift,
 } from "@/utils/dewDrop";
-import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
-import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
+import { listView } from "@/utils/listView";
 import {
   type AppScreenKey,
   type TabKey,
   getTabTransitionTarget,
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
-import { TendApi } from "@api/tendApi";
+import type { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -36,6 +40,7 @@ import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
+import { OnboardingHeader } from "@components/onboarding-header";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
@@ -50,19 +55,15 @@ import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
+import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
+import { useHardwareBack } from "@hooks/useHardwareBack";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
-import {
-  CHECK_IN_PERIODS,
-  PRESETS_BY_AREA,
-  parseTimeToMinutes,
-  weekOrder,
-  weeklySupportTone,
-} from "@tend/domain";
+import { CHECK_IN_PERIODS, PRESETS_BY_AREA, weekOrder, weeklySupportTone } from "@tend/domain";
 import type {
   CheckInPeriod,
   CheckInSummary,
@@ -70,16 +71,28 @@ import type {
   TendItemType,
   TendPreset,
 } from "@tend/domain";
+import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
-import { itemFormValuesFromItem } from "@utils/itemFormValues";
-import { applyLocale, localeFromStorage } from "@utils/localePreference";
+import { resolveEditDismissal } from "@utils/editDismissal";
+import {
+  type AuthMode,
+  type ItemFormOrigin,
+  type OnboardingStepKey,
+  type RegisterOrigin,
+  resolveAuthBack,
+  resolveOnboardingBack,
+} from "@utils/flowBack";
+import { hasItemFormChanges, itemFormValuesFromItem } from "@utils/itemFormValues";
+import { closedItemModals, itemModalReducer } from "@utils/itemModalFlow";
+import { loadStartup } from "@utils/loadStartup";
+import { applyLocale } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
+import { onboardingPreviousStep, onboardingStepNumber } from "@utils/onboardingSteps";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { presetFormValues } from "@utils/presets";
 import { formatRhythm } from "@utils/rhythm";
-import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
-import { timeOptionsAfter } from "@utils/timeOptions";
+import { endTimeForStart } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -99,18 +112,28 @@ import {
   MoveHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   Settings,
   SlidersHorizontal,
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Animated,
-  BackHandler,
   Easing,
   Image,
   KeyboardAvoidingView,
@@ -120,6 +143,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   TextInput,
@@ -198,8 +222,6 @@ const TIMEZONE_OPTIONS = [
   "Australia/Sydney",
 ] as const;
 
-type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
-
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -211,7 +233,7 @@ export default function App() {
   );
 }
 
-function BootLoader() {
+function BootScreen({ onRetry }: { onRetry?: () => void }) {
   return (
     <SafeAreaView style={styles.bootScreen}>
       <Image
@@ -220,7 +242,46 @@ function BootLoader() {
         source={require("./assets/tend-logo.png")}
         style={styles.bootLogo}
       />
-      <ActivityIndicator color={colors.primary} />
+      {onRetry ? (
+        <View style={styles.bootRecovery}>
+          <Text
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+            style={styles.bootMessage}
+          >
+            {t("app.startup.error")}
+          </Text>
+          <PrimaryButton label={t("app.startup.retry")} onPress={onRetry} />
+        </View>
+      ) : (
+        <ActivityIndicator color={colors.primary} />
+      )}
+    </SafeAreaView>
+  );
+}
+
+function SessionRetryScreen({
+  onRetry,
+  onSignIn,
+}: {
+  onRetry: () => void;
+  onSignIn: () => void;
+}) {
+  return (
+    <SafeAreaView style={styles.bootScreen}>
+      <Image
+        accessibilityLabel={t("app.logo")}
+        resizeMode="contain"
+        source={require("./assets/tend-logo.png")}
+        style={styles.bootLogo}
+      />
+      <View style={styles.bootRecovery}>
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.bootMessage}>
+          {t("app.session.unavailable")}
+        </Text>
+        <PrimaryButton label={t("app.session.retry")} onPress={onRetry} />
+        <SecondaryButton label={t("app.session.signIn")} onPress={onSignIn} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -230,9 +291,11 @@ function AppBootstrap() {
   const [user, setUser] = useState<UserResponse | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("splash");
+  const [registerOrigin, setRegisterOrigin] = useState<RegisterOrigin>("splash");
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [checkingSession, setCheckingSession] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [locale, setLocaleState] = useState<Locale>(getLocale());
   const [fontsLoaded, fontError] = useFonts(tendFonts);
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
@@ -244,56 +307,44 @@ function AppBootstrap() {
   }, []);
 
   useEffect(() => {
+    if (!booting) {
+      return;
+    }
+
     let mounted = true;
 
     async function boot() {
       try {
-        const savedLocale = localeFromStorage(await storage.getString(LOCALE_STORAGE_KEY));
-        if (savedLocale) {
-          applyLocale(savedLocale);
+        const startup = await loadStartup((savedLocale) => {
           if (mounted) {
+            applyLocale(savedLocale);
             setLocaleState(savedLocale);
           }
-        }
-
-        const client = await TendApi.load();
-        if (!mounted) {
+        });
+        if (!mounted || !startup) {
           return;
         }
 
-        setApi(client);
-
-        if (client.hasSession) {
-          setCheckingSession(true);
-          const restoredUser = await restoreSession(client);
-          if (mounted) {
-            setUser(restoredUser);
-            if (restoredUser) {
-              void syncDefaultTimezone(client);
-              const status = await client.getOnboardingStatus().catch(() => ({ completed: true }));
-              if (mounted) {
-                setNeedsOnboarding(!status.completed);
-              }
-            }
-            if (mounted) {
-              setCheckingSession(false);
-            }
-          }
+        setApi(startup.api);
+        setSessionUnavailable(startup.sessionUnavailable);
+        setUser(startup.user);
+        setNeedsOnboarding(startup.needsOnboarding);
+        if (startup.user) {
+          void syncDefaultTimezone(startup.api);
         }
-      } catch {
-        // Boot errors surface on the sign-in screen after startup.
       } finally {
         if (mounted) {
+          setCheckingSession(false);
           setBooting(false);
         }
       }
     }
 
-    boot();
+    void boot();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [booting]);
 
   useEffect(() => {
     function applyResetUrl(url: string | null) {
@@ -320,6 +371,7 @@ function AppBootstrap() {
 
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
+    setSessionUnavailable(false);
     setUser(signedInUser);
     if (api) {
       void syncDefaultTimezone(api);
@@ -349,8 +401,34 @@ function AppBootstrap() {
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
   }
 
-  if (booting || !api || !fontsReady || checkingSession) {
-    return <BootLoader />;
+  const showingBootLoader = booting || !api || !fontsReady || checkingSession;
+
+  useHardwareBack(
+    useCallback(() => {
+      if (showingBootLoader || user) {
+        return false;
+      }
+
+      const action = resolveAuthBack(authMode, registerOrigin);
+      if (action.next) {
+        setAuthMode(action.next);
+      }
+
+      return action.consume;
+    }, [authMode, registerOrigin, showingBootLoader, user]),
+  );
+
+  function openRegister(origin: RegisterOrigin) {
+    setRegisterOrigin(origin);
+    setAuthMode("register");
+  }
+
+  if (booting || !fontsReady || checkingSession) {
+    return <BootScreen />;
+  }
+
+  if (!api) {
+    return <BootScreen onRetry={() => setBooting(true)} />;
   }
 
   if (!user) {
@@ -359,7 +437,7 @@ function AppBootstrap() {
         <LoginScreen
           api={api}
           locale={locale}
-          onCreateAccount={() => setAuthMode("register")}
+          onCreateAccount={() => openRegister("signIn")}
           onForgotPassword={() => setAuthMode("forgotPassword")}
           onLocaleChange={handleLocaleChange}
           onSignedIn={handleSignedIn}
@@ -406,10 +484,19 @@ function AppBootstrap() {
       );
     }
 
+    if (sessionUnavailable) {
+      return (
+        <SessionRetryScreen
+          onRetry={() => setBooting(true)}
+          onSignIn={() => setAuthMode("signIn")}
+        />
+      );
+    }
+
     return (
       <AuthSplashScreen
         locale={locale}
-        onCreateAccount={() => setAuthMode("register")}
+        onCreateAccount={() => openRegister("splash")}
         onLocaleChange={handleLocaleChange}
         onSignIn={() => setAuthMode("signIn")}
       />
@@ -544,9 +631,11 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const checkInMemory = useRef(createCheckInMemory()).current;
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+  useHardwareBack(
+    useCallback(() => {
       const action = resolveHardwareBackAction(activeTab);
 
       if (action.nextTab) {
@@ -554,10 +643,8 @@ function AuthedApp({
       }
 
       return action.consume;
-    });
-
-    return () => subscription.remove();
-  }, [activeTab]);
+    }, [activeTab]),
+  );
 
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
@@ -573,7 +660,13 @@ function AuthedApp({
           }
 
           if (tab === "activity") {
-            return <ActivityScreen api={api} onBack={() => setActiveTab("checkIn")} />;
+            return (
+              <ActivityScreen
+                api={api}
+                onBack={() => setActiveTab("checkIn")}
+                onHistoryChange={() => setHistoryRevision((revision) => revision + 1)}
+              />
+            );
           }
 
           if (tab === "add") {
@@ -581,7 +674,14 @@ function AuthedApp({
           }
 
           if (tab === "checkIn") {
-            return <CheckInScreen api={api} onOpenActivity={() => setActiveTab("activity")} />;
+            return (
+              <CheckInScreen
+                api={api}
+                historyRevision={historyRevision}
+                memory={checkInMemory}
+                onOpenActivity={() => setActiveTab("activity")}
+              />
+            );
           }
 
           return (
@@ -716,6 +816,28 @@ function BottomBar({
   const dropLift = useRef(new Animated.Value(0)).current;
   const dropOpacity = useRef(new Animated.Value(0)).current;
   const dropY = useMemo(() => Animated.add(dropBaseY, dropLift), [dropBaseY, dropLift]);
+  const { fontScale } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
+  const labelKeys: TabKey[] = items.filter((item) => item.key !== "add").map((item) => item.key);
+  const measureId = `${fontScale}:${items.map((item) => item.label).join()}`;
+  const [measured, setMeasured] = useState<{ id: string; widths: Partial<Record<TabKey, number>> }>(
+    {
+      id: measureId,
+      widths: {},
+    },
+  );
+  const labelWidths = labelKeys.flatMap((key) =>
+    measured.id === measureId ? (measured.widths[key] ?? []) : [],
+  );
+  const slotWidths =
+    labelWidths.length === labelKeys.length ? centeredTabWidths(rowWidth, labelWidths) : null;
+
+  function measureLabel(key: TabKey, width: number) {
+    setMeasured((previous) => ({
+      id: measureId,
+      widths: { ...(previous.id === measureId ? previous.widths : {}), [key]: width },
+    }));
+  }
 
   const syncDew = useCallback(
     (key: TabKey, animate: boolean) => {
@@ -816,7 +938,11 @@ function BottomBar({
   return (
     <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
       <View style={styles.bottomBarInset}>
-        <View style={styles.bottomBarRow}>
+        <View
+          accessibilityRole="tablist"
+          style={styles.bottomBarRow}
+          onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+        >
           <Animated.View
             pointerEvents="none"
             style={[
@@ -832,16 +958,18 @@ function BottomBar({
           {items.map(({ key, label, Icon }) => {
             const active = activeKey === key;
             const isAdd = key === "add";
+            const slotWidth = slotWidths?.[labelKeys.indexOf(key)];
 
             return (
               <Pressable
                 key={key}
-                accessibilityRole="button"
+                accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
                 android_ripple={{ color: "rgba(89, 109, 85, 0.14)", borderless: false }}
                 style={({ pressed }) => [
                   isAdd ? styles.addTabButton : styles.tabButton,
+                  !isAdd && slotWidth ? { flexGrow: 0, width: slotWidth } : null,
                   pressed ? styles.tabPressed : null,
                 ]}
                 onPress={() => onChange(key)}
@@ -850,30 +978,28 @@ function BottomBar({
                   registerSlot(key, x, y, width);
                 }}
               >
-                <View
-                  collapsable={false}
-                  style={isAdd ? styles.addTabIconWrap : styles.tabIconWrap}
-                >
-                  {isAdd ? (
-                    <StableTabIcon Icon={Icon} color={colors.inverse} size={26} />
-                  ) : (
-                    <TabIconSlot
-                      Icon={Icon}
-                      active={active}
-                      activeColor={colors.primary}
-                      idleColor={colors.textMuted}
-                      size={21}
-                    />
-                  )}
-                </View>
-                {!isAdd ? (
-                  <Text
-                    style={[styles.tabLabel, active ? styles.tabLabelActive : null]}
-                    numberOfLines={1}
-                  >
-                    {label}
-                  </Text>
-                ) : null}
+                {isAdd ? (
+                  <StableTabIcon Icon={Icon} color={colors.inverse} size={26} />
+                ) : (
+                  <>
+                    <View collapsable={false} style={styles.tabIconWrap}>
+                      <TabIconSlot
+                        Icon={Icon}
+                        active={active}
+                        activeColor={colors.primary}
+                        idleColor={colors.textMuted}
+                        size={21}
+                      />
+                    </View>
+                    <Text
+                      key={measureId}
+                      style={[styles.tabLabel, active ? styles.tabLabelActive : null]}
+                      onLayout={(event) => measureLabel(key, event.nativeEvent.layout.width)}
+                    >
+                      {label}
+                    </Text>
+                  </>
+                )}
               </Pressable>
             );
           })}
@@ -1363,9 +1489,6 @@ function ResetPasswordScreen({
   );
 }
 
-type OnboardingStepKey = "welcome" | "choose" | "preset" | "itemForm";
-type ItemFormOrigin = "choose" | "preset";
-
 interface ItemDraft {
   name: string;
   type: TendItemType;
@@ -1374,14 +1497,6 @@ interface ItemDraft {
   lastTendedDate: string;
   sharedWithEmail: string;
 }
-
-const ONBOARDING_TOTAL_STEPS = 4;
-const ONBOARDING_STEP_NUMBERS: Record<OnboardingStepKey, number> = {
-  welcome: 1,
-  choose: 2,
-  preset: 3,
-  itemForm: 4,
-};
 
 function createDefaultDraft(todayDate: string): ItemDraft {
   return {
@@ -1404,6 +1519,18 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft(todayDate));
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const goBack = useCallback(() => {
+    const action = resolveOnboardingBack(step, itemFormOrigin, submitting);
+    if (action.next) {
+      setError(null);
+      setStep(action.next);
+    }
+
+    return action.consume;
+  }, [itemFormOrigin, step, submitting]);
+
+  useHardwareBack(goBack);
 
   async function finishOnboarding() {
     setSubmitting(true);
@@ -1453,12 +1580,17 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     }
   }
 
+  const stepNumber = onboardingStepNumber(step, itemFormOrigin);
+  const previousStep = onboardingPreviousStep(step, itemFormOrigin);
+  const onBack = previousStep ? goBack : undefined;
+
   if (step === "welcome") {
     const promoSlide = promoSlides[carouselIndex];
 
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
         title={carouselIndex === 0 ? t("onboarding.welcome.title") : promoSlide.title}
         description={promoSlide.description}
         footer={
@@ -1486,6 +1618,9 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
+        onBack={onBack}
+        backDisabled={submitting}
         title={t("onboarding.choose.title")}
         description={t("onboarding.choose.description")}
         footer={
@@ -1509,15 +1644,6 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
                 {submitting ? t("onboarding.skipping") : t("onboarding.skipForNow")}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.onboardingGhostButton}
-              onPress={() => {
-                setError(null);
-                setStep("welcome");
-              }}
-            >
-              <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-            </TouchableOpacity>
           </>
         }
       >
@@ -1530,19 +1656,10 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
+        onBack={onBack}
         title={t("onboarding.preset.title")}
         description={t("onboarding.preset.description")}
-        footer={
-          <TouchableOpacity
-            style={styles.onboardingGhostButton}
-            onPress={() => {
-              setError(null);
-              setStep("choose");
-            }}
-          >
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </TouchableOpacity>
-        }
       >
         <View style={styles.onboardingChipRow}>
           {LIFE_AREA_ORDER.map((area) => (
@@ -1579,20 +1696,11 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   return (
     <OnboardingShell
       step={step}
+      stepNumber={stepNumber}
+      onBack={onBack}
+      backDisabled={submitting}
       title={t("onboarding.addFirstItem")}
       description={t("onboarding.form.description")}
-      footer={
-        <TouchableOpacity
-          disabled={submitting}
-          style={[styles.onboardingGhostButton, submitting ? styles.buttonDisabled : null]}
-          onPress={() => {
-            setError(null);
-            setStep(itemFormOrigin === "preset" ? "preset" : "choose");
-          }}
-        >
-          <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-        </TouchableOpacity>
-      }
     >
       <ItemForm
         values={draft}
@@ -1608,16 +1716,22 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
 }
 
 function OnboardingShell({
+  backDisabled,
   children,
   description,
   footer,
+  onBack,
   step,
+  stepNumber,
   title,
 }: {
+  backDisabled?: boolean;
   children: ReactNode;
   description: string;
-  footer: ReactNode;
+  footer?: ReactNode;
+  onBack?: () => void;
   step: OnboardingStepKey;
+  stepNumber: number;
   title: string;
 }) {
   return (
@@ -1625,6 +1739,7 @@ function OnboardingShell({
       <SceneBackground />
       <KeyboardAwareScreen>
         <ScrollView
+          key={step}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.onboardingContent, styles.keyboardAwareScrollContent]}
@@ -1639,33 +1754,11 @@ function OnboardingShell({
             />
           </View>
           <View style={styles.onboardingCard}>
-            <View style={styles.onboardingStepHeader}>
-              <Text style={styles.onboardingStepLabel}>
-                {t("onboarding.step", {
-                  step: ONBOARDING_STEP_NUMBERS[step],
-                  total: ONBOARDING_TOTAL_STEPS,
-                })}
-              </Text>
-              <View style={styles.onboardingStepDots}>
-                {Array.from({ length: ONBOARDING_TOTAL_STEPS }, (_, i) => i + 1).map(
-                  (stepNumber) => (
-                    <View
-                      key={stepNumber}
-                      style={[
-                        styles.onboardingStepDot,
-                        stepNumber <= ONBOARDING_STEP_NUMBERS[step]
-                          ? styles.onboardingStepDotActive
-                          : null,
-                      ]}
-                    />
-                  ),
-                )}
-              </View>
-            </View>
+            <OnboardingHeader stepNumber={stepNumber} onBack={onBack} backDisabled={backDisabled} />
             <Text style={styles.onboardingTitle}>{title}</Text>
             <Text style={styles.onboardingDescription}>{description}</Text>
             <View style={styles.onboardingBody}>{children}</View>
-            <View style={styles.onboardingFooter}>{footer}</View>
+            {footer ? <View style={styles.onboardingFooter}>{footer}</View> : null}
           </View>
         </ScrollView>
       </KeyboardAwareScreen>
@@ -1736,27 +1829,33 @@ function PromoPager({
 }
 
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
-  const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
-  const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
+  const [{ detailItem, editingItem }, dispatchItemModal] = useReducer(
+    itemModalReducer,
+    closedItemModals,
+  );
   const {
     error,
+    filteredItems,
     groups,
+    highlight,
     items,
     lifeAreaFilter,
     loadItems,
-    loading,
+    loaded,
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
+    undoTend,
   } = useHomeItems(api);
 
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
     [groups.needsAttention.length, groups.gettingStale.length],
   );
+
+  const { showEmpty, showSkeleton } = listView({ count: items.length, error, loaded });
 
   const allFresh =
     groups.lookingGood.length > 0 &&
@@ -1768,28 +1867,11 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
       ? t("home.allFresh.title")
       : null;
 
-  const fetchReminders = useCallback(async () => {
-    try {
-      const reminders = await api.listReminders();
-      setHighlight(pickHighlight(reminders.surfaceNow));
-    } catch {
-      // Home still has the item list if reminder surfacing is temporarily unavailable.
-    }
-  }, [api]);
-
-  useEffect(() => {
-    fetchReminders();
-
-    const interval = setInterval(fetchReminders, REMINDER_POLL_MS);
-    return () => clearInterval(interval);
-  }, [fetchReminders]);
-
   async function handleMarkTended(itemId: string): Promise<boolean> {
     try {
       const { event, item } = await markTendedItem(itemId);
       setUndoable({ eventId: event.id, name: item.name });
       swipeHint.markLearned();
-      void fetchReminders();
       return true;
     } catch (tendError) {
       Alert.alert(t("errors.item.mark"), getErrorMessage(tendError, t("errors.retry")));
@@ -1800,20 +1882,19 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   async function handleUndo(eventId: string) {
     setUndoable(null);
     try {
-      await api.deleteActivity(eventId);
-      await Promise.all([loadItems(), fetchReminders()]);
+      await undoTend(eventId);
     } catch (undoError) {
       Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));
     }
   }
 
-  async function handleRefresh() {
-    await refreshHomeData(loadItems, fetchReminders);
+  function openItem(item: ItemResponse) {
+    dispatchItemModal({ type: "open", item });
   }
 
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <ScreenScroll refreshing={refreshing} onRefresh={() => void loadItems(true)}>
         <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
@@ -1825,14 +1906,14 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
           {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
         </View>
 
-        {error ? <AlertBox message={error} tone="error" /> : null}
-        {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
+        {error ? <LoadError message={error} onRetry={() => void loadItems()} /> : null}
+        {showSkeleton ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
 
-        {!loading && items.length === 0 ? (
+        {showEmpty ? (
           <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
         ) : null}
 
-        {!loading && items.length > 0 ? (
+        {items.length > 0 ? (
           <>
             <LifeAreaFilter items={items} selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
             {swipeHint.visible ? (
@@ -1847,7 +1928,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.needsAttention.length}
               defaultOpen={sectionDefaults.needsAttention}
               items={groups.needsAttention}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
@@ -1856,7 +1937,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.gettingStale.length}
               defaultOpen={sectionDefaults.gettingStale}
               items={groups.gettingStale}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
@@ -1865,7 +1946,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.lookingGood.length}
               defaultOpen={sectionDefaults.lookingGood}
               items={groups.lookingGood}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
           </>
@@ -1875,47 +1956,33 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
           animationType="slide"
           presentationStyle="pageSheet"
           visible={detailItem !== null}
-          onRequestClose={() => setDetailItem(null)}
+          onRequestClose={() => dispatchItemModal({ type: "close" })}
         >
           {detailItem ? (
-            <ItemDetailScreen
-              api={api}
-              item={detailItem}
-              onClose={() => setDetailItem(null)}
-              onEdit={(item) => {
-                setDetailItem(null);
-                setEditingItem(item);
-              }}
-              onChanged={async () => {
-                await loadItems();
-                await fetchReminders();
-              }}
-            />
-          ) : null}
-        </Modal>
-
-        <Modal
-          animationType="slide"
-          presentationStyle="pageSheet"
-          visible={editingItem !== null}
-          onRequestClose={() => setEditingItem(null)}
-        >
-          {editingItem ? (
-            <EditItemScreen
-              api={api}
-              item={editingItem}
-              onClose={() => setEditingItem(null)}
-              onSaved={async () => {
-                setEditingItem(null);
-                await loadItems();
-                await fetchReminders();
-              }}
-              onDeleted={async () => {
-                setEditingItem(null);
-                await loadItems();
-                await fetchReminders();
-              }}
-            />
+            <>
+              <ItemDetailScreen
+                api={api}
+                item={detailItem}
+                onClose={() => dispatchItemModal({ type: "close" })}
+                onEdit={(item) => dispatchItemModal({ type: "edit", item })}
+                onChanged={() => loadItems()}
+              />
+              {editingItem ? (
+                <EditItemScreen
+                  api={api}
+                  item={editingItem}
+                  onClose={() => dispatchItemModal({ type: "cancelEdit" })}
+                  onSaved={async (item) => {
+                    dispatchItemModal({ type: "saved", item });
+                    await loadItems();
+                  }}
+                  onDeleted={async () => {
+                    dispatchItemModal({ type: "deleted" });
+                    await loadItems();
+                  }}
+                />
+              ) : null}
+            </>
           ) : null}
         </Modal>
       </ScreenScroll>
@@ -1931,7 +1998,15 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   );
 }
 
-function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
+function ActivityScreen({
+  api,
+  onBack,
+  onHistoryChange,
+}: {
+  api: TendApi;
+  onBack: () => void;
+  onHistoryChange: () => void;
+}) {
   const [name, setName] = useState("");
   const [debouncedName, setDebouncedName] = useState("");
   const [type, setType] = useState<"" | "must" | "want">("");
@@ -1943,21 +2018,13 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     return () => clearTimeout(handle);
   }, [name]);
 
-  const invertedDates = Boolean(from && to && from > to);
-  const filters = useMemo(
-    () => ({
-      q: debouncedName.trim() || undefined,
-      type: type || undefined,
-      from: from && !invertedDates ? from : undefined,
-      to: to && !invertedDates ? to : undefined,
-    }),
-    [debouncedName, type, from, to, invertedDates],
+  const { canRequest, filters, hasFilters, invertedDates } = useMemo(
+    () => resolveActivitySearch({ q: debouncedName, type, from, to }),
+    [debouncedName, type, from, to],
   );
-  const filtersActive = Boolean(filters.q || filters.type || filters.from || filters.to);
-  const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
-    api,
-    filters,
-  );
+  const { deleteActivity, error, events, groups, loadActivity, loaded, updateActivity } =
+    useActivityEvents(api, filters, canRequest);
+  const { showEmpty, showSkeleton } = listView({ count: events.length, error, loaded });
 
   function confirmDelete(eventId: string) {
     Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
@@ -1968,6 +2035,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
         onPress: async () => {
           try {
             await deleteActivity(eventId);
+            onHistoryChange();
           } catch (deleteError) {
             Alert.alert(
               t("errors.activity.delete"),
@@ -1979,14 +2047,15 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     ]);
   }
 
+  async function changeEventDate(eventId: string, tendedAt: string) {
+    await updateActivity(eventId, tendedAt);
+    onHistoryChange();
+  }
+
   return (
     <ScreenScroll>
       <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
+        <BackLink label={t("activity.back")} onPress={onBack} />
         <Text style={styles.pageTitle}>{t("activity.title")}</Text>
         <Text style={styles.pageSubtitle}>{t("activity.subtitle")}</Text>
       </View>
@@ -1994,7 +2063,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
       <View style={styles.settingsCard}>
         <View style={styles.sectionHeader}>
           <Text style={styles.cardTitle}>{t("activity.search.title")}</Text>
-          {filtersActive ? (
+          {hasFilters ? (
             <Pressable
               onPress={() => {
                 setName("");
@@ -2066,18 +2135,28 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
             </Field>
           </View>
         </View>
+
+        {invertedDates ? (
+          <Text accessibilityRole="alert" style={styles.activityDateGuidance}>
+            {t("activity.search.reversedDates")}
+          </Text>
+        ) : null}
       </View>
 
-      {error ? <AlertBox message={error} tone="error" /> : null}
-      {loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
-      {!loading && events.length === 0 ? (
+      {!invertedDates && error ? (
+        <LoadError message={error} onRetry={() => void loadActivity()} />
+      ) : null}
+      {!invertedDates && showSkeleton ? (
+        <ActivitySkeleton label={t("common.loadingActivity")} />
+      ) : null}
+      {!invertedDates && showEmpty ? (
         <EmptyState
-          title={t(filtersActive ? "activity.empty.filtered.title" : "activity.empty.title")}
-          body={t(filtersActive ? "activity.empty.filtered.body" : "activity.empty.body")}
+          title={t(hasFilters ? "activity.empty.filtered.title" : "activity.empty.title")}
+          body={t(hasFilters ? "activity.empty.filtered.body" : "activity.empty.body")}
         />
       ) : null}
 
-      {!loading
+      {!invertedDates
         ? groups.map((group) => (
             <View key={group.label} style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -2090,7 +2169,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
                     key={event.id}
                     event={event}
                     onDelete={() => confirmDelete(event.id)}
-                    onUpdate={updateActivity}
+                    onUpdate={changeEventDate}
                   />
                 ))}
               </View>
@@ -2108,51 +2187,36 @@ const CHECK_IN_PERIOD_LABELS = {
   all: "checkIn.period.all",
 } as const;
 
-function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: () => void }) {
-  const [period, setPeriod] = useState<CheckInPeriod>("week");
-  const [summary, setSummary] = useState<CheckInSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadCheckIn = useCallback(
-    async (showRefreshing = false) => {
-      if (showRefreshing) {
-        setRefreshing(true);
-      }
-
-      setError(null);
-      try {
-        const body = await api.listCheckIn(period);
-        setSummary(body.summary);
-      } catch (loadError) {
-        setError(getErrorMessage(loadError, t("errors.checkIn.load")));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [api, period],
-  );
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadInitialCheckIn() {
-      await loadCheckIn();
-      if (!mounted) {
-        return;
-      }
-    }
-
-    loadInitialCheckIn();
-    return () => {
-      mounted = false;
-    };
-  }, [loadCheckIn]);
+function CheckInScreen({
+  api,
+  historyRevision,
+  memory,
+  onOpenActivity,
+}: {
+  api: TendApi;
+  historyRevision: number;
+  memory: CheckInMemory;
+  onOpenActivity: () => void;
+}) {
+  const {
+    error,
+    loading,
+    period,
+    refresh,
+    refreshing,
+    scrollRef,
+    scrollHandlers,
+    selectPeriod,
+    summary,
+  } = useCheckIn(api, memory, historyRevision);
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={() => loadCheckIn(true)}>
+    <ScreenScroll
+      refreshing={refreshing}
+      onRefresh={refresh}
+      scrollRef={scrollRef}
+      scrollHandlers={scrollHandlers}
+    >
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2179,13 +2243,7 @@ function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: 
               key={entry}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onPress={() => {
-                if (entry === period) {
-                  return;
-                }
-                setPeriod(entry);
-                setLoading(true);
-              }}
+              onPress={() => selectPeriod(entry)}
               style={[styles.periodChip, selected ? styles.periodChipSelected : null]}
             >
               <Text
@@ -2453,6 +2511,18 @@ function ActivityEventRow({
 }
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
+  const scrollRef = useRef<ScrollView>(null);
+
+  const scrollToError = useCallback((field: View) => {
+    const scrollView = scrollRef.current;
+    const scrollNode = scrollView?.getNativeScrollRef();
+    if (!scrollView || !scrollNode) return;
+
+    field.measureLayout(scrollNode, (_x, y) => {
+      scrollView.scrollTo({ y: Math.max(0, y - spacing.md), animated: false });
+    });
+  }, []);
+
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [values, setValues] = useState({
     name: "",
@@ -2508,7 +2578,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   }
 
   return (
-    <ScreenScroll keyboardShouldPersistTaps="handled">
+    <ScreenScroll keyboardShouldPersistTaps="handled" scrollRef={scrollRef}>
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2538,6 +2608,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
           submittingLabel={t("items.add.saving")}
           submitting={submitting}
           formError={error}
+          onRevealError={scrollToError}
           foldOptional
         />
       </View>
@@ -2556,7 +2627,7 @@ function EditItemScreen({
   item: ItemResponse;
   onClose: () => void;
   onDeleted: () => void | Promise<void>;
-  onSaved: () => void | Promise<void>;
+  onSaved: (item: ItemResponse) => void | Promise<void>;
 }) {
   const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
   const [values, setValues] = useState(initialValues);
@@ -2569,7 +2640,7 @@ function EditItemScreen({
     setError(null);
 
     try {
-      await api.updateItem(item.id, {
+      const { item: savedItem } = await api.updateItem(item.id, {
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
@@ -2577,11 +2648,32 @@ function EditItemScreen({
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
-      await onSaved();
+      await onSaved(savedItem);
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.update")));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function requestClose() {
+    const dismissal = resolveEditDismissal({
+      busy: submitting || deleting,
+      dirty: hasItemFormChanges(initialValues, values),
+    });
+
+    if (dismissal === "close") {
+      onClose();
+    } else if (dismissal === "confirm") {
+      Alert.alert(
+        t("items.edit.discard.title"),
+        t("items.edit.discard.description"),
+        [
+          { text: t("items.edit.discard.keep"), style: "cancel" },
+          { text: t("items.edit.discard.confirm"), style: "destructive", onPress: onClose },
+        ],
+        { cancelable: true },
+      );
     }
   }
 
@@ -2608,52 +2700,59 @@ function EditItemScreen({
   }
 
   return (
-    <SafeAreaView style={styles.modalScreen}>
-      <SceneBackground />
-      <ScreenScroll keyboardShouldPersistTaps="handled">
-        <View style={styles.pageHeader}>
-          <View style={styles.pageHeaderRow}>
-            <View style={styles.pageHeaderText}>
-              <BackLink label={t("onboarding.back")} onPress={onClose} />
-              <Text style={styles.pageTitle}>{t("items.edit.title")}</Text>
-              <Text style={styles.pageSubtitle}>{t("items.edit.subtitle")}</Text>
+    <Modal
+      animationType="slide"
+      presentationStyle="pageSheet"
+      visible
+      onRequestClose={requestClose}
+    >
+      <SafeAreaView style={styles.modalScreen}>
+        <SceneBackground />
+        <ScreenScroll keyboardShouldPersistTaps="handled">
+          <View style={styles.pageHeader}>
+            <View style={styles.pageHeaderRow}>
+              <View style={styles.pageHeaderText}>
+                <BackLink label={t("onboarding.back")} onPress={requestClose} />
+                <Text style={styles.pageTitle}>{t("items.edit.title")}</Text>
+                <Text style={styles.pageSubtitle}>{t("items.edit.subtitle")}</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        <View style={styles.settingsCard}>
-          <ItemForm
-            key={item.id}
-            values={values}
-            onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-            onSubmit={saveItem}
-            submitLabel={t("items.edit.save")}
-            submittingLabel={t("items.edit.saving")}
-            submitting={submitting}
-            formError={error}
-          />
-          {item.canDelete ? (
-            <View style={styles.deleteItemSection}>
-              <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={submitting || deleting}
-                style={[
-                  styles.deleteItemButton,
-                  submitting || deleting ? styles.buttonDisabled : null,
-                ]}
-                onPress={confirmDelete}
-              >
-                {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
-                <Text style={styles.deleteItemButtonText}>
-                  {deleting ? t("items.delete.deleting") : t("items.delete.action")}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </View>
-      </ScreenScroll>
-    </SafeAreaView>
+          <View style={styles.settingsCard}>
+            <ItemForm
+              key={item.id}
+              values={values}
+              onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+              onSubmit={saveItem}
+              submitLabel={t("items.edit.save")}
+              submittingLabel={t("items.edit.saving")}
+              submitting={submitting}
+              formError={error}
+            />
+            {item.canDelete ? (
+              <View style={styles.deleteItemSection}>
+                <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={submitting || deleting}
+                  style={[
+                    styles.deleteItemButton,
+                    submitting || deleting ? styles.buttonDisabled : null,
+                  ]}
+                  onPress={confirmDelete}
+                >
+                  {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
+                  <Text style={styles.deleteItemButtonText}>
+                    {deleting ? t("items.delete.deleting") : t("items.delete.action")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        </ScreenScroll>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -2711,22 +2810,21 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
                   <View key={window.key} style={styles.windowRow}>
                     <TimeSelect
                       value={window.startTime}
-                      accessibilityLabel={t("availability.startTime")}
-                      onChange={(startTime) => {
-                        const endAfterStart = timeOptionsAfter(startTime);
-                        const endTime =
-                          parseTimeToMinutes(window.endTime) <= parseTimeToMinutes(startTime)
-                            ? (endAfterStart[0] ?? window.endTime)
-                            : window.endTime;
-
-                        updateWindow(window.key, { startTime, endTime });
-                      }}
+                      day={label}
+                      endpoint={t("availability.startTime")}
+                      onChange={(startTime) =>
+                        updateWindow(window.key, {
+                          startTime,
+                          endTime: endTimeForStart(startTime, window.endTime),
+                        })
+                      }
                     />
                     <Text style={styles.toText}>{t("common.to")}</Text>
                     <TimeSelect
                       value={window.endTime}
                       afterTime={window.startTime}
-                      accessibilityLabel={t("availability.endTime")}
+                      day={label}
+                      endpoint={t("availability.endTime")}
                       onChange={(endTime) => updateWindow(window.key, { endTime })}
                     />
                     <IconButton
@@ -3242,6 +3340,15 @@ function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }
   );
 }
 
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View style={styles.listStack}>
+      <AlertBox message={message} tone="error" />
+      <SecondaryButton label={t("common.retry")} Icon={RefreshCw} onPress={onRetry} />
+    </View>
+  );
+}
+
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.emptyState}>
@@ -3257,15 +3364,22 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollHandlers,
+  scrollRef,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollHandlers?: Pick<ScrollViewProps, "onContentSizeChange" | "onScroll" | "onScrollBeginDrag">;
+  scrollRef?: Ref<ScrollView>;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        {...scrollHandlers}
+        ref={scrollRef}
+        scrollEventThrottle={16}
         style={styles.screen}
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
@@ -3340,6 +3454,19 @@ const styles = StyleSheet.create({
     gap: spacing.xxl,
     justifyContent: "center",
   },
+  bootRecovery: {
+    alignSelf: "center",
+    gap: spacing.lg,
+    maxWidth: 360,
+    paddingHorizontal: spacing.lg,
+    width: "100%",
+  },
+  bootMessage: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    textAlign: "center",
+  },
   bootLogo: {
     height: 44,
     width: 148,
@@ -3348,16 +3475,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopColor: colors.borderSubtle,
     borderTopWidth: 1,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   bottomBarInset: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   bottomBarRow: {
     alignItems: "flex-end",
     flexDirection: "row",
-    gap: spacing.xs,
-    justifyContent: "space-around",
+    flexWrap: "wrap",
+    justifyContent: "center",
   },
   tabDew: {
     backgroundColor: colors.primaryMuted,
@@ -3381,16 +3508,28 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     alignItems: "center",
-    flex: 1,
+    flexBasis: "auto",
+    flexGrow: 1,
     minHeight: 54,
+    minWidth: MIN_TAB_WIDTH,
   },
   tabPressed: {
     opacity: 0.72,
   },
   addTabButton: {
     alignItems: "center",
-    flex: 1,
-    minHeight: 54,
+    backgroundColor: colors.primary,
+    borderRadius: radius.round,
+    elevation: 3,
+    height: ADD_BUTTON_SIZE,
+    justifyContent: "center",
+    marginBottom: ADD_BUTTON_RAISE,
+    overflow: "hidden",
+    shadowColor: "#3F382F",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    width: ADD_BUTTON_SIZE,
   },
   tabIconSlot: {
     height: 21,
@@ -3406,20 +3545,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 40,
   },
-  addTabIconWrap: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: radius.round,
-    elevation: 3,
-    height: 54,
-    justifyContent: "center",
-    marginTop: -20,
-    shadowColor: "#3F382F",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    width: 54,
-  },
   tabLabel: {
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
@@ -3429,7 +3554,6 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: colors.primary,
-    fontFamily: fonts.bodySemibold,
   },
   pageHeader: {
     marginBottom: spacing.xl,
@@ -3778,6 +3902,13 @@ const styles = StyleSheet.create({
   activityDateFilterField: {
     flex: 1,
   },
+  activityDateGuidance: {
+    color: colors.error,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: -spacing.sm,
+  },
   activityRow: {
     alignItems: "center",
     backgroundColor: colors.card,
@@ -3843,11 +3974,14 @@ const styles = StyleSheet.create({
   dayHeader: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
     justifyContent: "space-between",
   },
   windowRow: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   toText: {
@@ -4147,31 +4281,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     padding: spacing.xl,
-  },
-  onboardingStepHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.md,
-    justifyContent: "space-between",
-    marginBottom: spacing.lg,
-  },
-  onboardingStepLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  onboardingStepDots: {
-    flexDirection: "row",
-    gap: spacing.xs,
-  },
-  onboardingStepDot: {
-    backgroundColor: colors.border,
-    borderRadius: radius.round,
-    height: 7,
-    width: 18,
-  },
-  onboardingStepDotActive: {
-    backgroundColor: colors.primary,
   },
   onboardingTitle: {
     color: colors.text,

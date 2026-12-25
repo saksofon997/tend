@@ -66,8 +66,10 @@ days in the user's timezone.
 | 401 | `{ error: string }` | Not signed in |
 
 `recentEvents` returns the latest 20 events. `regularity` includes `tendedDates`
-(`YYYY-MM-DD` in the user's timezone), `tendedDayCount`, `tendedDaysThisMonth`,
-and `typicalGapDays` (median gap between tended days, or `null`).
+(`YYYY-MM-DD` in the user's timezone), `tendedDayEventCounts` (number of events
+on each of those dates, not limited to the `recentEvents` preview),
+`tendedDayCount`, `tendedDaysThisMonth`, and `typicalGapDays` (median gap
+between tended days, or `null`).
 
 ---
 
@@ -86,7 +88,7 @@ The returned item includes `canDelete`, which is `true` only when the signed-in 
 | type | `"must"` \| `"want"` | no | Reminder strictness |
 | rhythmDays | integer | no | Target rhythm in days |
 | lifeArea | string \| null | no | Life area |
-| lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. The returned `lastTendedAt` is the newest event. |
+| lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. `null` does not erase history or mark the item never tended: it resets `lastTendedAt` to the newest event, or to `null` when the item has no events. The returned `lastTendedAt` is the newest event. |
 | archived | boolean | no | `true` archives; `false` restores |
 | sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing |
 
@@ -136,6 +138,35 @@ Mark an item as tended. Appends a tend event. `lastTendedAt` becomes the later o
 |--------|------|-------------|
 | 200 | `{ item: Item, event: TendEvent }` | Tended |
 | 404 | `{ error: string }` | Not found |
+| 401 | `{ error: string }` | Not signed in |
+
+---
+
+### `DELETE /api/v1/items/:id/days/:date`
+
+Remove every tend event logged on one calendar day in the signed-in user's
+timezone, including events older than the `recentEvents` preview. The removal is
+atomic: either all of the day's events go, or none do. Recomputes `lastTendedAt`
+from the latest remaining event, or `null` if none remain. Either participant can
+remove a day from a shared item. Repeating the request is safe; a day with
+nothing logged returns `deletedEvents: 0`.
+
+**Auth:** Session cookie (required)
+
+**Path parameters**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | string (uuid) | Item id |
+| date | `YYYY-MM-DD` | Day to clear, as listed in `regularity.tendedDates` |
+
+**Responses**
+
+| Status | Body | Description |
+|--------|------|-------------|
+| 200 | `{ item: Item, deletedEvents: number }` | Day cleared and item resynced |
+| 400 | `{ error: string }` | Not a real calendar date |
+| 404 | `{ error: string }` | Item not found |
 | 401 | `{ error: string }` | Not signed in |
 
 ---

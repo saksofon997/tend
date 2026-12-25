@@ -12,12 +12,12 @@ export async function markTimezoneChosen() {
 }
 
 export async function syncDefaultTimezone(api: TendApi) {
-  const alreadySynced = await storage.getString(TIMEZONE_AUTOSYNC_KEY);
-  if (alreadySynced) {
-    return;
-  }
-
   try {
+    const alreadySynced = await storage.getString(TIMEZONE_AUTOSYNC_KEY);
+    if (alreadySynced) {
+      return;
+    }
+
     const response = await api.getSettings();
     const device = deviceTimeZone();
     if (response.settings.timezone === "UTC" && device !== "UTC") {
@@ -25,6 +25,6 @@ export async function syncDefaultTimezone(api: TendApi) {
     }
     await markTimezoneChosen();
   } catch {
-    // Retry on the next signed-in launch if settings are unreachable.
+    // Retry on the next signed-in launch if storage or settings are unavailable.
   }
 }

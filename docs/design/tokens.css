@@ -100,6 +100,7 @@
   --tend-text-2xl: 2rem; /* 32px — screen titles */
   --tend-text-3xl: 2.25rem; /* 36px — editorial titles */
   --tend-text-stat: 2.5rem; /* 40px — large statistics */
+  --tend-text-hero: clamp(2rem, 1rem + 4.5vw, 3.5rem); /* 32–56px — landing promise */
 
   --tend-leading-tight: 1.25;
   --tend-leading-normal: 1.5;

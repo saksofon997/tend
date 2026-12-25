@@ -152,7 +152,7 @@ export class TendApi {
   async completeOnboarding() {
     return this.request<OnboardingStatusResponse>("/api/v1/onboarding", {
       method: "PUT",
-      body: { completed: true, timezone: deviceTimeZone() },
+      body: { completed: true },
     });
   }
 
@@ -186,13 +186,20 @@ export class TendApi {
     });
   }
 
-  async tendItem(itemId: string, tendedAt?: string) {
+  async tendItem(itemId: string, tendedOn?: string) {
     return this.request<{ item: ItemResponse; event: TendEventResponse }>(
       `/api/v1/items/${itemId}/tend`,
       {
         method: "POST",
-        body: tendedAt ? { tendedAt } : {},
+        body: tendedOn ? { tendedOn } : {},
       },
+    );
+  }
+
+  async removeItemDay(itemId: string, date: string) {
+    return this.request<{ item: ItemResponse; deletedEvents: number }>(
+      `/api/v1/items/${itemId}/days/${date}`,
+      { method: "DELETE" },
     );
   }
 
@@ -214,12 +221,12 @@ export class TendApi {
     );
   }
 
-  async updateActivity(eventId: string, tendedAt: string) {
+  async updateActivity(eventId: string, tendedOn: string) {
     return this.request<{ item: ItemResponse; event: TendEventResponse }>(
       `/api/v1/activity/${eventId}`,
       {
         method: "PATCH",
-        body: { tendedAt },
+        body: { tendedOn },
       },
     );
   }

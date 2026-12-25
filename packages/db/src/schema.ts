@@ -1,5 +1,6 @@
 import {
   date,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -88,14 +89,23 @@ export const tendItems = pgTable("tend_items", {
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
 
-export const tendEvents = pgTable("tend_events", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  itemId: uuid("item_id")
-    .notNull()
-    .references(() => tendItems.id, { onDelete: "cascade" }),
-  tendedAt: timestamp("tended_at", { withTimezone: true, mode: "date" }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+export const tendEvents = pgTable(
+  "tend_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => tendItems.id, { onDelete: "cascade" }),
+    tendedAt: timestamp("tended_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    itemTendedAtIndex: index("tend_events_item_id_tended_at_index").on(
+      table.itemId,
+      table.tendedAt,
+    ),
+  }),
+);
 
 export const availabilityWindows = pgTable("availability_windows", {
   id: uuid("id").primaryKey().defaultRandom(),

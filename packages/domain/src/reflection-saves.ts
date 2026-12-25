@@ -94,13 +94,13 @@ export function createReflectionAutosave<Result>({
   onStateChange: (entryDate: string, state: ReflectionSaveState) => void;
   delayMs?: number;
 }) {
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const timers = new Map<string, { run: () => void; id: ReturnType<typeof setTimeout> }>();
   const revisions = new Map<string, number>();
 
   function cancel(entryDate: string) {
     const timer = timers.get(entryDate);
     if (timer !== undefined) {
-      clearTimeout(timer);
+      clearTimeout(timer.id);
       timers.delete(entryDate);
     }
   }
@@ -133,13 +133,11 @@ export function createReflectionAutosave<Result>({
       const revision = nextRevision(entryDate);
       cancel(entryDate);
       onStateChange(entryDate, { status: "pending" });
-      timers.set(
-        entryDate,
-        setTimeout(() => {
-          timers.delete(entryDate);
-          void track(entryDate, writer.write(entryDate, body), revision);
-        }, delayMs),
-      );
+      const run = () => {
+        cancel(entryDate);
+        void track(entryDate, writer.write(entryDate, body), revision);
+      };
+      timers.set(entryDate, { run, id: setTimeout(run, delayMs) });
     },
     /** Follows writes left by an earlier editor and returns their drafts. */
     resume(): Record<string, string> {
@@ -149,6 +147,12 @@ export function createReflectionAutosave<Result>({
         void track(entryDate, result, nextRevision(entryDate));
       }
       return drafts;
+    },
+    /** Sends what is still waiting for the delay, for an editor that is closing. */
+    flush() {
+      for (const { run } of [...timers.values()]) {
+        run();
+      }
     },
     cancelScheduled() {
       for (const entryDate of [...timers.keys()]) {

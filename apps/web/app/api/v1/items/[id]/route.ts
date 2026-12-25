@@ -144,11 +144,15 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   if (parsed.data.sharedWithEmail !== undefined) {
     try {
-      updatePayload.sharedWithUserId = await resolveSharedWithUserId(
+      const sharedWithUserId = await resolveSharedWithUserId(
         database,
         userOrError,
         parsed.data.sharedWithEmail,
       );
+      // A collaborator sees the owner as their friend; resending that email must not replace the collaborator.
+      if (sharedWithUserId !== existing.userId) {
+        updatePayload.sharedWithUserId = sharedWithUserId;
+      }
     } catch (error) {
       return jsonError(error instanceof Error ? error.message : "Unable to share this item", 400);
     }

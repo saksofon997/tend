@@ -1,16 +1,18 @@
 import type { ItemFormValues } from "@/components/forms/item-form";
+import { sharedWithEmailUpdate } from "@tend/domain";
 
 interface ItemSubmissionFeedback {
   setSubmitting: (submitting: boolean) => void;
   setError: (error: string | null) => void;
   recoveryMessage: string;
+  initialSharedEmail?: string;
 }
 
 export async function submitItem(
   path: string,
   method: "POST" | "PATCH",
   values: ItemFormValues,
-  { setSubmitting, setError, recoveryMessage }: ItemSubmissionFeedback,
+  { setSubmitting, setError, recoveryMessage, initialSharedEmail }: ItemSubmissionFeedback,
 ): Promise<boolean> {
   setSubmitting(true);
   setError(null);
@@ -25,7 +27,7 @@ export async function submitItem(
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
         lastTendedOn: values.chosenTendedDate,
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
+        ...sharedWithEmailUpdate(initialSharedEmail, values.sharedWithEmail),
       }),
     });
     if (response.ok) return true;

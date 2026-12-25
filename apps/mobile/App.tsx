@@ -76,6 +76,7 @@ import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
   calendarDateString,
+  sharedWithEmailUpdate,
   weekOrder,
   weeklySupportTone,
 } from "@tend/domain";
@@ -2507,8 +2508,8 @@ function EditItemScreen({
   onSaved: (item: ItemResponse) => void | Promise<void>;
 }) {
   const { timeZone } = useAccountTimeZone();
-  const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
-  const [values, setValues] = useState(initialValues);
+  const [openedValues] = useState(() => itemFormValuesFromItem(item));
+  const [values, setValues] = useState(openedValues);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2524,7 +2525,7 @@ function EditItemScreen({
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
         lastTendedOn: values.lastTendedDate || undefined,
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
+        ...sharedWithEmailUpdate(openedValues.sharedWithEmail, formValues.sharedWithEmail),
       });
       await onSaved(savedItem);
     } catch (saveError) {
@@ -2537,7 +2538,7 @@ function EditItemScreen({
   function requestClose() {
     const dismissal = resolveEditDismissal({
       busy: submitting || deleting,
-      dirty: hasItemFormChanges(initialValues, values),
+      dirty: hasItemFormChanges(openedValues, values),
     });
 
     if (dismissal === "close") {

@@ -54,7 +54,7 @@ export function ItemDetailView({
   const [item, setItem] = useState(initialItem);
   const [events, setEvents] = useState(initialEvents);
   const [regularity, setRegularity] = useState(initialRegularity);
-  const [editing, setEditing] = useState(false);
+  const [openedValues, setOpenedValues] = useState<ItemFormValues | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -120,6 +120,20 @@ export function ItemDetailView({
     return true;
   }
 
+  // The item can refresh while the form is open, so edits are compared with what the form opened with.
+  function openEditForm() {
+    setOpenedValues({
+      name: item.name,
+      type: item.type,
+      rhythmDays: item.rhythmDays,
+      lifeArea: item.lifeArea,
+      lastTendedDate: item.lastTendedAt
+        ? calendarDateString(new Date(item.lastTendedAt), timeZone)
+        : today,
+      sharedWithEmail: item.sharedWith?.email ?? "",
+    });
+  }
+
   async function handleEditSubmit(values: ItemFormValues) {
     if (!values.name.trim()) {
       setError(t("errors.item.nameRequired"));
@@ -130,10 +144,11 @@ export function ItemDetailView({
       setSubmitting,
       setError,
       recoveryMessage: t("errors.item.saveRetry"),
+      initialSharedEmail: openedValues?.sharedWithEmail,
     });
     if (!saved) return;
 
-    setEditing(false);
+    setOpenedValues(null);
     setSubmitting(false);
     await refreshDetailAndRouter();
   }
@@ -242,7 +257,7 @@ export function ItemDetailView({
   const visibleEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
   const sentenceDate = formatDateInSentence(selectedDate, locale);
 
-  if (editing) {
+  if (openedValues) {
     return (
       <AppShell user={user} activePath="/">
         <PageHeader title={t("items.edit.title")} />
@@ -254,19 +269,10 @@ export function ItemDetailView({
         <Card className="p-4 sm:p-6">
           <ItemForm
             timeZone={timeZone}
-            initial={{
-              name: item.name,
-              type: item.type,
-              rhythmDays: item.rhythmDays,
-              lifeArea: item.lifeArea,
-              lastTendedDate: item.lastTendedAt
-                ? calendarDateString(new Date(item.lastTendedAt), timeZone)
-                : today,
-              sharedWithEmail: item.sharedWith?.email ?? "",
-            }}
+            initial={openedValues}
             onSubmit={handleEditSubmit}
             onCancel={() => {
-              setEditing(false);
+              setOpenedValues(null);
               setError(null);
             }}
             submitLabel={t("items.edit.save")}
@@ -371,7 +377,7 @@ export function ItemDetailView({
               type="button"
               variant="secondary"
               className="min-h-11 grow"
-              onClick={() => setEditing(true)}
+              onClick={openEditForm}
               aria-label={t("items.detail.editAction")}
             >
               <Pencil className="size-4" strokeWidth={1.5} aria-hidden />

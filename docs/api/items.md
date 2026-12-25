@@ -92,7 +92,7 @@ The returned item includes `canDelete`, which is `true` only when the signed-in 
 | lastTendedAt | ISO datetime \| null | no | Correct last tended day. A value on the current last tended day (user timezone) changes nothing. A later day adds a tend event; an earlier day moves the latest event. `null` does not erase history or mark the item never tended: it resets `lastTendedAt` to the newest event, or to `null` when the item has no events. The returned `lastTendedAt` is the newest event. |
 | lastTendedOn | `YYYY-MM-DD` | no | Same correction as a calendar day in the user's saved timezone. Wins over `lastTendedAt` |
 | archived | boolean | no | `true` archives; `false` restores |
-| sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing |
+| sharedWithEmail | email \| null | no | Existing Tend user's email to share with; `null` removes sharing. Omit it when sharing is unchanged. If the friend sends the owner's email, sharing stays as it is |
 
 **Responses**
 

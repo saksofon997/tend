@@ -14,4 +14,5 @@ export * from "./item-regularity";
 export * from "./serbian";
 export * from "./home-list";
 export * from "./priority";
+export * from "./sharing";
 export * from "./home-sync";

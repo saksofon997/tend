@@ -1,12 +1,8 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { notificationsState, storageCalls, storageValues } from "../helpers/nativeModuleMocks";
 
-const {
-  adoptUnownedPushToken,
-  clearScheduledPushNotifications,
-  disablePushNotifications,
-  registerForPushNotifications,
-} = await import("@api/pushNotifications");
+const { clearScheduledPushNotifications, disablePushNotifications, registerForPushNotifications } =
+  await import("@api/pushNotifications");
 
 describe("push notifications", () => {
   beforeEach(() => {
@@ -52,28 +48,5 @@ describe("push notifications", () => {
       { action: "remove", key: "tend.pushTokenOwner" },
     ]);
     expect(notificationsState.cancelScheduledCalls).toBe(1);
-  });
-
-  it("keeps reminders on for a restored session whose token predates owners", async () => {
-    storageValues.set("tend.pushToken", "native-fcm-token-test");
-
-    await adoptUnownedPushToken("ana");
-
-    expect(storageValues.get("tend.pushTokenOwner")).toBe("ana");
-  });
-
-  it("does not take over a token that already has an owner", async () => {
-    storageValues.set("tend.pushToken", "native-fcm-token-test");
-    storageValues.set("tend.pushTokenOwner", "ana");
-
-    await adoptUnownedPushToken("marko");
-
-    expect(storageValues.get("tend.pushTokenOwner")).toBe("ana");
-  });
-
-  it("records no owner when no token is stored", async () => {
-    await adoptUnownedPushToken("ana");
-
-    expect(storageCalls).toEqual([]);
   });
 });

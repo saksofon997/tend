@@ -118,7 +118,7 @@ export async function registerForPushNotifications(
     const tokenResponse = await Notifications.getDevicePushTokenAsync();
     const token = tokenResponse.data;
     await storage.setString(PUSH_TOKEN_STORAGE_KEY, token);
-    await storage.setString(PUSH_TOKEN_OWNER_STORAGE_KEY, userId);
+    await setStoredPushTokenOwner(userId);
 
     return {
       status: "registered",
@@ -140,15 +140,8 @@ export function getStoredPushTokenOwner() {
   return storage.getString(PUSH_TOKEN_OWNER_STORAGE_KEY);
 }
 
-/**
- * App versions up to 0.4.0 stored tokens without an owner. Call this only for a restored
- * session: after a fresh sign-in the token may belong to the previous account.
- */
-export async function adoptUnownedPushToken(userId: string) {
-  const [token, owner] = await Promise.all([getStoredPushToken(), getStoredPushTokenOwner()]);
-  if (token && !owner) {
-    await storage.setString(PUSH_TOKEN_OWNER_STORAGE_KEY, userId);
-  }
+export function setStoredPushTokenOwner(userId: string) {
+  return storage.setString(PUSH_TOKEN_OWNER_STORAGE_KEY, userId);
 }
 
 /** Invalidates the device token itself, so pushes stop even if the server still lists it. */

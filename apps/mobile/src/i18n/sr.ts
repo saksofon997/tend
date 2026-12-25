@@ -162,6 +162,7 @@ export const sr = {
   "errors.settings.save": "Nije moguće sačuvati podešavanja.",
   "errors.signOut.reminders":
     "Podsetnici na ovom telefonu nisu isključeni, pa je tvoja prijava i dalje aktivna. Proveri vezu i pokušaj ponovo.",
+  "errors.signOut.session": "Odjava na ovom telefonu nije uspela. Pokušaj ponovo.",
   "errors.signIn": "Nije moguće prijaviti se",
   "home.empty.body": "Dodaj nešto što želiš da držiš blizu: šetnju, dnevnik, prijateljstvo.",
   "home.empty.title": "Još uvek nema ničega za brigu",

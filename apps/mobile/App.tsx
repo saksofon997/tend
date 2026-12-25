@@ -28,7 +28,6 @@ import {
   getTabTransitionTarget,
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
-import { adoptUnownedPushToken } from "@api/pushNotifications";
 import { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
@@ -52,7 +51,7 @@ import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
-import { loadOwnedPushToken, usePushNotifications } from "@hooks/usePushNotifications";
+import { claimStoredPushToken, usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
@@ -267,7 +266,7 @@ function AppBootstrap() {
           setCheckingSession(true);
           const restoredUser = await restoreSession(client);
           if (restoredUser) {
-            await adoptUnownedPushToken(restoredUser.id).catch(() => null);
+            void claimStoredPushToken(client, restoredUser.id).catch(() => null);
           }
           if (mounted) {
             setUser(restoredUser);
@@ -324,8 +323,8 @@ function AppBootstrap() {
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
     setUser(signedInUser);
-    void loadOwnedPushToken(signedInUser.id).catch(() => null);
     if (api) {
+      void claimStoredPushToken(api, signedInUser.id).catch(() => null);
       void syncDefaultTimezone(api);
     }
     try {
@@ -2885,7 +2884,14 @@ function SettingsScreen({
       return;
     }
 
-    await api.logout();
+    try {
+      await api.logout();
+    } catch {
+      setSignOutError(t("errors.signOut.session"));
+      setSigningOut(false);
+      return;
+    }
+
     onSignedOut();
   }
 

@@ -20,6 +20,8 @@ export const notificationsState = {
   unregisterError: null as Error | null,
 };
 
+export const storageState = { removeError: null as Error | null };
+
 export const storageValues = new Map<string, string>();
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
@@ -72,6 +74,9 @@ mock.module("@utils/storage", () => ({
   storage: {
     getString: async (key: string) => storageValues.get(key) ?? null,
     remove: async (key: string) => {
+      if (storageState.removeError) {
+        throw storageState.removeError;
+      }
       storageValues.delete(key);
       storageCalls.push({ action: "remove", key });
     },

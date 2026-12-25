@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { POST as register } from "@/app/api/v1/auth/register/route";
 import {
   DELETE as deletePushSubscription,
+  GET as listOwnPushSubscriptions,
   POST as savePushSubscription,
 } from "@/app/api/v1/push-subscriptions/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
@@ -206,6 +207,39 @@ describe("push subscriptions integration", () => {
       expect(tokens).not.toContain(phoneToken);
     } finally {
       await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("lists only the signed-in user's devices", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const url = "http://localhost/api/v1/push-subscriptions";
+    const ana = await registerTestUser();
+    const marko = await registerTestUser();
+    const token = `native-fcm-token-${crypto.randomUUID()}`;
+
+    try {
+      await savePushSubscription(
+        authedRequest(url, ana.sessionId, {
+          method: "POST",
+          body: JSON.stringify({ token, platform: "android" }),
+        }),
+      );
+
+      const anaResponse = await listOwnPushSubscriptions(authedRequest(url, ana.sessionId));
+      expect(anaResponse.status).toBe(200);
+      expect(await anaResponse.json()).toMatchObject({ subscriptions: [{ token }] });
+
+      const markoResponse = await listOwnPushSubscriptions(authedRequest(url, marko.sessionId));
+      expect(await markoResponse.json()).toEqual({ subscriptions: [] });
+
+      expect((await listOwnPushSubscriptions(new Request(url))).status).toBe(401);
+    } finally {
+      await deleteUserByEmail(getDb(), ana.email);
+      await deleteUserByEmail(getDb(), marko.email);
     }
   });
 });

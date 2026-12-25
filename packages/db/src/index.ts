@@ -69,6 +69,7 @@ export {
   deletePushSubscriptionByToken,
   deletePushSubscriptionForUser,
   listPushSubscriptions,
+  listPushSubscriptionsForUser,
   markPushSubscriptionNotified,
   markPushSubscriptionWeeklySupport,
   upsertPushSubscriptionForUser,

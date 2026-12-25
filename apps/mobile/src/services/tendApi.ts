@@ -151,8 +151,11 @@ export class TendApi {
   }
 
   async logout() {
+    // Forget the stored session first: if storage fails, nothing is revoked and a retry works.
+    await storage.remove(SESSION_COOKIE_STORAGE_KEY);
     await this.request<{ ok: true }>("/api/v1/auth/logout", { method: "POST" }).catch(() => null);
-    await this.clearSession();
+    // The response stores a blank cookie. Failing to remove that one leaves no usable session.
+    await this.clearSession().catch(() => null);
   }
 
   async listItems() {
@@ -260,6 +263,12 @@ export class TendApi {
 
   async listReminders() {
     return this.request<RemindersResponse>("/api/v1/reminders");
+  }
+
+  async listPushSubscriptions() {
+    return this.request<{ subscriptions: PushSubscriptionResponse[] }>(
+      "/api/v1/push-subscriptions",
+    );
   }
 
   async savePushSubscription(token: string, platform: "ios" | "android") {

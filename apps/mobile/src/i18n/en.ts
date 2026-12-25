@@ -157,6 +157,7 @@ export const en = {
   "errors.settings.save": "Could not save settings.",
   "errors.signOut.reminders":
     "Couldn't disconnect this phone's reminders, so you're still signed in. Check your connection and try again.",
+  "errors.signOut.session": "Couldn't sign you out on this phone. Please try again.",
   "errors.signIn": "Unable to sign in",
   "home.empty.body": "Add something you want to keep close: a walk, a journal, a friendship.",
   "home.empty.title": "Nothing to tend yet",

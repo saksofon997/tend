@@ -69,6 +69,8 @@ export const sr = {
   "availability.day.thursday": "Četvrtak",
   "availability.day.tuesday": "Utorak",
   "availability.day.wednesday": "Sreda",
+  "availability.fixBeforeSaving": "Proverite termine: {{days}}.",
+  "availability.invalidInterval": "Krajnje vreme mora biti posle početnog.",
   "availability.noWindows": "Nema podešenih termina",
   "availability.endTime": "Krajnje vreme",
   "availability.removeWindow": "Ukloni termin",

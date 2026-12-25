@@ -71,7 +71,9 @@ import type {
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
-import { itemFormValuesFromItem } from "@utils/itemFormValues";
+import { resolveEditDismissal } from "@utils/editDismissal";
+import { hasItemFormChanges, itemFormValuesFromItem } from "@utils/itemFormValues";
+import { closedItemModals, itemModalReducer } from "@utils/itemModalFlow";
 import { loadStartup } from "@utils/loadStartup";
 import { applyLocale } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
@@ -110,6 +112,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -1836,8 +1839,10 @@ function PromoPager({
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
-  const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
-  const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
+  const [{ detailItem, editingItem }, dispatchItemModal] = useReducer(
+    itemModalReducer,
+    closedItemModals,
+  );
   const {
     error,
     filteredItems,
@@ -1891,6 +1896,10 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     }
   }
 
+  function openItem(item: ItemResponse) {
+    dispatchItemModal({ type: "open", item });
+  }
+
   return (
     <View style={styles.screenFrame}>
       <ScreenScroll refreshing={refreshing} onRefresh={() => void loadItems(true)}>
@@ -1927,7 +1936,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.needsAttention.length}
               defaultOpen={sectionDefaults.needsAttention}
               items={groups.needsAttention}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
@@ -1936,7 +1945,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.gettingStale.length}
               defaultOpen={sectionDefaults.gettingStale}
               items={groups.gettingStale}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
@@ -1945,7 +1954,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               count={groups.lookingGood.length}
               defaultOpen={sectionDefaults.lookingGood}
               items={groups.lookingGood}
-              onOpen={setDetailItem}
+              onOpen={openItem}
               onTend={handleMarkTended}
             />
           </>
@@ -1955,42 +1964,33 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
           animationType="slide"
           presentationStyle="pageSheet"
           visible={detailItem !== null}
-          onRequestClose={() => setDetailItem(null)}
+          onRequestClose={() => dispatchItemModal({ type: "close" })}
         >
           {detailItem ? (
-            <ItemDetailScreen
-              api={api}
-              item={detailItem}
-              onClose={() => setDetailItem(null)}
-              onEdit={(item) => {
-                setDetailItem(null);
-                setEditingItem(item);
-              }}
-              onChanged={() => loadItems()}
-            />
-          ) : null}
-        </Modal>
-
-        <Modal
-          animationType="slide"
-          presentationStyle="pageSheet"
-          visible={editingItem !== null}
-          onRequestClose={() => setEditingItem(null)}
-        >
-          {editingItem ? (
-            <EditItemScreen
-              api={api}
-              item={editingItem}
-              onClose={() => setEditingItem(null)}
-              onSaved={async () => {
-                setEditingItem(null);
-                await loadItems();
-              }}
-              onDeleted={async () => {
-                setEditingItem(null);
-                await loadItems();
-              }}
-            />
+            <>
+              <ItemDetailScreen
+                api={api}
+                item={detailItem}
+                onClose={() => dispatchItemModal({ type: "close" })}
+                onEdit={(item) => dispatchItemModal({ type: "edit", item })}
+                onChanged={() => loadItems()}
+              />
+              {editingItem ? (
+                <EditItemScreen
+                  api={api}
+                  item={editingItem}
+                  onClose={() => dispatchItemModal({ type: "cancelEdit" })}
+                  onSaved={async (item) => {
+                    dispatchItemModal({ type: "saved", item });
+                    await loadItems();
+                  }}
+                  onDeleted={async () => {
+                    dispatchItemModal({ type: "deleted" });
+                    await loadItems();
+                  }}
+                />
+              ) : null}
+            </>
           ) : null}
         </Modal>
       </ScreenScroll>
@@ -2642,7 +2642,7 @@ function EditItemScreen({
   item: ItemResponse;
   onClose: () => void;
   onDeleted: () => void | Promise<void>;
-  onSaved: () => void | Promise<void>;
+  onSaved: (item: ItemResponse) => void | Promise<void>;
 }) {
   const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
   const [values, setValues] = useState(initialValues);
@@ -2655,7 +2655,7 @@ function EditItemScreen({
     setError(null);
 
     try {
-      await api.updateItem(item.id, {
+      const { item: savedItem } = await api.updateItem(item.id, {
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
@@ -2663,11 +2663,32 @@ function EditItemScreen({
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
-      await onSaved();
+      await onSaved(savedItem);
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.update")));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function requestClose() {
+    const dismissal = resolveEditDismissal({
+      busy: submitting || deleting,
+      dirty: hasItemFormChanges(initialValues, values),
+    });
+
+    if (dismissal === "close") {
+      onClose();
+    } else if (dismissal === "confirm") {
+      Alert.alert(
+        t("items.edit.discard.title"),
+        t("items.edit.discard.description"),
+        [
+          { text: t("items.edit.discard.keep"), style: "cancel" },
+          { text: t("items.edit.discard.confirm"), style: "destructive", onPress: onClose },
+        ],
+        { cancelable: true },
+      );
     }
   }
 
@@ -2694,52 +2715,59 @@ function EditItemScreen({
   }
 
   return (
-    <SafeAreaView style={styles.modalScreen}>
-      <SceneBackground />
-      <ScreenScroll keyboardShouldPersistTaps="handled">
-        <View style={styles.pageHeader}>
-          <View style={styles.pageHeaderRow}>
-            <View style={styles.pageHeaderText}>
-              <BackLink label={t("onboarding.back")} onPress={onClose} />
-              <Text style={styles.pageTitle}>{t("items.edit.title")}</Text>
-              <Text style={styles.pageSubtitle}>{t("items.edit.subtitle")}</Text>
+    <Modal
+      animationType="slide"
+      presentationStyle="pageSheet"
+      visible
+      onRequestClose={requestClose}
+    >
+      <SafeAreaView style={styles.modalScreen}>
+        <SceneBackground />
+        <ScreenScroll keyboardShouldPersistTaps="handled">
+          <View style={styles.pageHeader}>
+            <View style={styles.pageHeaderRow}>
+              <View style={styles.pageHeaderText}>
+                <BackLink label={t("onboarding.back")} onPress={requestClose} />
+                <Text style={styles.pageTitle}>{t("items.edit.title")}</Text>
+                <Text style={styles.pageSubtitle}>{t("items.edit.subtitle")}</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        <View style={styles.settingsCard}>
-          <ItemForm
-            key={item.id}
-            values={values}
-            onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-            onSubmit={saveItem}
-            submitLabel={t("items.edit.save")}
-            submittingLabel={t("items.edit.saving")}
-            submitting={submitting}
-            formError={error}
-          />
-          {item.canDelete ? (
-            <View style={styles.deleteItemSection}>
-              <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                disabled={submitting || deleting}
-                style={[
-                  styles.deleteItemButton,
-                  submitting || deleting ? styles.buttonDisabled : null,
-                ]}
-                onPress={confirmDelete}
-              >
-                {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
-                <Text style={styles.deleteItemButtonText}>
-                  {deleting ? t("items.delete.deleting") : t("items.delete.action")}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </View>
-      </ScreenScroll>
-    </SafeAreaView>
+          <View style={styles.settingsCard}>
+            <ItemForm
+              key={item.id}
+              values={values}
+              onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+              onSubmit={saveItem}
+              submitLabel={t("items.edit.save")}
+              submittingLabel={t("items.edit.saving")}
+              submitting={submitting}
+              formError={error}
+            />
+            {item.canDelete ? (
+              <View style={styles.deleteItemSection}>
+                <Text style={styles.deleteItemHelp}>{t("items.delete.description")}</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={submitting || deleting}
+                  style={[
+                    styles.deleteItemButton,
+                    submitting || deleting ? styles.buttonDisabled : null,
+                  ]}
+                  onPress={confirmDelete}
+                >
+                  {deleting ? <ActivityIndicator size="small" color={colors.error} /> : null}
+                  <Text style={styles.deleteItemButtonText}>
+                    {deleting ? t("items.delete.deleting") : t("items.delete.action")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        </ScreenScroll>
+      </SafeAreaView>
+    </Modal>
   );
 }
 

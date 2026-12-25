@@ -100,8 +100,9 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   }, [api, item.id]);
 
   useEffect(() => {
+    setDetail((current) => (current ? { ...current, item } : current));
     void loadDetail();
-  }, [loadDetail]);
+  }, [item, loadDetail]);
 
   const currentItem = detail?.item ?? item;
   const regularity = detail?.regularity;

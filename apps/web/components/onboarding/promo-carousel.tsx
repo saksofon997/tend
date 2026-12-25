@@ -12,7 +12,6 @@ interface PromoCarouselProps {
   slides: readonly OnboardingPromoSlide[];
   activeIndex: number;
   onActiveIndexChange: (index: number) => void;
-  imageSizes?: string;
   showArrowsOnHover?: boolean;
   autoAdvanceIntervalMs?: number;
 }
@@ -24,7 +23,6 @@ export function PromoCarousel({
   slides,
   activeIndex,
   onActiveIndexChange,
-  imageSizes = "(max-width: 480px) 100vw, 30rem",
   showArrowsOnHover = false,
   autoAdvanceIntervalMs,
 }: PromoCarouselProps) {
@@ -57,7 +55,7 @@ export function PromoCarousel({
               alt={index === activeIndex ? t(entry.altKey) : ""}
               fill
               priority={index === 0}
-              sizes={imageSizes}
+              sizes="(max-width: 480px) 100vw, 30rem"
               aria-hidden={index !== activeIndex}
               className={cn(
                 "object-contain transition-opacity duration-[var(--tend-duration-slow)] ease-[var(--tend-ease)] motion-reduce:transition-none",

@@ -2,19 +2,11 @@
 
 import { LifeAreaTile } from "@/components/tend/life-area-tile";
 import { MarkTendedButton } from "@/components/tend/mark-tended-button";
-import { SharedWithBadge } from "@/components/tend/shared-with-badge";
 import { SwipeToTend } from "@/components/tend/swipe-to-tend";
-import { TypeBadge } from "@/components/tend/type-badge";
+import { TendItemMeta } from "@/components/tend/tend-item-meta";
 import { Card } from "@/components/ui/card";
-import {
-  formatRelativeFromDays,
-  formatRelativeShort,
-  formatRhythm,
-} from "@/lib/design/relative-time";
-import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { LifeArea, TendItemType, TendStatus } from "@tend/domain";
-import { Clock3, Repeat } from "lucide-react";
 import Link from "next/link";
 
 export interface TendItemCardData {
@@ -43,7 +35,6 @@ export function TendItemCard({
   sharedWith,
   onTend,
 }: TendItemCardProps) {
-  const { locale } = useI18n();
   const isMustAttention = type === "must" && status === "needs_attention";
   const raisedClassName = isMustAttention ? "bg-[var(--tend-bg-raised)]" : undefined;
 
@@ -65,27 +56,20 @@ export function TendItemCard({
           >
             {name}
           </Link>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.8125rem] text-muted-foreground md:gap-x-3 md:text-sm">
-            <TypeBadge type={type} className={raisedClassName} />
-            <span className="inline-flex items-center gap-1">
-              <Clock3 className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
-              <span className="sr-only">
-                {formatRelativeFromDays(daysSinceLastTended, { locale })}
-              </span>
-              <span aria-hidden>{formatRelativeShort(daysSinceLastTended, locale)}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Repeat className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
-              {formatRhythm(rhythmDays, locale)}
-            </span>
-            {sharedWith ? <SharedWithBadge displayName={sharedWith.displayName} /> : null}
-          </div>
+          <TendItemMeta
+            type={type}
+            daysSinceLastTended={daysSinceLastTended}
+            rhythmDays={rhythmDays}
+            sharedWith={sharedWith}
+            typeClassName={raisedClassName}
+          />
         </div>
 
         {/* Touch swipes instead, but the button stays reachable for screen readers and keyboards. */}
         <div className="relative z-10 shrink-0 pointer-coarse:sr-only">
           <MarkTendedButton
             itemId={id}
+            itemName={name}
             onTend={onTend}
             size="sm"
             variant={status === "fresh" ? "secondary" : "default"}

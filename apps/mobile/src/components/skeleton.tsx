@@ -1,22 +1,29 @@
 import { colors, radius, spacing } from "@/theme";
 import { skeletonColors } from "@/utils/skeletonColors";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { Animated, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 
 function useSkeletonPulse() {
-  const opacity = useRef(new Animated.Value(0.55)).current;
+  const reduceMotion = useReducedMotion();
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      return;
+    }
+
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
-          toValue: 1,
+          toValue: 0.55,
           duration: 900,
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
-          toValue: 0.55,
+          toValue: 1,
           duration: 900,
           useNativeDriver: true,
         }),
@@ -25,7 +32,7 @@ function useSkeletonPulse() {
 
     animation.start();
     return () => animation.stop();
-  }, [opacity]);
+  }, [opacity, reduceMotion]);
 
   return opacity;
 }
@@ -57,14 +64,15 @@ export function SkeletonBone({
 function ItemCardSkeleton() {
   return (
     <View style={styles.itemCard}>
-      <SkeletonBone height={38} width={38} rounded={radius.round} />
-      <View style={styles.itemText}>
-        <SkeletonBone height={18} width="68%" rounded={radius.sm} />
-        <View style={styles.itemMetaRow}>
-          <SkeletonBone height={22} width={52} rounded={radius.sm} />
-          <SkeletonBone height={14} width={88} rounded={radius.sm} />
+      <View style={styles.itemDetail}>
+        <SkeletonBone height={40} width={40} rounded={radius.round} />
+        <View style={styles.itemText}>
+          <SkeletonBone height={20} width="68%" rounded={radius.sm} />
+          <SkeletonBone height={14} width="52%" rounded={radius.sm} />
+          <SkeletonBone height={14} width="40%" rounded={radius.sm} />
         </View>
       </View>
+      <SkeletonBone height={48} width={140} rounded={radius.md} style={styles.itemAction} />
     </View>
   );
 }
@@ -107,7 +115,7 @@ function ActivityRowSkeleton() {
         <SkeletonBone height={16} width="72%" rounded={radius.sm} />
         <SkeletonBone height={14} width="40%" rounded={radius.sm} style={styles.activityMeta} />
       </View>
-      <SkeletonBone height={42} width={42} rounded={radius.md} />
+      <SkeletonBone height={48} width={48} rounded={radius.md} />
     </View>
   );
 }
@@ -315,23 +323,23 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   itemCard: {
-    alignItems: "center",
-    flexDirection: "row",
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderRadius: radius.lg,
     borderWidth: 1,
-    gap: spacing.sm,
+    gap: spacing.md,
     padding: spacing.lg,
   },
-  itemMetaRow: {
-    alignItems: "center",
+  itemDetail: {
     flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
+    gap: spacing.md,
+  },
+  itemAction: {
+    alignSelf: "flex-end",
   },
   itemText: {
     flex: 1,
+    gap: spacing.sm,
   },
   activityRow: {
     alignItems: "center",

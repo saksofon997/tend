@@ -1,3 +1,5 @@
+import type { Locale, TranslationKey } from "@/lib/i18n/dictionaries";
+import { translate } from "@/lib/i18n/translate";
 import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
 import type { PushSubscriptionRow } from "@tend/db";
 import { type AvailabilityWindow, wasNotifiedInCurrentAvailabilityWindow } from "@tend/domain";
@@ -18,20 +20,33 @@ export interface TendNotificationRequest {
   kind?: "weekly_support";
 }
 
-function reminderBody(reminder: ReminderResponse): string {
+function reminderBodyKey(reminder: ReminderResponse): TranslationKey {
   if (reminder.type === "must") {
-    return "Marked as a must, so Tend keeps it easy to see.";
+    return "notifications.body.must";
   }
 
   if (reminder.status === "needs_attention") {
-    return "Past its usual rhythm. Take a look when there is room.";
+    return "notifications.body.needsAttention";
   }
 
   if (reminder.status === "getting_stale") {
-    return "Starting to drift from its rhythm, with no rush attached.";
+    return "notifications.body.gettingStale";
   }
 
-  return "A quiet reminder for your next open moment.";
+  return "notifications.body.default";
+}
+
+function requestForReminder(
+  reminder: ReminderResponse,
+  triggerAt: Date | null,
+  locale: Locale,
+): TendNotificationRequest {
+  return {
+    title: translate(locale, "notifications.title", { name: reminder.name }),
+    body: translate(locale, reminderBodyKey(reminder)),
+    itemId: reminder.itemId,
+    triggerAt,
+  };
 }
 
 function pickPriorityReminder(reminders: ReminderResponse[]): ReminderResponse | undefined {
@@ -72,6 +87,7 @@ function notificationRank(reminder: ReminderResponse): number | null {
 
 export function buildTendNotificationRequest(
   reminders: RemindersApiResponse,
+  locale: Locale = "en",
 ): TendNotificationRequest | null {
   if (!reminders.inAvailabilityWindow && reminders.nextWindowAt) {
     const deferredReminder = pickPriorityReminder(reminders.reminders);
@@ -79,22 +95,12 @@ export function buildTendNotificationRequest(
       return null;
     }
 
-    return {
-      title: `${deferredReminder.name} could use tending`,
-      body: reminderBody(deferredReminder),
-      itemId: deferredReminder.itemId,
-      triggerAt: new Date(reminders.nextWindowAt),
-    };
+    return requestForReminder(deferredReminder, new Date(reminders.nextWindowAt), locale);
   }
 
   const immediateReminder = pickPriorityReminder(reminders.surfaceNow);
   if (immediateReminder) {
-    return {
-      title: `${immediateReminder.name} could use tending`,
-      body: reminderBody(immediateReminder),
-      itemId: immediateReminder.itemId,
-      triggerAt: null,
-    };
+    return requestForReminder(immediateReminder, null, locale);
   }
 
   if (!reminders.nextWindowAt) {
@@ -106,12 +112,7 @@ export function buildTendNotificationRequest(
     return null;
   }
 
-  return {
-    title: `${deferredReminder.name} could use tending`,
-    body: reminderBody(deferredReminder),
-    itemId: deferredReminder.itemId,
-    triggerAt: new Date(reminders.nextWindowAt),
-  };
+  return requestForReminder(deferredReminder, new Date(reminders.nextWindowAt), locale);
 }
 
 export function isNotificationDue(request: TendNotificationRequest, now: Date): boolean {

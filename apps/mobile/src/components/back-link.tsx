@@ -2,13 +2,15 @@ import { colors, fonts, spacing } from "@/theme";
 import { ChevronLeft } from "lucide-react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 
-interface BackLinkProps {
+export function BackLink({
+  label,
+  onPress,
+  disabled = false,
+}: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-}
-
-export function BackLink({ label, onPress, disabled = false }: BackLinkProps) {
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,6 +41,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.primary,
     fontFamily: fonts.bodyMedium,
+    flexShrink: 1,
     fontSize: 14,
   },
 });

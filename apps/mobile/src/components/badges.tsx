@@ -18,6 +18,10 @@ const STATUS_BADGE = {
   },
 } as const;
 
+export function statusLabel(status: TendStatus): string {
+  return t(STATUS_BADGE[status].labelKey);
+}
+
 export function StatusBadge({ status, raised }: { status: TendStatus; raised?: boolean }) {
   const { labelKey, backgroundColor, color } = STATUS_BADGE[status];
 

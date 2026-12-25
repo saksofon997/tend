@@ -9,7 +9,7 @@ describe("web i18n dictionaries", () => {
   it("positions the landing page as a calm companion, not a to-do app", () => {
     expect(dictionaries.en["landing.title"]).toBe("A safe place to tend what keeps you well");
     expect(dictionaries.en["landing.subtitle"]).toContain("without turning them into a to-do list");
-    expect(dictionaries.en["landing.point.life.body"]).toContain("Meditation, journaling");
+    expect(dictionaries.en["landing.ritual.intro"]).toContain("No streaks, no overdue labels");
   });
 
   it("includes Serbian shell and landing copy", () => {
@@ -27,10 +27,8 @@ describe("web i18n dictionaries", () => {
     expect(dictionaries.sr["footer.appInBeta"]).toBe("Aplikacija u beti");
     expect(dictionaries.en["checkIn.openActivity"]).toBe("History");
     expect(dictionaries.en["reflections.subtitle"]).toContain("today's page");
-    expect(dictionaries.en["landing.checkIn.preview.imageLabel"]).toBe(
-      "Preview of the Tend Check In screen",
-    );
-    expect(dictionaries.sr["landing.checkIn.preview.item"]).toBe("Večernje osmišljavanje");
+    expect(dictionaries.en["landing.checkIn.sample.title"]).toBe("Walks with Maya");
+    expect(dictionaries.sr["landing.checkIn.sample.title"]).toBe("Šetnje sa Majom");
   });
 
   it("includes Serbian promo and item action copy", () => {
@@ -38,6 +36,12 @@ describe("web i18n dictionaries", () => {
       "Stvari koje se zapostave, zapamćene nežno.",
     );
     expect(dictionaries.sr["items.markTended"]).toBe("Označi kao pobrinuto");
+    expect(dictionaries.en["items.markTendedFor"]).toBe("Mark tended: {{name}}");
+    expect(dictionaries.sr["items.markTendedFor"]).toBe("Označi kao pobrinuto: {{name}}");
+    expect(dictionaries.en["items.markTendedUpdatingFor"]).toBe("Updating…: {{name}}");
+    expect(dictionaries.sr["items.markTendedUpdatingFor"]).toBe("Čuvanje…: {{name}}");
+    expect(dictionaries.en["items.markTendedConfirmedFor"]).toBe("Tended: {{name}}");
+    expect(dictionaries.sr["items.markTendedConfirmedFor"]).toBe("Pobrinuto: {{name}}");
     expect(dictionaries.sr["items.lastActivityPrefix"]).toBe("Poslednji put pobrinuto");
     expect(dictionaries.en["auth.forgotPassword.link"]).toBe("Forgot password?");
     expect(dictionaries.sr["auth.forgotPassword.link"]).toBe("Zaboravljena lozinka?");

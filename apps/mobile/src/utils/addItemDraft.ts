@@ -1,4 +1,3 @@
-import { dateInputToIso, todayDateInputValue } from "@/constants";
 import { t } from "@i18n";
 import type { TendPreset } from "@tend/domain";
 import type { ItemFormValues } from "@utils/itemFormValidation";
@@ -21,23 +20,20 @@ export type AddItemSubmitResult =
 
 export type AddItemDraft = ReturnType<typeof createAddItemDraft>;
 
-function defaultValues(today: string): ItemFormValues {
+/** A blank date lets the server use the account's today, however old the draft is. */
+function defaultValues(): ItemFormValues {
   return {
     name: "",
     type: "want",
     rhythmDays: 7,
     lifeArea: null,
-    lastTendedDate: today,
+    lastTendedDate: "",
     sharedWithEmail: "",
   };
 }
 
-// Only changes are stored, so an untouched date still means today when a draft outlives midnight.
-export function addItemDraftValues(
-  changes: Partial<ItemFormValues>,
-  today = todayDateInputValue(),
-): ItemFormValues {
-  return { ...defaultValues(today), ...changes };
+export function addItemDraftValues(changes: Partial<ItemFormValues>): ItemFormValues {
+  return { ...defaultValues(), ...changes };
 }
 
 export function addItemRequestBody(changes: Partial<ItemFormValues>) {
@@ -49,17 +45,14 @@ export function addItemRequestBody(changes: Partial<ItemFormValues>) {
     type,
     rhythmDays,
     lifeArea,
-    lastTendedAt: dateInputToIso(lastTendedDate),
+    lastTendedOn: lastTendedDate || undefined,
     sharedWithEmail: sharedWithEmail.trim() || null,
   };
 }
 
-export function hasUnsavedDraft(
-  changes: Partial<ItemFormValues>,
-  today = todayDateInputValue(),
-): boolean {
-  const defaults = defaultValues(today);
-  const values = addItemDraftValues(changes, today);
+export function hasUnsavedDraft(changes: Partial<ItemFormValues>): boolean {
+  const defaults = defaultValues();
+  const values = addItemDraftValues(changes);
   return (Object.keys(defaults) as Array<keyof ItemFormValues>).some(
     (key) => values[key] !== defaults[key],
   );

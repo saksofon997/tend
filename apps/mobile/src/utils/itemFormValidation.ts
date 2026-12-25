@@ -1,4 +1,4 @@
-import { ITEM_NAME_MAX_LENGTH, todayDateInputValue } from "@/constants";
+import { ITEM_NAME_MAX_LENGTH } from "@/constants";
 import { rhythmDaysFieldError } from "@/utils/rhythm";
 import { t } from "@i18n";
 import type { LifeArea, TendItemType } from "@tend/domain";
@@ -12,9 +12,24 @@ export interface ItemFormValues {
   sharedWithEmail: string;
 }
 
+export function prepareItemFormSubmission(
+  values: ItemFormValues,
+  todayDate: string,
+  customRhythmDraft: string | null,
+): { errors: Record<string, string> } | { values: ItemFormValues } {
+  const submission = { ...values };
+  if (customRhythmDraft !== null) {
+    const draft = customRhythmDraft.trim();
+    submission.rhythmDays = /^\d*$/.test(draft) ? Number(draft) : Number.NaN;
+  }
+
+  const errors = validateItemForm(submission, todayDate);
+  return errors ? { errors } : { values: submission };
+}
+
 export function validateItemForm(
   values: ItemFormValues,
-  todayDate = todayDateInputValue(),
+  todayDate: string,
 ): Record<string, string> | null {
   const errors: Record<string, string> = {};
   const trimmedName = values.name.trim();

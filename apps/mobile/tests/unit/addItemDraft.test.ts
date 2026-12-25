@@ -8,9 +8,7 @@ import {
   hasOptionalDetails,
   hasUnsavedDraft,
 } from "@utils/addItemDraft";
-import { validateItemForm } from "@utils/itemFormValidation";
 
-const TODAY = "2026-06-17";
 const preset: TendPreset = {
   name: "Call a friend",
   type: "want",
@@ -46,12 +44,12 @@ describe("add item draft", () => {
     draft.change({ rhythmDays: 30 });
     unmount();
 
-    expect(addItemDraftValues(draft.getState().changes, TODAY)).toEqual({
+    expect(addItemDraftValues(draft.getState().changes)).toEqual({
       name: "Water plants",
       type: "want",
       rhythmDays: 30,
       lifeArea: null,
-      lastTendedDate: TODAY,
+      lastTendedDate: "",
       sharedWithEmail: "",
     });
   });
@@ -74,11 +72,6 @@ describe("add item draft", () => {
     createAddItemDraft().change({ name: "Private" });
 
     expect(createAddItemDraft().getState().changes).toEqual({});
-  });
-
-  it("moves an untouched last tended date forward but keeps a chosen one", () => {
-    expect(addItemDraftValues({ name: "Walk" }, "2026-06-18").lastTendedDate).toBe("2026-06-18");
-    expect(addItemDraftValues({ lastTendedDate: TODAY }, "2026-06-18").lastTendedDate).toBe(TODAY);
   });
 
   it("clears everything on discard", () => {
@@ -164,47 +157,37 @@ describe("add item draft left open past midnight", () => {
     setSystemTime();
   });
 
-  it("saves an untouched last tended date as the day Save is pressed", () => {
-    setSystemTime(new Date(2026, 5, 17, 23, 59));
+  it("leaves an untouched last tended date for the server to fill in", () => {
     const draft = createAddItemDraft();
     draft.change({ name: " Water plants " });
 
-    setSystemTime(new Date(2026, 5, 18, 0, 1));
-    const { changes } = draft.getState();
-
-    expect(validateItemForm(addItemDraftValues(changes))).toBeNull();
-    expect(addItemRequestBody(changes)).toEqual({
+    expect(addItemRequestBody(draft.getState().changes)).toEqual({
       name: "Water plants",
       type: "want",
       rhythmDays: 7,
       lifeArea: null,
-      lastTendedAt: "2026-06-18T12:00:00.000Z",
+      lastTendedOn: undefined,
       sharedWithEmail: null,
     });
   });
 
-  it("keeps a date chosen before midnight", () => {
-    setSystemTime(new Date(2026, 5, 17, 23, 59));
+  it("sends a chosen calendar day", () => {
     const draft = createAddItemDraft();
     draft.change({ name: "Walk", lastTendedDate: "2026-06-17" });
 
-    setSystemTime(new Date(2026, 5, 18, 0, 1));
-
-    expect(addItemRequestBody(draft.getState().changes).lastTendedAt).toBe(
-      "2026-06-17T12:00:00.000Z",
-    );
+    expect(addItemRequestBody(draft.getState().changes).lastTendedOn).toBe("2026-06-17");
   });
 });
 
 describe("hasUnsavedDraft", () => {
   it("is false for an untouched form or one returned to its defaults", () => {
-    expect(hasUnsavedDraft({}, TODAY)).toBe(false);
-    expect(hasUnsavedDraft({ name: "", rhythmDays: 7, lastTendedDate: TODAY }, TODAY)).toBe(false);
+    expect(hasUnsavedDraft({})).toBe(false);
+    expect(hasUnsavedDraft({ name: "", rhythmDays: 7, lastTendedDate: "" })).toBe(false);
   });
 
   it("is true once any field differs", () => {
-    expect(hasUnsavedDraft({ name: "W" }, TODAY)).toBe(true);
-    expect(hasUnsavedDraft({ type: "must" }, TODAY)).toBe(true);
+    expect(hasUnsavedDraft({ name: "W" })).toBe(true);
+    expect(hasUnsavedDraft({ type: "must" })).toBe(true);
   });
 });
 

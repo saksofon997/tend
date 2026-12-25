@@ -10,6 +10,7 @@ import { StatRow } from "@/components/ui/stat-row";
 import { appUrl } from "@/lib/canonical-host";
 import { useI18n } from "@/lib/i18n/client";
 import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
+import { cn } from "@/lib/utils";
 import { CalendarDays, HeartHandshake, Leaf, ListChecks } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -70,10 +71,8 @@ const CHECK_IN_WEEKDAY_COUNTS = [
   { weekday: 0, count: 1 },
 ] as const;
 
-export const LANDING_SECTION_CLASS = "mt-16 border-t border-border pt-10";
-export const LANDING_SECTION_INTRO_CLASS =
-  "mx-auto max-w-2xl rounded-xl bg-card px-5 py-4 text-center";
-export const LANDING_POINT_GRID_CLASS = "mt-8 grid gap-6 sm:grid-cols-3";
+const LANDING_GRID_CLASS = "grid gap-x-8 gap-y-8 md:grid-cols-12 lg:gap-x-12";
+const LANDING_SECTION_CLASS = cn("mt-20 lg:mt-28", LANDING_GRID_CLASS);
 
 export function LandingPage() {
   const { t } = useI18n();
@@ -92,13 +91,15 @@ export function LandingPage() {
       </header>
 
       <main className="tend-marketing-column relative z-10 flex flex-1 flex-col pb-12 pt-4 lg:pt-10">
-        <section className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-12 xl:gap-16">
-          <div className="max-w-xl">
-            <p className="text-sm font-medium text-primary">{t("landing.eyebrow")}</p>
+        <section className={LANDING_GRID_CLASS}>
+          <div className="max-w-xl md:col-span-full lg:col-span-5">
+            <p className="text-sm font-medium text-[var(--tend-primary-hover)]">
+              {t("landing.eyebrow")}
+            </p>
             <h1 className="mt-3 font-display text-[length:var(--tend-text-2xl)] font-medium leading-tight text-balance text-foreground sm:text-[length:var(--tend-text-3xl)]">
               {t("landing.title")}
             </h1>
-            <p className="mt-4 max-w-prose text-base leading-relaxed text-muted-foreground text-pretty">
+            <p className="mt-4 max-w-prose text-base leading-relaxed text-foreground text-pretty">
               {t("landing.subtitle")}
             </p>
 
@@ -112,22 +113,24 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div className="w-full min-w-0">
+          <div className="w-full min-w-0 md:col-span-full lg:col-span-7">
             <LandingPromoPreview />
           </div>
         </section>
 
         <section aria-labelledby="landing-how-it-works-title" className={LANDING_SECTION_CLASS}>
-          <LandingSectionIntro id="landing-how-it-works-title" title={t("landing.howItWorks")} />
-          <div className={LANDING_POINT_GRID_CLASS}>
+          <LandingSectionIntro
+            id="landing-how-it-works-title"
+            title={t("landing.howItWorks")}
+            className="md:col-span-5"
+          />
+          <ul className="tend-scene-wash grid gap-8 self-start md:col-span-7">
             {VALUE_POINTS.map((point) => (
-              <LandingPoint
-                key={point.titleKey}
-                title={t(point.titleKey)}
-                body={t(point.bodyKey)}
-              />
+              <li key={point.titleKey} className="grid gap-2">
+                <LandingPointCopy title={t(point.titleKey)} body={t(point.bodyKey)} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         <section aria-labelledby="landing-features-title" className={LANDING_SECTION_CLASS}>
@@ -135,26 +138,25 @@ export function LandingPage() {
             id="landing-features-title"
             title={t("landing.features.title")}
             subtitle={t("landing.features.subtitle")}
+            className="md:col-span-5"
           />
-          <div className="mx-auto mt-8 w-full max-w-[26rem] overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm md:col-span-7">
             <Image
               src="/promo/tend-friend.png"
               alt={t("landing.features.imageAlt")}
               width={1448}
               height={1086}
-              sizes="(max-width: 640px) 100vw, 26rem"
-              className="h-full w-full object-cover"
+              sizes="(max-width: 768px) 100vw, 38rem"
+              className="h-auto w-full"
             />
           </div>
-          <div className={LANDING_POINT_GRID_CLASS}>
+          <ul className="tend-thought-card grid gap-6 border border-border bg-card p-5 md:col-span-full md:grid-cols-3 md:gap-8 md:p-6">
             {FEATURE_POINTS.map((point) => (
-              <LandingPoint
-                key={point.titleKey}
-                title={t(point.titleKey)}
-                body={t(point.bodyKey)}
-              />
+              <li key={point.titleKey} className="grid content-start gap-2">
+                <LandingPointCopy title={t(point.titleKey)} body={t(point.bodyKey)} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         <section aria-labelledby="landing-check-in-title" className={LANDING_SECTION_CLASS}>
@@ -162,22 +164,18 @@ export function LandingPage() {
             id="landing-check-in-title"
             title={t("landing.checkIn.title")}
             subtitle={t("landing.checkIn.subtitle")}
+            className="md:col-span-full lg:col-span-7"
           />
-
-          <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] md:items-center">
+          <div className="min-w-0 md:col-span-7">
             <LandingCheckInScreenshot />
-
-            <div className="grid gap-4">
-              {CHECK_IN_POINTS.map((point) => (
-                <article
-                  key={point.titleKey}
-                  className="tend-thought-card border border-border bg-card p-4"
-                >
-                  <LandingPointCopy title={t(point.titleKey)} body={t(point.bodyKey)} />
-                </article>
-              ))}
-            </div>
           </div>
+          <ul className="tend-scene-wash grid gap-8 self-start md:col-span-5 md:mt-4">
+            {CHECK_IN_POINTS.map((point) => (
+              <li key={point.titleKey} className="grid gap-2">
+                <LandingPointCopy title={t(point.titleKey)} body={t(point.bodyKey)} />
+              </li>
+            ))}
+          </ul>
         </section>
       </main>
 
@@ -189,21 +187,28 @@ export function LandingPage() {
 }
 
 function LandingSectionIntro({
+  className,
   id,
   subtitle,
   title,
 }: {
+  className?: string;
   id: string;
   subtitle?: string;
   title: string;
 }) {
   return (
-    <div className={LANDING_SECTION_INTRO_CLASS}>
-      <h2 id={id} className="font-display text-2xl font-medium text-foreground text-balance">
+    <div className={cn("tend-scene-wash self-start", className)}>
+      <h2
+        id={id}
+        className="font-display text-2xl font-normal leading-tight text-balance text-foreground lg:text-3xl"
+      >
         {title}
       </h2>
       {subtitle ? (
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground text-pretty">{subtitle}</p>
+        <p className="mt-4 max-w-prose text-base leading-relaxed text-pretty text-foreground">
+          {subtitle}
+        </p>
       ) : null}
     </div>
   );
@@ -212,17 +217,9 @@ function LandingSectionIntro({
 function LandingPointCopy({ body, title }: { body: string; title: string }) {
   return (
     <>
-      <h3 className="font-display text-lg font-medium text-foreground">{title}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">{body}</p>
+      <h3 className="font-display text-lg font-medium leading-snug text-foreground">{title}</h3>
+      <p className="max-w-prose text-sm leading-relaxed text-pretty text-foreground">{body}</p>
     </>
-  );
-}
-
-function LandingPoint({ body, title }: { body: string; title: string }) {
-  return (
-    <article className="tend-thought-card min-w-0 border border-border bg-card p-4">
-      <LandingPointCopy body={body} title={title} />
-    </article>
   );
 }
 

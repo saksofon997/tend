@@ -20,7 +20,7 @@ export function LandingPromoPreview() {
           slides={ONBOARDING_PROMO_SLIDES}
           activeIndex={activeIndex}
           onActiveIndexChange={setActiveIndex}
-          imageSizes="(max-width: 1024px) 100vw, 34rem"
+          imageSizes="(max-width: 1024px) 100vw, 38rem"
           {...SHARED_PROMO_CAROUSEL_OPTS}
         />
       </div>
@@ -33,10 +33,7 @@ export function LandingPromoPreview() {
           {t(slide.titleKey)}
         </p>
         <p
-          className={cn(
-            "text-sm leading-relaxed text-muted-foreground",
-            PROMO_CAPTION_DESCRIPTION_CLASS,
-          )}
+          className={cn("text-sm leading-relaxed text-foreground", PROMO_CAPTION_DESCRIPTION_CLASS)}
         >
           {t(slide.descriptionKey)}
         </p>

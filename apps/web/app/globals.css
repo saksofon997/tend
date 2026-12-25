@@ -228,6 +228,23 @@
     }
   }
 
+  /* Wide screens leave the painting unveiled at the edges, where open text can scroll over dark foliage. */
+  @media (min-width: 64rem) {
+    .tend-scene-wash {
+      position: relative;
+      isolation: isolate;
+    }
+
+    .tend-scene-wash::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--tend-space-6)) calc(-1 * var(--tend-space-4));
+      z-index: -1;
+      background: var(--tend-scene-veil);
+      filter: blur(var(--tend-space-4));
+    }
+  }
+
   .tend-scene__art {
     position: absolute;
     inset: 0;

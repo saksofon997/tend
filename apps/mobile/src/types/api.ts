@@ -109,6 +109,7 @@ export interface PushSubscriptionResponse {
   id: string;
   token: string;
   platform: "ios" | "android";
+  locale: "en" | "sr" | null;
   createdAt: string;
   updatedAt: string;
 }

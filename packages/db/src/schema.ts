@@ -161,6 +161,7 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
     .references(() => users.id, { onDelete: "cascade" }),
   token: text("token").notNull().unique(),
   platform: text("platform").notNull(),
+  locale: text("locale"),
   lastNotifiedItemId: uuid("last_notified_item_id").references(() => tendItems.id, {
     onDelete: "set null",
   }),

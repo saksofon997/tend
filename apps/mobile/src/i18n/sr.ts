@@ -448,10 +448,9 @@ export const sr = {
   "type.want": "Želja",
   "notifications.body.gettingStale": "Počinje da izlazi iz svog ritma, bez žurbe.",
   "notifications.body.must": "Označeno je kao „Mora”, pa Tend to drži vidljivim.",
-  "notifications.body.needsAttention":
-    "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
+  "notifications.body.needsAttention": "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
   "notifications.body.default": "Tih podsetnik za sledeći slobodan trenutak.",
-  "notifications.title": "{{name}} bi moglo da se odradi",
+  "notifications.title": "{{name}}: dobro bi došlo malo pažnje",
   "relative.lastTendedDaysAgo": "Poslednji put pobrinuto pre {{days}} {{dana}}",
   "relative.lastTendedNever": "Nikad pobrinuto",
   "relative.lastTendedToday": "Pobrinuto danas",

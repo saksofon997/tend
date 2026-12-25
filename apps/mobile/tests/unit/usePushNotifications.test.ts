@@ -1,11 +1,13 @@
-import { describe, expect, it } from "bun:test";
-import "../helpers/nativeModuleMocks";
+import { afterEach, describe, expect, it } from "bun:test";
 import {
   deleteRegisteredPushToken,
   isLegacyExpoPushToken,
   isNativePushToken,
   saveRegisteredPushToken,
+  syncStoredPushToken,
 } from "@hooks/usePushNotifications";
+import { type Locale, setLocale } from "@i18n";
+import { storedValues } from "../helpers/nativeModuleMocks";
 
 function pushApi() {
   const calls: Array<{ method: "delete" | "save"; token: string; platform?: "ios" | "android" }> =
@@ -65,5 +67,86 @@ describe("push notification subscription sync", () => {
     await deleteRegisteredPushToken(api, null, "ExpoPushToken[stored-token]");
 
     expect(calls).toEqual([{ method: "delete", token: "ExpoPushToken[stored-token]" }]);
+  });
+});
+
+describe("notification language sync", () => {
+  afterEach(() => {
+    storedValues.clear();
+    setLocale("en");
+  });
+
+  it("sends the chosen language when reminders are turned on", async () => {
+    const locales: Locale[] = [];
+    setLocale("sr");
+
+    await saveRegisteredPushToken(
+      {
+        deletePushSubscription: async () => undefined,
+        savePushSubscription: async (_token, _platform, locale) => {
+          locales.push(locale);
+        },
+      },
+      "native-fcm-token-new",
+      null,
+      "android",
+    );
+
+    expect(locales).toEqual(["sr"]);
+  });
+
+  it("does nothing while reminders are off", async () => {
+    const { api, calls } = pushApi();
+
+    await syncStoredPushToken(api);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("finishes on the latest language when an earlier save is slow", async () => {
+    storedValues.set("tend.pushToken", "native-fcm-token-stored");
+    const started: Locale[] = [];
+    let savedLocale: Locale | null = null;
+    let finishFirstSave: () => void = () => undefined;
+    const firstSave = new Promise<void>((resolve) => {
+      finishFirstSave = resolve;
+    });
+    const api = {
+      savePushSubscription: async (_token: string, _platform: string, locale: Locale) => {
+        started.push(locale);
+        if (started.length === 1) {
+          await firstSave;
+        }
+        savedLocale = locale;
+      },
+    };
+
+    setLocale("sr");
+    const first = syncStoredPushToken(api);
+    await Bun.sleep(0);
+    setLocale("en");
+    const second = syncStoredPushToken(api);
+    await Bun.sleep(0);
+    expect(started).toEqual(["sr"]);
+
+    finishFirstSave();
+    await Promise.all([first, second]);
+
+    expect(started).toEqual(["sr", "en"]);
+    expect(savedLocale as Locale | null).toBe("en");
+  });
+
+  it("keeps syncing after a save fails", async () => {
+    storedValues.set("tend.pushToken", "native-fcm-token-stored");
+    const { api, calls } = pushApi();
+
+    await syncStoredPushToken({
+      savePushSubscription: async () => {
+        throw new Error("offline");
+      },
+    });
+    await syncStoredPushToken(api);
+
+    expect(calls).toHaveLength(1);
   });
 });

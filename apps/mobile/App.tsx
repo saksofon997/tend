@@ -64,7 +64,7 @@ import {
   useHomeScroll,
   useHomeSections,
 } from "@hooks/useHomeMemory";
-import { usePushNotifications } from "@hooks/usePushNotifications";
+import { syncStoredPushToken, usePushNotifications } from "@hooks/usePushNotifications";
 import { useReducedMotion } from "@hooks/useReducedMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
@@ -394,6 +394,9 @@ function AppBootstrap() {
     applyLocale(nextLocale);
     setLocaleState(nextLocale);
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
+    if (api && user) {
+      void syncStoredPushToken(api);
+    }
   }
 
   const showingBootLoader = booting || !api || !fontsReady || checkingSession;
@@ -545,6 +548,10 @@ export function AuthedApp({
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
   const [savingAvailability, setSavingAvailability] = useState(false);
+
+  useEffect(() => {
+    void syncStoredPushToken(api);
+  }, [api]);
 
   useHardwareBack(
     useCallback(() => {

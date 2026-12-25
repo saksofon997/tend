@@ -1,6 +1,7 @@
 "use client";
 
-import { type Locale, type TranslationKey, dictionaries } from "@/lib/i18n/dictionaries";
+import type { Locale, TranslationKey } from "@/lib/i18n/dictionaries";
+import { isLocale, translate } from "@/lib/i18n/translate";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const LOCALE_STORAGE_KEY = "tend.locale";
@@ -12,24 +13,6 @@ interface I18nContextValue {
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
-
-function isLocale(value: string | null): value is Locale {
-  return value === "en" || value === "sr";
-}
-
-function translate(
-  locale: Locale,
-  key: TranslationKey,
-  params: Record<string, string | number> = {},
-) {
-  let value = dictionaries[locale][key] ?? dictionaries.en[key];
-
-  for (const [paramKey, paramValue] of Object.entries(params)) {
-    value = value.replace(`{{${paramKey}}}`, String(paramValue));
-  }
-
-  return value;
-}
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");

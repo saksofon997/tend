@@ -78,6 +78,13 @@
       "when": 1798213894065,
       "tag": "0011_reflection_save_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798214875992,
+      "tag": "0012_push_subscription_locale",
+      "breakpoints": true
     }
   ]
 }

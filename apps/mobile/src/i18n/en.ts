@@ -196,9 +196,14 @@ export const en = {
   "items.add.sharedWith.placeholder": "friend@example.com",
   "items.add.subtitle": "Give it a name and a rhythm. Tend will remember.",
   "items.add.suggestions.button": "Need ideas?",
-  "items.add.suggestions.hint":
-    "Start with rest, reflection, or connection — or pick another area.",
+  "items.add.suggestions.close": "Close suggestions",
   "items.add.suggestions.label": "Item suggestions",
+  "items.add.suggestions.replace.confirm": "Replace",
+  "items.add.suggestions.replace.keep": "Keep mine",
+  "items.add.suggestions.replace.message":
+    "This suggestion will replace: {{fields}}. Everything else stays as you left it.",
+  "items.add.suggestions.replace.title": "Replace what you entered?",
+  "items.add.suggestions.replace.type": "Want or must",
   "items.add.title": "Add item",
   "items.edit.save": "Save changes",
   "items.edit.saving": "Saving…",

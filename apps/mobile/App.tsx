@@ -33,10 +33,10 @@ import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
 import { ItemCard } from "@components/item-card";
-import { ItemForm } from "@components/item-form";
+import { ItemForm, type ItemFormHandle } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
-import { PresetSuggestions } from "@components/preset-suggestions";
+import { PresetSuggestionsSheet } from "@components/preset-suggestions-sheet";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
 import {
@@ -72,10 +72,17 @@ import type {
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
+import type { ItemFormValues } from "@utils/itemFormValidation";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
+import {
+  type SuggestedFields,
+  editedFieldsReplacedBy,
+  replacementMessage,
+  suggestedFields,
+} from "@utils/presetSuggestion";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
@@ -112,6 +119,7 @@ import {
   BackHandler,
   Easing,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -2459,32 +2467,47 @@ function ActivityEventRow({
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
-  const [values, setValues] = useState({
+  const blankValues: ItemFormValues = {
     name: "",
-    type: "want" as TendItemType,
+    type: "want",
     rhythmDays: 7,
-    lifeArea: null as LifeArea | null,
+    lifeArea: null,
     lastTendedDate: todayDate,
     sharedWithEmail: "",
-  });
+  };
+  const [values, setValues] = useState(blankValues);
   const [formKey, setFormKey] = useState(0);
+  const formRef = useRef<ItemFormHandle>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedPresetName, setSelectedPresetName] = useState<string | undefined>();
+  const [lastSuggestion, setLastSuggestion] = useState<SuggestedFields | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function applyPreset(preset: TendPreset) {
-    setValues({
-      name: preset.name,
-      type: preset.type,
-      rhythmDays: preset.rhythmDays,
-      lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
-      sharedWithEmail: "",
-    });
-    setSelectedPresetName(preset.name);
-    setError(null);
-    setFormKey((current) => current + 1);
+  function openSuggestions() {
+    Keyboard.dismiss();
+    setShowSuggestions(true);
+  }
+
+  function selectPreset(preset: TendPreset) {
+    const suggestion = suggestedFields(preset);
+    const replaced = editedFieldsReplacedBy(suggestion, values, lastSuggestion ?? blankValues);
+
+    function apply() {
+      formRef.current?.fill(suggestion);
+      setLastSuggestion(suggestion);
+      setError(null);
+      setShowSuggestions(false);
+    }
+
+    if (replaced.length === 0) {
+      apply();
+      return;
+    }
+
+    Alert.alert(t("items.add.suggestions.replace.title"), replacementMessage(replaced), [
+      { text: t("items.add.suggestions.replace.keep"), style: "cancel" },
+      { text: t("items.add.suggestions.replace.confirm"), onPress: apply },
+    ]);
   }
 
   async function saveItem(formValues: typeof values) {
@@ -2500,16 +2523,8 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
-      setValues({
-        name: "",
-        type: "want",
-        rhythmDays: 7,
-        lifeArea: null,
-        lastTendedDate: todayDate,
-        sharedWithEmail: "",
-      });
-      setSelectedPresetName(undefined);
-      setShowSuggestions(false);
+      setValues(blankValues);
+      setLastSuggestion(null);
       setFormKey((current) => current + 1);
       onSaved();
     } catch (saveError) {
@@ -2522,27 +2537,29 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
-        <View style={styles.pageHeaderRow}>
-          <View style={styles.pageHeaderText}>
-            <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
-            <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
-          </View>
+        <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
+        <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
+        <View style={styles.addSuggestions}>
           <SecondaryButton
             Icon={Lightbulb}
             label={t("items.add.suggestions.button")}
-            expanded={showSuggestions}
-            onPress={() => setShowSuggestions((open) => !open)}
+            disabled={submitting}
+            onPress={openSuggestions}
           />
         </View>
       </View>
 
-      {showSuggestions ? (
-        <PresetSuggestions onSelect={applyPreset} selectedPresetName={selectedPresetName} />
-      ) : null}
+      <PresetSuggestionsSheet
+        visible={showSuggestions}
+        onClose={() => setShowSuggestions(false)}
+        onSelect={selectPreset}
+        selectedName={values.name}
+      />
 
       <View style={styles.settingsCard}>
         <ItemForm
           key={formKey}
+          ref={formRef}
           values={values}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           onSubmit={saveItem}
@@ -3491,6 +3508,10 @@ const styles = StyleSheet.create({
   pageHeaderText: {
     flex: 1,
     minWidth: 0,
+  },
+  addSuggestions: {
+    alignSelf: "flex-start",
+    marginTop: spacing.md,
   },
   homeLogo: {
     height: 24,

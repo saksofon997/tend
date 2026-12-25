@@ -656,7 +656,7 @@ interface PresetCardProps {
 
 ### PresetSuggestions
 
-**File:** `components/tend/preset-suggestions.tsx`
+**File:** `components/tend/preset-suggestions.tsx` (mobile: `src/components/preset-suggestions-sheet.tsx`)
 
 ```tsx
 interface PresetSuggestionsProps {
@@ -671,6 +671,8 @@ interface PresetSuggestionsProps {
 **Visual hierarchy:** Life areas use filled `rounded-full` chips; suggestions use outlined `rounded-md` chips so the two rows read as filter vs. actions.
 
 **Behavior:** Hidden until toggled with a subtle expand/collapse animation via `.tend-collapsible-reveal` (`--tend-duration-slow`, 320ms). Selecting a preset pre-fills the form below and focuses the name field.
+
+**Mobile:** **Need ideas?** opens `PresetSuggestionsSheet`, a dismissible bottom sheet with one life-area selector and full-width rows that preview rhythm and type. Selecting a row fills name, rhythm, type, and life area; last tended and the sharing email stay as entered. If that would overwrite a field the person edited, an alert names those fields and asks first. The sheet then closes and accessibility focus moves to the name field, with the keyboard left closed so the filled form stays visible.
 
 **Stories:** 3 (add item), 4 (presets)
 

@@ -74,12 +74,12 @@ import { resolveActivitySearch } from "@utils/activitySearch";
 import {
   type AddItemDraft,
   addItemDraftValues,
+  addItemRequestBody,
   createAddItemDraft,
   hasOptionalDetails,
   hasUnsavedDraft,
 } from "@utils/addItemDraft";
 import { isDevMode } from "@utils/devMode";
-import type { ItemFormValues } from "@utils/itemFormValidation";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
@@ -2549,16 +2549,9 @@ function AddItemScreen({
     useSyncExternalStore(draft.subscribe, draft.getState);
   const [optionalInitiallyOpen] = useState(() => hasOptionalDetails(changes));
 
-  async function saveItem(formValues: ItemFormValues) {
+  async function saveItem() {
     const result = await draft.submit(() =>
-      api.createItem({
-        name: formValues.name.trim(),
-        type: formValues.type,
-        rhythmDays: formValues.rhythmDays,
-        lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(formValues.lastTendedDate),
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
-      }),
+      api.createItem(addItemRequestBody(draft.getState().changes)),
     );
 
     if (result.status === "saved") {

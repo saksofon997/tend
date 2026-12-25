@@ -10,7 +10,7 @@ import { t } from "@i18n";
 import type { ItemFormValues } from "@utils/itemFormValidation";
 import { validateItemForm } from "@utils/itemFormValidation";
 import { ChevronDown } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 interface ItemFormProps {
@@ -37,7 +37,7 @@ export function ItemForm({
   foldOptional = false,
   optionalInitiallyOpen = !foldOptional,
 }: ItemFormProps) {
-  const todayDate = useMemo(() => todayDateInputValue(), []);
+  const todayDate = todayDateInputValue();
   const [optionalOpen, setOptionalOpen] = useState(optionalInitiallyOpen);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -54,7 +54,7 @@ export function ItemForm({
   }
 
   async function handleSubmit() {
-    const validationErrors = validateItemForm(values, todayDate);
+    const validationErrors = validateItemForm(values);
 
     if (validationErrors) {
       setFieldErrors(validationErrors);

@@ -1,4 +1,4 @@
-import { todayDateInputValue } from "@/constants";
+import { dateInputToIso, todayDateInputValue } from "@/constants";
 import { t } from "@i18n";
 import type { TendPreset } from "@tend/domain";
 import type { ItemFormValues } from "@utils/itemFormValidation";
@@ -38,6 +38,20 @@ export function addItemDraftValues(
   today = todayDateInputValue(),
 ): ItemFormValues {
   return { ...defaultValues(today), ...changes };
+}
+
+export function addItemRequestBody(changes: Partial<ItemFormValues>) {
+  const { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail } =
+    addItemDraftValues(changes);
+
+  return {
+    name: name.trim(),
+    type,
+    rhythmDays,
+    lifeArea,
+    lastTendedAt: dateInputToIso(lastTendedDate),
+    sharedWithEmail: sharedWithEmail.trim() || null,
+  };
 }
 
 export function hasUnsavedDraft(

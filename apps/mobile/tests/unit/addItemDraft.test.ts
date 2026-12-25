@@ -1,12 +1,14 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { t } from "@i18n";
 import type { TendPreset } from "@tend/domain";
 import {
   addItemDraftValues,
+  addItemRequestBody,
   createAddItemDraft,
   hasOptionalDetails,
   hasUnsavedDraft,
 } from "@utils/addItemDraft";
+import { validateItemForm } from "@utils/itemFormValidation";
 
 const TODAY = "2026-06-17";
 const preset: TendPreset = {
@@ -154,6 +156,43 @@ describe("add item draft submission", () => {
     expect(draft.getState().changes).toEqual({ name: "Water plants" });
     expect(await draft.submit(async () => undefined)).toEqual({ status: "saved" });
     expect(draft.getState().error).toBeNull();
+  });
+});
+
+describe("add item draft left open past midnight", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  it("saves an untouched last tended date as the day Save is pressed", () => {
+    setSystemTime(new Date(2026, 5, 17, 23, 59));
+    const draft = createAddItemDraft();
+    draft.change({ name: " Water plants " });
+
+    setSystemTime(new Date(2026, 5, 18, 0, 1));
+    const { changes } = draft.getState();
+
+    expect(validateItemForm(addItemDraftValues(changes))).toBeNull();
+    expect(addItemRequestBody(changes)).toEqual({
+      name: "Water plants",
+      type: "want",
+      rhythmDays: 7,
+      lifeArea: null,
+      lastTendedAt: "2026-06-18T12:00:00.000Z",
+      sharedWithEmail: null,
+    });
+  });
+
+  it("keeps a date chosen before midnight", () => {
+    setSystemTime(new Date(2026, 5, 17, 23, 59));
+    const draft = createAddItemDraft();
+    draft.change({ name: "Walk", lastTendedDate: "2026-06-17" });
+
+    setSystemTime(new Date(2026, 5, 18, 0, 1));
+
+    expect(addItemRequestBody(draft.getState().changes).lastTendedAt).toBe(
+      "2026-06-17T12:00:00.000Z",
+    );
   });
 });
 

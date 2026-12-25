@@ -1,4 +1,4 @@
-import { ITEM_NAME_MAX_LENGTH } from "@/constants";
+import { ITEM_NAME_MAX_LENGTH, todayDateInputValue } from "@/constants";
 import { rhythmDaysFieldError } from "@/utils/rhythm";
 import { t } from "@i18n";
 import type { LifeArea, TendItemType } from "@tend/domain";
@@ -14,7 +14,7 @@ export interface ItemFormValues {
 
 export function validateItemForm(
   values: ItemFormValues,
-  todayDate: string,
+  todayDate = todayDateInputValue(),
 ): Record<string, string> | null {
   const errors: Record<string, string> = {};
   const trimmedName = values.name.trim();

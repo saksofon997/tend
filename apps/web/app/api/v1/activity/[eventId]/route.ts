@@ -4,6 +4,7 @@ import { isErrorResponse, requireUser } from "@/lib/auth/require-user";
 import { getDb } from "@/lib/db";
 import { serializeItem, serializeTendEvent } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
+import { tendedInstant } from "@/lib/items/tended-day";
 import { timezoneForUser } from "@/lib/users/timezone";
 import { deleteEventForUser, getEventForUser, updateEventForUser } from "@tend/db";
 
@@ -39,17 +40,19 @@ export async function PATCH(request: Request, context: RouteContext) {
     return jsonError("Event not found", 404);
   }
 
-  const result = await updateEventForUser(database, userOrError.id, eventId, parsed.data.tendedAt);
+  const now = new Date();
+  const timeZone = await timezoneForUser(database, userOrError.id);
+  const tendedAt =
+    "tendedOn" in parsed.data
+      ? tendedInstant(parsed.data.tendedOn, now, timeZone, now)
+      : parsed.data.tendedAt;
+  const result = await updateEventForUser(database, userOrError.id, eventId, tendedAt);
 
   if (!result) {
     return jsonError("Event not found", 404);
   }
 
-  const now = new Date();
-  const [sharedUserMap, timeZone] = await Promise.all([
-    getSharedUserMapForItems(database, userOrError.id, [result.item]),
-    timezoneForUser(database, userOrError.id),
-  ]);
+  const sharedUserMap = await getSharedUserMapForItems(database, userOrError.id, [result.item]);
 
   return jsonData({
     item: serializeItem(

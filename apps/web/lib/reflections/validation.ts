@@ -32,6 +32,13 @@ export const upsertReflectionSchema = z.object({
       REFLECTION_BODY_MAX_LENGTH,
       `Keep this leaf to ${REFLECTION_BODY_MAX_LENGTH} characters or fewer`,
     ),
+  order: z
+    .object({
+      writerId: z.string().min(1).max(64),
+      revision: z.number().int().positive().max(2_147_483_647),
+    })
+    .optional(),
+  userId: z.string().optional(),
 });
 
 export type ListReflectionsQuery = z.infer<typeof listReflectionsQuerySchema>;

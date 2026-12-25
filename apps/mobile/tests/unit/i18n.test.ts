@@ -81,6 +81,20 @@ describe("mobile i18n", () => {
     setLocale("en");
   });
 
+  it("explains reversed activity dates in English and Serbian", () => {
+    setLocale("en");
+    expect(t("activity.search.reversedDates")).toBe(
+      "That date range is reversed. Set From on or before To.",
+    );
+
+    setLocale("sr");
+    expect(t("activity.search.reversedDates")).toBe(
+      "Opseg datuma je obrnut. Podesi Od na ili pre Do.",
+    );
+
+    setLocale("en");
+  });
+
   it("translates availability day labels", () => {
     setLocale("sr");
     expect(t("availability.day.monday")).toBe("Ponedeljak");

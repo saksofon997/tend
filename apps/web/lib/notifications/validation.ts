@@ -13,6 +13,7 @@ export const pushSubscriptionSchema = z.object({
     "Token must be a native FCM device token, not an Expo push token",
   ),
   platform: z.enum(["ios", "android"]),
+  locale: z.enum(["en", "sr"]).optional(),
 });
 
 export const deletePushSubscriptionSchema = z.object({

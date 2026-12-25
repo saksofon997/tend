@@ -1,7 +1,6 @@
 import { SceneBackground } from "@/components/scene-background";
 import {
   LIFE_AREA_ORDER,
-  REMINDER_POLL_MS,
   WEEKDAYS,
   dateInputToIso,
   isoToDateInputValue,
@@ -9,7 +8,7 @@ import {
 } from "@/constants";
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
-import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import type { ActivityEntryResponse, ItemResponse, UserResponse } from "@/types";
 import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
@@ -18,9 +17,7 @@ import {
   dewDropLeft,
   dewDropLift,
 } from "@/utils/dewDrop";
-import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
-import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import {
   type AppScreenKey,
@@ -1740,7 +1737,6 @@ function PromoPager({
 }
 
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
@@ -1748,6 +1744,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const {
     error,
     groups,
+    highlight,
     items,
     lifeAreaFilter,
     loadItems,
@@ -1755,6 +1752,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
+    undoTend,
   } = useHomeItems(api);
 
   const sectionDefaults = useMemo(
@@ -1772,28 +1770,11 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
       ? t("home.allFresh.title")
       : null;
 
-  const fetchReminders = useCallback(async () => {
-    try {
-      const reminders = await api.listReminders();
-      setHighlight(pickHighlight(reminders.surfaceNow));
-    } catch {
-      // Home still has the item list if reminder surfacing is temporarily unavailable.
-    }
-  }, [api]);
-
-  useEffect(() => {
-    fetchReminders();
-
-    const interval = setInterval(fetchReminders, REMINDER_POLL_MS);
-    return () => clearInterval(interval);
-  }, [fetchReminders]);
-
   async function handleMarkTended(itemId: string): Promise<boolean> {
     try {
       const { event, item } = await markTendedItem(itemId);
       setUndoable({ eventId: event.id, name: item.name });
       swipeHint.markLearned();
-      void fetchReminders();
       return true;
     } catch (tendError) {
       Alert.alert(t("errors.item.mark"), getErrorMessage(tendError, t("errors.retry")));
@@ -1804,20 +1785,15 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   async function handleUndo(eventId: string) {
     setUndoable(null);
     try {
-      await api.deleteActivity(eventId);
-      await Promise.all([loadItems(), fetchReminders()]);
+      await undoTend(eventId);
     } catch (undoError) {
       Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));
     }
   }
 
-  async function handleRefresh() {
-    await refreshHomeData(loadItems, fetchReminders);
-  }
-
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <ScreenScroll refreshing={refreshing} onRefresh={() => void loadItems(true)}>
         <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
@@ -1890,10 +1866,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
                 setDetailItem(null);
                 setEditingItem(item);
               }}
-              onChanged={async () => {
-                await loadItems();
-                await fetchReminders();
-              }}
+              onChanged={() => loadItems()}
             />
           ) : null}
         </Modal>
@@ -1912,12 +1885,10 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               onSaved={async () => {
                 setEditingItem(null);
                 await loadItems();
-                await fetchReminders();
               }}
               onDeleted={async () => {
                 setEditingItem(null);
                 await loadItems();
-                await fetchReminders();
               }}
             />
           ) : null}

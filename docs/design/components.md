@@ -402,11 +402,17 @@ Footer row                    — if counter and/or error
 
 **Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy. The compact header holds logo, language and the only Sign in; the hero has a single Create an account button.
 
-**Layout:** Hero is copy-left + preview-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the preview in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`). How-it-works and Check In open with a centered `h2` intro (`max-w-2xl`); how-it-works follows it with [`LandingRitualWalkthrough`](#landingritualwalkthrough). Shared care is a single `Card` spread: the uncropped photograph beside the heading and one two-person ritual story from `lg`; below `lg` it stacks heading, photo, story.
+**Layout:** Hero is copy-left + preview-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the preview in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`). How-it-works and Check In open with a centered `h2` intro (`max-w-2xl`); how-it-works follows it with [`LandingRitualWalkthrough`](#landingritualwalkthrough). Shared care is a single `Card` spread: the uncropped photograph beside the heading and one two-person ritual story from `lg`; below `lg` it stacks heading, photo, story. The Check In section ends with one compact example (`LandingCheckInSample`).
 
 **Routes:** `/` (when no session)
 
 ---
+
+### LandingCheckInSample
+
+**File:** `components/marketing/landing-check-in-sample.tsx`
+
+**Purpose:** One example weekly pattern for the landing Check In section: a seven-day strip of shared walks and a one-sentence observation. The counts, the observation, and the strip's text equivalent all come from `SAMPLE_WALKS_BY_WEEKDAY`. It has no app chrome or controls and is not a copy of the signed-in Check In screen.
 
 ### LandingRitualWalkthrough
 
@@ -775,7 +781,7 @@ A **History** button sits near the top so mobile web can reach `/history` after 
 
 **File:** `components/tend/check-in-period-filter.tsx`
 
-Quiet chip row for `week`, `month`, `ninety`, and `all`. Used on Check In and the marketing Check In preview. Minimum hit target 44px.
+Quiet chip row for `week`, `month`, `ninety`, and `all`. Used on Check In. Minimum hit target 44px.
 
 ---
 

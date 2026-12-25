@@ -192,26 +192,13 @@ export const en = {
     "Either one can mark it tended. On Thursday they cook, Luka marks it once, and it’s tended for Maya too.",
   "landing.features.story.title": "Dinner together",
   "landing.features.title": "Care can belong to two people",
-  "landing.checkIn.point.days.body":
-    "Weekday patterns help you notice when care naturally finds a moment.",
-  "landing.checkIn.point.days.title": "The days that carry care",
-  "landing.checkIn.point.item.body":
-    "See which Tends have been cared for most often, without turning them into streaks.",
-  "landing.checkIn.point.item.title": "What keeps getting tended",
-  "landing.checkIn.point.people.body":
-    "Shared Tends show who care most often happens with, useful for dinners, calls, and check-ins.",
-  "landing.checkIn.point.people.title": "Who care happens with",
-  "landing.checkIn.preview.area": "Self-care",
-  "landing.checkIn.preview.imageLabel": "Preview of the Tend Check In screen",
-  "landing.checkIn.preview.item": "Evening reflection",
-  "landing.checkIn.preview.shared": "Maya",
-  "landing.checkIn.preview.sharedLabel": "Most tended with",
-  "landing.checkIn.preview.tended": "Tended moments",
-  "landing.checkIn.preview.user": "Maya H.",
-  "landing.checkIn.preview.weekday": "Thu",
-  "landing.checkIn.preview.weekdayLabel": "Most active day",
+  "landing.checkIn.sample.observation":
+    "{{count}} of your {{total}} walks together were on a Saturday.",
+  "landing.checkIn.sample.period": "Example, past month",
+  "landing.checkIn.sample.stripLabel": "Walks with Maya by weekday. {{days}}.",
+  "landing.checkIn.sample.title": "Walks with Maya",
   "landing.checkIn.subtitle":
-    "Check In gathers the patterns that are actually useful: what you returned to, who shared care, and which days held those moments. Look at a week, a month, or longer.",
+    "Check In looks back over a week, a month, or longer, to show when care finds a moment and who shares it.",
   "landing.checkIn.title": "Notice your tending rhythm",
   "landing.ritual.intro":
     "One everyday ritual from the preview above: calling your parents. No streaks, no overdue labels.",
@@ -617,27 +604,13 @@ export const sr = {
   "landing.features.story.title": "Zajednička večera",
   "landing.features.title": "Brigu je lakše podeliti sa drugom osobom",
 
-  "landing.checkIn.point.days.body":
-    "Obrasci po danima pomažu ti da primetiš kada briga prirodno nađe trenutak.",
-  "landing.checkIn.point.days.title": "Dani kada si najaktivniji",
-  "landing.checkIn.point.item.body":
-    "Pogledaj koje stavke najčešće obavljaš, bez pritiska i nizova.",
-  "landing.checkIn.point.item.title": "Ono što se redovno obavlja",
-  "landing.checkIn.point.people.body":
-    "Zajedničke stavke pokazuju sa kim najčešće deliš vreme – bilo to za večere, pozive ili viđanja.",
-  "landing.checkIn.point.people.title": "Sa kim najčešće deliš brigu",
-  "landing.checkIn.preview.area": "Briga o sebi",
-  "landing.checkIn.preview.imageLabel": "Prikaz Tend Check In ekrana",
-  "landing.checkIn.preview.item": "Večernje osmišljavanje",
-  "landing.checkIn.preview.shared": "Maja",
-  "landing.checkIn.preview.sharedLabel": "Najčešće sa",
-  "landing.checkIn.preview.tended": "Trenuci posvećenosti",
-  "landing.checkIn.preview.user": "Maja H.",
-  "landing.checkIn.preview.weekday": "Čet",
-  "landing.checkIn.preview.weekdayLabel": "Najaktivniji dan",
+  "landing.checkIn.sample.observation": "{{count}} od {{total}} zajedničke šetnje bile su subotom.",
+  "landing.checkIn.sample.period": "Primer, prošli mesec",
+  "landing.checkIn.sample.stripLabel": "Šetnje sa Majom po danima. {{days}}.",
+  "landing.checkIn.sample.title": "Šetnje sa Majom",
   "landing.checkIn.subtitle":
-    "Pregled okuplja obrasce koji su zaista korisni: čemu si se vratio/la, ko je delio brigu i koji dani su držali te trenutke. Pogledaj nedelju, mesec ili duže.",
-  "landing.checkIn.title": "Osvrti se na svoj ritam",
+    "Pregled obuhvata nedelju, mesec ili duže, da vidiš kada briga nađe trenutak i sa kim je deliš.",
+  "landing.checkIn.title": "Osvrni se na svoj ritam",
   "landing.ritual.intro":
     "Jedan svakodnevni ritual iz prikaza iznad: poziv roditeljima. Bez nizova i oznaka kašnjenja.",
   "landing.ritual.name": "Poziv roditeljima",

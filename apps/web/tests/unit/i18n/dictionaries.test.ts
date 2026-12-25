@@ -27,10 +27,8 @@ describe("web i18n dictionaries", () => {
     expect(dictionaries.sr["footer.appInBeta"]).toBe("Aplikacija u beti");
     expect(dictionaries.en["checkIn.openActivity"]).toBe("History");
     expect(dictionaries.en["reflections.subtitle"]).toContain("today's page");
-    expect(dictionaries.en["landing.checkIn.preview.imageLabel"]).toBe(
-      "Preview of the Tend Check In screen",
-    );
-    expect(dictionaries.sr["landing.checkIn.preview.item"]).toBe("Večernje osmišljavanje");
+    expect(dictionaries.en["landing.checkIn.sample.title"]).toBe("Walks with Maya");
+    expect(dictionaries.sr["landing.checkIn.sample.title"]).toBe("Šetnje sa Majom");
   });
 
   it("includes Serbian promo and item action copy", () => {

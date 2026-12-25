@@ -316,6 +316,19 @@ export async function getRecentEventsForItem(
     .limit(limit);
 }
 
+/** Every tended instant, uncapped: item totals and calendar marks are wrong if any are missing. */
+export async function getTendedInstantsForItem(
+  database: Database,
+  userId: string,
+  itemId: string,
+): Promise<Pick<TendEventRow, "tendedAt">[]> {
+  return database
+    .select({ tendedAt: tendEvents.tendedAt })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(itemAccessFilter(userId, itemId));
+}
+
 export async function getEventsForItem(
   database: Database,
   userId: string,

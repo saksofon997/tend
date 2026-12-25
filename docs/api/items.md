@@ -66,11 +66,12 @@ days in the user's timezone.
 | 404 | `{ error: string }` | Not found |
 | 401 | `{ error: string }` | Not signed in |
 
-`recentEvents` returns the latest 20 events. `regularity` includes `tendedDates`
-(`YYYY-MM-DD` in the user's timezone), `tendedDayEventCounts` (number of events
-on each of those dates, not limited to the `recentEvents` preview),
-`tendedDayCount`, `tendedDaysThisMonth`, and `typicalGapDays` (median gap
-between tended days, or `null`).
+`recentEvents` returns the latest 20 events. `regularity` covers the item's whole
+history, however long, and counts a day once even when it has several events. It
+includes `tendedDates` (`YYYY-MM-DD` in the user's timezone, oldest first),
+`tendedDayEventCounts` (number of events on each of those dates, not limited to
+the `recentEvents` preview), `tendedDayCount`, `tendedDaysThisMonth`, and
+`typicalGapDays` (median gap between tended days, or `null`).
 
 ---
 

@@ -11,11 +11,10 @@ import { tendedInstant } from "@/lib/items/tended-day";
 import { formatZodError, updateItemSchema } from "@/lib/items/validation";
 import { timezoneForUser } from "@/lib/users/timezone";
 import {
-  ITEM_EVENT_LIST_LIMIT,
   deleteItemForUser,
-  getEventsForItem,
   getItemForUser,
   getRecentEventsForItem,
+  getTendedInstantsForItem,
   updateItemForUser,
 } from "@tend/db";
 import { buildItemRegularity, calendarDaysBetween } from "@tend/domain";
@@ -41,8 +40,9 @@ export async function GET(_request: Request, context: RouteContext) {
     return jsonError("Item not found", 404);
   }
 
-  const [events, sharedUserMap, timeZone] = await Promise.all([
-    getEventsForItem(database, userOrError.id, id),
+  const [recentEvents, tendedInstants, sharedUserMap, timeZone] = await Promise.all([
+    getRecentEventsForItem(database, userOrError.id, id),
+    getTendedInstantsForItem(database, userOrError.id, id),
     getSharedUserMapForItems(database, userOrError.id, [item]),
     timezoneForUser(database, userOrError.id),
   ]);
@@ -55,8 +55,8 @@ export async function GET(_request: Request, context: RouteContext) {
       userOrError.id,
       timeZone,
     ),
-    recentEvents: events.slice(0, ITEM_EVENT_LIST_LIMIT).map(serializeTendEvent),
-    regularity: buildItemRegularity(events, now, timeZone),
+    recentEvents: recentEvents.map(serializeTendEvent),
+    regularity: buildItemRegularity(tendedInstants, now, timeZone),
   });
 }
 

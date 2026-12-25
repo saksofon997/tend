@@ -150,13 +150,15 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-// Building a formatter costs far more than using one, and long histories convert thousands of dates.
+// Building a formatter costs far more than using one, and item history converts every event.
 const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function zonedFormatter(zone: string): Intl.DateTimeFormat {
-  const cached = zonedFormatters.get(zone);
-  if (cached) {
-    return cached;
+  // Intl accepts any casing, so an exact-string key would let one zone fill the cache.
+  const key = zone.toLowerCase();
+  const existing = zonedFormatters.get(key);
+  if (existing) {
+    return existing;
   }
 
   const formatter = new Intl.DateTimeFormat("en-US", {
@@ -169,7 +171,7 @@ function zonedFormatter(zone: string): Intl.DateTimeFormat {
     second: "2-digit",
     hour12: false,
   });
-  zonedFormatters.set(zone, formatter);
+  zonedFormatters.set(key, formatter);
   return formatter;
 }
 

@@ -335,6 +335,7 @@ export const sr = {
   "activity.search.from": "Od",
   "activity.search.name": "Ime tenda",
   "activity.search.namePlaceholder": "Pretraži tend",
+  "activity.search.reversedDates": "Opseg datuma je obrnut. Podesi Od na ili pre Do.",
   "activity.search.title": "Pronađi tend",
   "activity.search.to": "Do",
   "activity.search.type": "Tip",
@@ -372,8 +373,7 @@ export const sr = {
   "type.want": "Želja",
   "notifications.body.gettingStale": "Počinje da izlazi iz svog ritma, bez žurbe.",
   "notifications.body.must": "Označeno je kao „Mora”, pa Tend to drži vidljivim.",
-  "notifications.body.needsAttention":
-    "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
+  "notifications.body.needsAttention": "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
   "notifications.body.default": "Tih podsetnik za sledeći slobodan trenutak.",
   "notifications.title": "{{name}}: dobro bi došlo malo pažnje",
   "relative.lastTendedDaysAgo": "Poslednji put pobrinuto pre {{days}} {{dana}}",

@@ -6,7 +6,6 @@ export const WEEKLY_SUPPORT_LOCAL_START_HOUR = 9;
 export const WEEKLY_SUPPORT_LOCAL_END_HOUR = 21;
 
 export type WeeklySupportTone = "quiet" | "present" | "steady";
-
 export type WeeklySupportLocale = "en" | "sr";
 
 export interface WeeklySupportCopy {
@@ -21,7 +20,7 @@ const WEEKLY_SUPPORT_COPY: Record<
   en: {
     quiet: {
       title: "A small week is still a week",
-      body: "Nothing needed tending, and that is allowed. One quiet tend is enough whenever there is room.",
+      body: "A quiet week here is allowed. One small tend is enough whenever there is room.",
     },
     present: {
       title: "Care found a few moments",
@@ -34,16 +33,16 @@ const WEEKLY_SUPPORT_COPY: Record<
   },
   sr: {
     quiet: {
-      title: "I mirna nedelja je nedelja",
-      body: "Ništa nije tražilo pažnju, i to je u redu. Jedan tihi tend je dovoljan kad imaš prostora.",
+      title: "Mala nedelja je i dalje nedelja",
+      body: "Tiha nedelja ovde je sasvim u redu. Jedan mali tend je dovoljan kad god imaš prostora.",
     },
     present: {
       title: "Briga je našla nekoliko trenutaka",
-      body: "Nešto je ove nedelje dobilo tvoju pažnju. To je sasvim dovoljno. Tend će ostalo držati laganim.",
+      body: "Malo pažnje ove nedelje je sasvim dovoljno. Tend će ostatak držati laganim.",
     },
     steady: {
-      title: "Nekoliko stvari je ponovo dobilo tvoju pažnju",
-      body: "Briga se ove nedelje pojavila više puta. Zadrži ritam koji ti prija.",
+      title: "Vratio/la si se na nekoliko stvari",
+      body: "Briga se pojavila više puta ove nedelje. Zadrži ritam koji ti prija.",
     },
   },
 };

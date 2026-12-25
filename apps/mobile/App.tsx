@@ -70,6 +70,7 @@ import type {
   TendItemType,
   TendPreset,
 } from "@tend/domain";
+import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
@@ -1954,20 +1955,14 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     return () => clearTimeout(handle);
   }, [name]);
 
-  const invertedDates = Boolean(from && to && from > to);
-  const filters = useMemo(
-    () => ({
-      q: debouncedName.trim() || undefined,
-      type: type || undefined,
-      from: from && !invertedDates ? from : undefined,
-      to: to && !invertedDates ? to : undefined,
-    }),
-    [debouncedName, type, from, to, invertedDates],
+  const { canRequest, filters, hasFilters, invertedDates } = useMemo(
+    () => resolveActivitySearch({ q: debouncedName, type, from, to }),
+    [debouncedName, type, from, to],
   );
-  const filtersActive = Boolean(filters.q || filters.type || filters.from || filters.to);
   const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
     api,
     filters,
+    canRequest,
   );
 
   function confirmDelete(eventId: string) {
@@ -2005,7 +2000,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
       <View style={styles.settingsCard}>
         <View style={styles.sectionHeader}>
           <Text style={styles.cardTitle}>{t("activity.search.title")}</Text>
-          {filtersActive ? (
+          {hasFilters ? (
             <Pressable
               onPress={() => {
                 setName("");
@@ -2077,18 +2072,24 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
             </Field>
           </View>
         </View>
+
+        {invertedDates ? (
+          <Text accessibilityRole="alert" style={styles.activityDateGuidance}>
+            {t("activity.search.reversedDates")}
+          </Text>
+        ) : null}
       </View>
 
-      {error ? <AlertBox message={error} tone="error" /> : null}
-      {loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
-      {!loading && events.length === 0 ? (
+      {!invertedDates && error ? <AlertBox message={error} tone="error" /> : null}
+      {!invertedDates && loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
+      {!invertedDates && !loading && events.length === 0 ? (
         <EmptyState
-          title={t(filtersActive ? "activity.empty.filtered.title" : "activity.empty.title")}
-          body={t(filtersActive ? "activity.empty.filtered.body" : "activity.empty.body")}
+          title={t(hasFilters ? "activity.empty.filtered.title" : "activity.empty.title")}
+          body={t(hasFilters ? "activity.empty.filtered.body" : "activity.empty.body")}
         />
       ) : null}
 
-      {!loading
+      {!invertedDates && !loading
         ? groups.map((group) => (
             <View key={group.label} style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -3795,6 +3796,13 @@ const styles = StyleSheet.create({
   },
   activityDateFilterField: {
     flex: 1,
+  },
+  activityDateGuidance: {
+    color: colors.error,
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: -spacing.sm,
   },
   activityRow: {
     alignItems: "center",

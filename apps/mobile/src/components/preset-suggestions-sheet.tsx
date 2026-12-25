@@ -1,13 +1,14 @@
 import { LIFE_AREA_ORDER } from "@/constants";
 import { colors, dew, fonts, radius, spacing } from "@/theme";
 import { lifeAreaIcon } from "@components/life-area-icon";
+import { TransitionModal } from "@components/transition-modal";
 import { lifeAreaLabel, t } from "@i18n";
 import { PRESETS_BY_AREA } from "@tend/domain";
 import type { TendPreset } from "@tend/domain";
 import { formatRhythm } from "@utils/rhythm";
 import { Check, ChevronDown, X } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface PresetSuggestionsSheetProps {
@@ -28,106 +29,91 @@ export function PresetSuggestionsSheet({
   const [choosingArea, setChoosingArea] = useState(false);
   const AreaIcon = lifeAreaIcon(area);
 
-  function close() {
-    setChoosingArea(false);
-    onClose();
-  }
-
   function handleBack() {
     if (choosingArea) {
       setChoosingArea(false);
       return;
     }
 
-    close();
+    onClose();
   }
 
   return (
-    <Modal
-      animationType="fade"
-      navigationBarTranslucent
-      statusBarTranslucent
-      transparent
+    <TransitionModal
+      translucentBars
       visible={visible}
       onRequestClose={handleBack}
+      onBackdropPress={onClose}
+      onHidden={() => setChoosingArea(false)}
+      overlayStyle={styles.overlay}
+      surfaceStyle={styles.sheet}
     >
-      <View style={styles.overlay}>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t("items.add.suggestions.label")}
+        </Text>
         <Pressable
-          accessible={false}
-          importantForAccessibility="no"
-          style={styles.backdrop}
-          onPress={close}
-        />
-
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {t("items.add.suggestions.label")}
-            </Text>
-            <Pressable
-              accessibilityLabel={t("items.add.suggestions.close")}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.closeButton, pressed ? styles.pressed : null]}
-              onPress={close}
-            >
-              <X size={20} strokeWidth={1.5} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          <Pressable
-            accessibilityLabel={`${t("items.add.lifeArea.label")}, ${lifeAreaLabel(area)}`}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: choosingArea }}
-            style={({ pressed }) => [styles.areaButton, pressed ? styles.pressed : null]}
-            onPress={() => setChoosingArea((open) => !open)}
-          >
-            <AreaIcon size={20} strokeWidth={1.5} color={colors.primary} />
-            <View style={styles.rowText}>
-              <Text style={styles.rowDetail}>{t("items.add.lifeArea.label")}</Text>
-              <Text style={styles.rowTitle}>{lifeAreaLabel(area)}</Text>
-            </View>
-            <View style={choosingArea ? styles.chevronOpen : null}>
-              <ChevronDown size={20} strokeWidth={1.5} color={colors.textMuted} />
-            </View>
-          </Pressable>
-
-          <ScrollView
-            key={choosingArea ? "areas" : area}
-            contentContainerStyle={{ paddingBottom: insets.bottom + spacing.lg }}
-            style={styles.list}
-          >
-            {choosingArea
-              ? LIFE_AREA_ORDER.map((option) => {
-                  const Icon = lifeAreaIcon(option);
-
-                  return (
-                    <SheetRow
-                      key={option}
-                      icon={<Icon size={20} strokeWidth={1.5} color={colors.textMuted} />}
-                      selected={option === area}
-                      title={lifeAreaLabel(option)}
-                      onPress={() => {
-                        setArea(option);
-                        setChoosingArea(false);
-                      }}
-                    />
-                  );
-                })
-              : PRESETS_BY_AREA[area].map((preset) => (
-                  <SheetRow
-                    key={preset.name}
-                    detail={`${formatRhythm(preset.rhythmDays)} · ${t(
-                      preset.type === "must" ? "type.must" : "type.want",
-                    )}`}
-                    selected={preset.name === selectedName}
-                    title={preset.name}
-                    onPress={() => onSelect(preset)}
-                  />
-                ))}
-          </ScrollView>
-        </View>
+          accessibilityLabel={t("items.add.suggestions.close")}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.closeButton, pressed ? styles.pressed : null]}
+          onPress={onClose}
+        >
+          <X size={20} strokeWidth={1.5} color={colors.textMuted} />
+        </Pressable>
       </View>
-    </Modal>
+
+      <Pressable
+        accessibilityLabel={`${t("items.add.lifeArea.label")}, ${lifeAreaLabel(area)}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: choosingArea }}
+        style={({ pressed }) => [styles.areaButton, pressed ? styles.pressed : null]}
+        onPress={() => setChoosingArea((open) => !open)}
+      >
+        <AreaIcon size={20} strokeWidth={1.5} color={colors.primary} />
+        <View style={styles.rowText}>
+          <Text style={styles.rowDetail}>{t("items.add.lifeArea.label")}</Text>
+          <Text style={styles.rowTitle}>{lifeAreaLabel(area)}</Text>
+        </View>
+        <View style={choosingArea ? styles.chevronOpen : null}>
+          <ChevronDown size={20} strokeWidth={1.5} color={colors.textMuted} />
+        </View>
+      </Pressable>
+
+      <ScrollView
+        key={choosingArea ? "areas" : area}
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.lg }}
+        style={styles.list}
+      >
+        {choosingArea
+          ? LIFE_AREA_ORDER.map((option) => {
+              const Icon = lifeAreaIcon(option);
+
+              return (
+                <SheetRow
+                  key={option}
+                  icon={<Icon size={20} strokeWidth={1.5} color={colors.textMuted} />}
+                  selected={option === area}
+                  title={lifeAreaLabel(option)}
+                  onPress={() => {
+                    setArea(option);
+                    setChoosingArea(false);
+                  }}
+                />
+              );
+            })
+          : PRESETS_BY_AREA[area].map((preset) => (
+              <SheetRow
+                key={preset.name}
+                detail={`${formatRhythm(preset.rhythmDays)} · ${t(
+                  preset.type === "must" ? "type.must" : "type.want",
+                )}`}
+                selected={preset.name === selectedName}
+                title={preset.name}
+                onPress={() => onSelect(preset)}
+              />
+            ))}
+      </ScrollView>
+    </TransitionModal>
   );
 }
 
@@ -167,13 +153,7 @@ function SheetRow({
 
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1,
     justifyContent: "flex-end",
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.text,
-    opacity: 0.4,
   },
   sheet: {
     backgroundColor: dew.fallback,

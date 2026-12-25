@@ -8,6 +8,7 @@ import {
   todayDateInputValue,
 } from "@/constants";
 import { tendFonts } from "@/fonts";
+import { useFocusReturn } from "@/hooks/useFocusReturn";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
 import { formatDisplayDate } from "@/utils/dates";
@@ -2467,13 +2468,20 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   const [formKey, setFormKey] = useState(0);
   const formRef = useRef<ItemFormHandle>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const suggestionsFocus = useFocusReturn();
   const [lastSuggestion, setLastSuggestion] = useState<SuggestedFields | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function openSuggestions() {
     Keyboard.dismiss();
+    suggestionsFocus.cancelFocusReturn();
     setShowSuggestions(true);
+  }
+
+  function dismissSuggestions() {
+    setShowSuggestions(false);
+    suggestionsFocus.returnFocus();
   }
 
   function selectPreset(preset: TendPreset) {
@@ -2529,6 +2537,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
         <Text style={styles.pageSubtitle}>{t("items.add.subtitle")}</Text>
         <View style={styles.addSuggestions}>
           <SecondaryButton
+            ref={suggestionsFocus.ref}
             Icon={Lightbulb}
             label={t("items.add.suggestions.button")}
             disabled={submitting}
@@ -2539,7 +2548,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
 
       <PresetSuggestionsSheet
         visible={showSuggestions}
-        onClose={() => setShowSuggestions(false)}
+        onClose={dismissSuggestions}
         onSelect={selectPreset}
         selectedName={values.name}
       />

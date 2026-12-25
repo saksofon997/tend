@@ -1,8 +1,10 @@
 import { colors, fonts, radius, spacing } from "@/theme";
 import type { LucideIcon } from "lucide-react-native";
-import { Pressable, StyleSheet, Text } from "react-native";
+import type { Ref } from "react";
+import { Pressable, StyleSheet, Text, type View } from "react-native";
 
 interface SecondaryButtonProps {
+  ref?: Ref<View>;
   label: string;
   onPress: () => void;
   Icon?: LucideIcon;
@@ -12,6 +14,7 @@ interface SecondaryButtonProps {
 }
 
 export function SecondaryButton({
+  ref,
   label,
   onPress,
   Icon,
@@ -21,6 +24,7 @@ export function SecondaryButton({
 }: SecondaryButtonProps) {
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, expanded }}

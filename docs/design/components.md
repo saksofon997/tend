@@ -627,6 +627,14 @@ Small pill: `text-xs`, `padding 6px 12px`, `radius-full`. Selected: `--tend-prim
 
 ---
 
+### TransitionModal (mobile)
+
+**File:** `apps/mobile/src/components/transition-modal.tsx`
+
+The shared shell for picker sheets (suggestions, life area, time zone) and the time menu popover. Sheets rise over a fading backdrop and reverse on Cancel, Back, or a backdrop tap; popovers only fade. Taps are absorbed until the close ends, and reduced motion shows final states at once. Pair it with `useFocusReturn` to put screen-reader focus back on the opener. Native date dialogs do not use it.
+
+---
+
 ### LifeAreaPicker (mobile)
 
 **File:** `apps/mobile/src/components/life-area-picker.tsx`

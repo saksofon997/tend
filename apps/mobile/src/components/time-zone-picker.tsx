@@ -1,5 +1,7 @@
+import { useFocusReturn } from "@/hooks/useFocusReturn";
 import { colors, fonts, radius, spacing } from "@/theme";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
+import { TransitionModal } from "@components/transition-modal";
 import { t } from "@i18n";
 import {
   type TimeZoneRow,
@@ -13,8 +15,8 @@ import { Check, ChevronDown, Search } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -22,7 +24,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface TimeZonePickerProps {
   value: string | null;
@@ -43,10 +45,23 @@ export function TimeZonePicker({
 }: TimeZonePickerProps) {
   const [open, setOpen] = useState(false);
   const selected = value ? describeTimeZone(value) : null;
+  const { ref: triggerRef, returnFocus, cancelFocusReturn } = useFocusReturn();
+
+  function openSearch() {
+    cancelFocusReturn();
+    setOpen(true);
+  }
+
+  function closeSearch() {
+    Keyboard.dismiss();
+    setOpen(false);
+    returnFocus();
+  }
 
   return (
     <>
       <Pressable
+        ref={triggerRef}
         accessibilityRole="button"
         accessibilityLabel={
           selected
@@ -56,7 +71,7 @@ export function TimeZonePicker({
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
         style={styles.trigger}
-        onPress={() => setOpen(true)}
+        onPress={openSearch}
       >
         <View style={styles.labels}>
           <Text style={styles.city}>{selected?.city ?? t("settings.timezone.choose")}</Text>
@@ -65,25 +80,22 @@ export function TimeZonePicker({
         <ChevronDown size={16} color={colors.textMuted} />
       </Pressable>
 
-      <Modal
-        animationType="slide"
-        statusBarTranslucent
-        navigationBarTranslucent
+      <TransitionModal
+        translucentBars
         visible={open}
-        onRequestClose={() => setOpen(false)}
+        onRequestClose={closeSearch}
+        surfaceStyle={styles.screen}
       >
-        {open ? (
-          <TimeZoneSearch
-            value={value}
-            savedValue={savedValue}
-            onCancel={() => setOpen(false)}
-            onSelect={(timezone) => {
-              onChange(timezone);
-              setOpen(false);
-            }}
-          />
-        ) : null}
-      </Modal>
+        <TimeZoneSearch
+          value={value}
+          savedValue={savedValue}
+          onCancel={closeSearch}
+          onSelect={(timezone) => {
+            onChange(timezone);
+            closeSearch();
+          }}
+        />
+      </TransitionModal>
     </>
   );
 }
@@ -99,6 +111,7 @@ function TimeZoneSearch({
   onCancel: () => void;
   onSelect: (value: string) => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const zones = useMemo(() => listTimeZones(), []);
   const entries = useMemo(() => {
@@ -123,58 +136,64 @@ function TimeZoneSearch({
   }, [zones, query, savedValue]);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
-        <KeyboardAvoidingView behavior={keyboardAvoidingBehavior(Platform.OS)} style={styles.flex}>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {t("settings.timezone.choose")}
-            </Text>
-            <Pressable accessibilityRole="button" style={styles.cancel} onPress={onCancel}>
-              <Text style={styles.cancelText}>{t("common.cancel")}</Text>
-            </Pressable>
-          </View>
+    <View
+      style={[
+        styles.flex,
+        {
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingTop: insets.top,
+        },
+      ]}
+    >
+      <KeyboardAvoidingView behavior={keyboardAvoidingBehavior(Platform.OS)} style={styles.flex}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t("settings.timezone.choose")}
+          </Text>
+          <Pressable accessibilityRole="button" style={styles.cancel} onPress={onCancel}>
+            <Text style={styles.cancelText}>{t("common.cancel")}</Text>
+          </Pressable>
+        </View>
 
-          <View style={styles.searchField}>
-            <Search size={18} color={colors.textMuted} />
-            <TextInput
-              accessibilityLabel={t("settings.timezone.searchLabel")}
-              autoCorrect={false}
-              placeholder={t("settings.timezone.searchPlaceholder")}
-              placeholderTextColor={colors.textSubtle}
-              returnKeyType="search"
-              style={styles.searchInput}
-              value={query}
-              onChangeText={setQuery}
-            />
-          </View>
-
-          <FlatList
-            data={entries}
-            keyExtractor={(entry) => entry.key}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <Text style={styles.empty}>{t("settings.timezone.noResults")}</Text>
-            }
-            renderItem={({ item }) =>
-              item.kind === "heading" ? (
-                <Text accessibilityRole="header" style={styles.heading}>
-                  {item.label}
-                </Text>
-              ) : (
-                <ZoneOption
-                  zone={item.zone}
-                  selected={isSameTimeZone(item.zone.id, value)}
-                  onPress={() => onSelect(item.zone.id)}
-                />
-              )
-            }
+        <View style={styles.searchField}>
+          <Search size={18} color={colors.textMuted} />
+          <TextInput
+            accessibilityLabel={t("settings.timezone.searchLabel")}
+            autoCorrect={false}
+            placeholder={t("settings.timezone.searchPlaceholder")}
+            placeholderTextColor={colors.textSubtle}
+            returnKeyType="search"
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
           />
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </SafeAreaProvider>
+        </View>
+
+        <FlatList
+          data={entries}
+          keyExtractor={(entry) => entry.key}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={<Text style={styles.empty}>{t("settings.timezone.noResults")}</Text>}
+          renderItem={({ item }) =>
+            item.kind === "heading" ? (
+              <Text accessibilityRole="header" style={styles.heading}>
+                {item.label}
+              </Text>
+            ) : (
+              <ZoneOption
+                zone={item.zone}
+                selected={isSameTimeZone(item.zone.id, value)}
+                onPress={() => onSelect(item.zone.id)}
+              />
+            )
+          }
+        />
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

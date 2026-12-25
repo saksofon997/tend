@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest, mock } from "bun:test";
 import { createElement } from "react";
-import { focusEvents } from "../helpers/nativeModuleMocks";
+import { finishAnimations, focusEvents } from "../helpers/nativeModuleMocks";
 
 const trigger = { name: "trigger" };
 
@@ -28,9 +28,8 @@ mock.module("lucide-react-native", () =>
 );
 
 const { act, create } = await import("react-test-renderer");
-const { FOCUS_RETURN_DELAY_MS, LifeAreaPicker } = await import(
-  "../../src/components/life-area-picker"
-);
+const { LifeAreaPicker } = await import("../../src/components/life-area-picker");
+const { FOCUS_RETURN_DELAY_MS } = await import("../../src/hooks/useFocusReturn");
 const { setLocale } = await import("../../src/i18n");
 const { LIFE_AREA_ORDER } = await import("../../src/constants");
 
@@ -52,8 +51,10 @@ function render(selected: Area, onChange: (area: Area) => void = () => undefined
 const byRole = (renderer: Renderer, role: string) =>
   renderer.root.findAll((node) => node.props.accessibilityRole === role);
 const triggerButton = (renderer: Renderer) => byRole(renderer, "button")[0];
-const isOpen = (renderer: Renderer) =>
-  renderer.root.find((node) => String(node.type) === "Modal").props.visible;
+const isOpen = (renderer: Renderer) => {
+  act(() => finishAnimations());
+  return renderer.root.find((node) => String(node.type) === "Modal").props.visible;
+};
 const text = (node: ReturnType<typeof byRole>[number]) =>
   node
     .findAll((child) => String(child.type) === "Text")

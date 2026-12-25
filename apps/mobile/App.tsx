@@ -44,17 +44,10 @@ import { OnboardingHeader } from "@components/onboarding-header";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
-import {
-  ActivitySkeleton,
-  AvailabilitySkeleton,
-  CheckInSkeleton,
-  HomeItemsSkeleton,
-} from "@components/skeleton";
+import { ActivitySkeleton, CheckInSkeleton, HomeItemsSkeleton } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
-import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
-import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
 import { useHardwareBack } from "@hooks/useHardwareBack";
 import { useHomeItems } from "@hooks/useHomeItems";
@@ -67,6 +60,7 @@ import {
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
+import { AvailabilityScreen } from "@screens/availability-screen";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
 import { CHECK_IN_PERIODS, PRESETS_BY_AREA, weekOrder, weeklySupportTone } from "@tend/domain";
@@ -99,7 +93,6 @@ import { presetFormValues } from "@utils/presets";
 import { formatRhythm } from "@utils/rhythm";
 import { createSingleFlight } from "@utils/singleFlight";
 import { storage } from "@utils/storage";
-import { endTimeForStart } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -2799,104 +2792,6 @@ function EditItemScreen({
   );
 }
 
-function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
-  const {
-    addWindow,
-    byDay,
-    error,
-    hasChanges,
-    loading,
-    removeWindow,
-    saveWindows,
-    saving,
-    success,
-    updateWindow,
-  } = useAvailabilityWindows(api);
-
-  return (
-    <ScreenScroll keyboardShouldPersistTaps="handled">
-      <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
-        <Text style={styles.pageTitle}>{t("availability.title")}</Text>
-        <Text style={styles.pageSubtitle}>{t("availability.subtitle")}</Text>
-      </View>
-
-      {loading ? <AvailabilitySkeleton label={t("common.loadingAvailability")} /> : null}
-
-      {!loading
-        ? WEEKDAYS.map((labelKey, dayOfWeek) => {
-            const label = t(labelKey);
-            const dayWindows = byDay.get(dayOfWeek) ?? [];
-
-            return (
-              <View key={labelKey} style={styles.dayCard}>
-                <View style={styles.dayHeader}>
-                  <Text style={styles.cardTitle}>{label}</Text>
-                  <TouchableOpacity
-                    style={styles.secondaryButtonSmall}
-                    onPress={() => addWindow(dayOfWeek)}
-                  >
-                    <Plus size={16} color={colors.primary} />
-                    <Text style={styles.secondaryButtonText}>{t("availability.addWindow")}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {dayWindows.length === 0 ? (
-                  <Text style={styles.metaText}>{t("availability.noWindows")}</Text>
-                ) : null}
-
-                {dayWindows.map((window) => (
-                  <View key={window.key} style={styles.windowRow}>
-                    <TimeSelect
-                      value={window.startTime}
-                      day={label}
-                      endpoint={t("availability.startTime")}
-                      onChange={(startTime) =>
-                        updateWindow(window.key, {
-                          startTime,
-                          endTime: endTimeForStart(startTime, window.endTime),
-                        })
-                      }
-                    />
-                    <Text style={styles.toText}>{t("common.to")}</Text>
-                    <TimeSelect
-                      value={window.endTime}
-                      afterTime={window.startTime}
-                      day={label}
-                      endpoint={t("availability.endTime")}
-                      onChange={(endTime) => updateWindow(window.key, { endTime })}
-                    />
-                    <IconButton
-                      label={t("availability.removeWindow")}
-                      onPress={() => removeWindow(window.key)}
-                    >
-                      <Trash2 size={18} color={colors.textMuted} />
-                    </IconButton>
-                  </View>
-                ))}
-              </View>
-            );
-          })
-        : null}
-
-      {!loading && error ? <AlertBox message={error} tone="error" /> : null}
-      {!loading && success ? <AlertBox message={t("availability.saved")} tone="info" /> : null}
-
-      {!loading ? (
-        <PrimaryButton
-          label={saving ? t("availability.saving") : t("availability.save")}
-          disabled={!hasChanges || saving}
-          onPress={saveWindows}
-        />
-      ) : null}
-    </ScreenScroll>
-  );
-}
-
 function SettingsScreen({
   api,
   locale,
@@ -4007,32 +3902,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: spacing.xs,
-  },
-  dayCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: spacing.md,
-    marginBottom: spacing.md,
-    padding: spacing.lg,
-  },
-  dayHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    justifyContent: "space-between",
-  },
-  windowRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  toText: {
-    color: colors.textMuted,
-    fontSize: 13,
   },
   settingsCard: {
     backgroundColor: colors.card,

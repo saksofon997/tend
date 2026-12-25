@@ -74,6 +74,8 @@ export const en = {
   "availability.day.thursday": "Thursday",
   "availability.day.tuesday": "Tuesday",
   "availability.day.wednesday": "Wednesday",
+  "availability.fixBeforeSaving": "Check the hours on {{days}}.",
+  "availability.invalidInterval": "End time must be after start time.",
   "availability.noWindows": "No windows set",
   "availability.endTime": "End time",
   "availability.removeWindow": "Remove window",

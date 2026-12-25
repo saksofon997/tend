@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { createElement } from "react";
+import { type ReactTestRenderer, act, create } from "react-test-renderer";
 import { t } from "../../src/i18n";
 import "../helpers/nativeModuleMocks";
 import { type ItemFormValues, prepareItemFormSubmission } from "../../src/utils/itemFormValidation";
@@ -40,37 +42,43 @@ describe("custom rhythm submission", () => {
 describe("RhythmPicker", () => {
   it("keeps Custom selected through edits that pass through preset values", async () => {
     const { RhythmPicker } = await import("../../src/components/rhythm-picker");
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     let customDraft: string | null = "";
     let value = 7;
-    function renderPicker() {
-      return RhythmPicker({
+    function picker() {
+      return createElement(RhythmPicker, {
         value,
         customDraft,
-        onSelectPreset(days) {
+        onSelectPreset(days: number) {
           value = days;
           customDraft = null;
         },
-        onChangeCustomDraft(draft) {
+        onChangeCustomDraft(draft: string) {
           customDraft = draft;
         },
-      }).props.children;
+      });
     }
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(picker());
+    });
+    const rerender = () => act(async () => renderer.update(picker()));
+    const hosts = (type: string) =>
+      renderer.root.findAll((node) => (node.type as unknown) === type);
+    const selected = () => hosts("Pressable").map((chip) => chip.props.accessibilityState.selected);
 
     for (const draft of ["1", "14", "", "7", "70", "", "366"]) {
-      const [, field] = renderPicker();
-      field.props.children[0].props.onChangeText(draft);
-      const [chipRow, updatedField] = renderPicker();
-      const [presets, customChip] = chipRow.props.children;
-      expect(customChip.props.selected).toBe(true);
-      expect(
-        presets.every((preset: { props: { selected: boolean } }) => !preset.props.selected),
-      ).toBe(true);
-      expect(updatedField.props.children[0].props.value).toBe(draft);
+      await act(async () => hosts("TextInput")[0].props.onChangeText(draft));
+      await rerender();
+
+      expect(selected().indexOf(true)).toBe(selected().length - 1);
+      expect(hosts("TextInput")[0].props.value).toBe(draft);
     }
 
-    const [chipRow] = renderPicker();
-    chipRow.props.children[0][0].props.onPress();
+    await act(async () => hosts("Pressable")[0].props.onPress());
+    await rerender();
     expect(value).toBe(1);
-    expect(renderPicker()[1]).toBeNull();
+    expect(selected().indexOf(true)).toBe(0);
+    await act(async () => renderer.unmount());
   });
 });

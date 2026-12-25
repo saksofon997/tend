@@ -3,7 +3,10 @@ import { colors, fonts, spacing } from "@/theme";
 import { RHYTHM_CUSTOM_SELECT_VALUE } from "@/utils/rhythm";
 import { Chip } from "@components/chip";
 import { formInputStyles } from "@components/form-field";
+import { Reveal } from "@components/reveal";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import { t } from "@i18n";
+import { type Ref, useRef } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
 interface RhythmPickerProps {
@@ -12,6 +15,7 @@ interface RhythmPickerProps {
   onSelectPreset: (days: number) => void;
   onChangeCustomDraft: (draft: string) => void;
   invalid?: boolean;
+  inputRef?: Ref<TextInput>;
 }
 
 export function RhythmPicker({
@@ -20,11 +24,15 @@ export function RhythmPicker({
   onSelectPreset,
   onChangeCustomDraft,
   invalid = false,
+  inputRef,
 }: RhythmPickerProps) {
   const isCustomMode = customDraft !== null;
+  const reduceMotion = useReducedMotion();
+  const lastDraft = useRef(customDraft ?? "");
+  if (customDraft !== null) lastDraft.current = customDraft;
 
   return (
-    <View style={styles.container}>
+    <View>
       <View style={styles.chipRow}>
         {RHYTHM_OPTIONS.map((option) => (
           <Chip
@@ -45,11 +53,14 @@ export function RhythmPicker({
         />
       </View>
 
-      {isCustomMode ? (
+      <Reveal shown={isCustomMode} animate={!reduceMotion}>
         <View style={styles.customField}>
           <TextInput
-            value={customDraft}
-            onChangeText={onChangeCustomDraft}
+            ref={inputRef}
+            value={lastDraft.current}
+            onChangeText={(draft) => {
+              if (isCustomMode) onChangeCustomDraft(draft);
+            }}
             keyboardType="number-pad"
             style={[formInputStyles.input, invalid ? formInputStyles.inputInvalid : null]}
             placeholder={t("items.add.rhythm.daysPlaceholder")}
@@ -58,7 +69,7 @@ export function RhythmPicker({
           />
           <Text style={styles.helper}>{t("items.add.rhythm.customHelper")}</Text>
         </View>
-      ) : null}
+      </Reveal>
     </View>
   );
 }
@@ -67,9 +78,6 @@ export function RhythmPicker({
 export { RHYTHM_CUSTOM_SELECT_VALUE };
 
 const styles = StyleSheet.create({
-  container: {
-    gap: spacing.sm,
-  },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -77,6 +85,7 @@ const styles = StyleSheet.create({
   },
   customField: {
     gap: spacing.xs,
+    paddingTop: spacing.sm,
   },
   helper: {
     color: colors.textMuted,

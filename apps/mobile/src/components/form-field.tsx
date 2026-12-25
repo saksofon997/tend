@@ -1,4 +1,5 @@
 import { colors, fonts, radius, spacing } from "@/theme";
+import { ErrorReveal } from "@components/error-reveal";
 import type { ReactNode, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -30,24 +31,32 @@ export function FormField({
         {required ? <Text style={styles.fieldRequired}> *</Text> : null}
       </Text>
       {helper ? <Text style={styles.fieldHelper}>{helper}</Text> : null}
-      {children}
-      {counter || error ? (
-        <View style={[styles.fieldMetaRow, error ? styles.fieldMetaRowWithError : null]}>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.fieldError}>
-              {error}
-            </Text>
-          ) : null}
-          {counter ? (
+      <View>
+        {children}
+        {counter ? (
+          <View style={[styles.counterRow, error ? styles.counterRowWithError : null]}>
+            {error ? (
+              <Text accessibilityRole="alert" style={[styles.fieldError, styles.fieldErrorInRow]}>
+                {error}
+              </Text>
+            ) : null}
             <Text
               style={[styles.fieldCounter, counterAtMax ? styles.fieldCounterAtMax : null]}
               accessibilityLabel={`${counter.length} of ${counter.max} characters`}
             >
               {counter.length}/{counter.max}
             </Text>
-          ) : null}
-        </View>
-      ) : null}
+          </View>
+        ) : (
+          <ErrorReveal message={error}>
+            {(message) => (
+              <Text accessibilityRole="alert" style={[styles.fieldError, styles.fieldErrorAlone]}>
+                {message}
+              </Text>
+            )}
+          </ErrorReveal>
+        )}
+      </View>
     </View>
   );
 }
@@ -88,22 +97,28 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fonts.bodySemibold,
   },
-  fieldMetaRow: {
+  counterRow: {
     alignItems: "flex-start",
     flexDirection: "row",
     justifyContent: "flex-end",
+    marginTop: spacing.sm,
     minHeight: 18,
   },
-  fieldMetaRowWithError: {
+  counterRowWithError: {
     justifyContent: "space-between",
   },
   fieldError: {
     color: colors.error,
-    flex: 1,
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 18,
+  },
+  fieldErrorInRow: {
+    flex: 1,
     marginRight: spacing.sm,
+  },
+  fieldErrorAlone: {
+    paddingTop: spacing.sm,
   },
   fieldCounter: {
     color: colors.textMuted,

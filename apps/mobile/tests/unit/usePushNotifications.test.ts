@@ -98,13 +98,14 @@ describe("notification language sync", () => {
   it("does nothing while reminders are off", async () => {
     const { api, calls } = pushApi();
 
-    await syncStoredPushToken(api);
+    await syncStoredPushToken(api, "ana");
 
     expect(calls).toEqual([]);
   });
 
   it("finishes on the latest language when an earlier save is slow", async () => {
     storedValues.set("tend.pushToken", "native-fcm-token-stored");
+    storedValues.set("tend.pushTokenOwner", "ana");
     const started: Locale[] = [];
     let savedLocale: Locale | null = null;
     let finishFirstSave: () => void = () => undefined;
@@ -122,10 +123,10 @@ describe("notification language sync", () => {
     };
 
     setLocale("sr");
-    const first = syncStoredPushToken(api);
+    const first = syncStoredPushToken(api, "ana");
     await Bun.sleep(0);
     setLocale("en");
-    const second = syncStoredPushToken(api);
+    const second = syncStoredPushToken(api, "ana");
     await Bun.sleep(0);
     expect(started).toEqual(["sr"]);
 
@@ -138,14 +139,19 @@ describe("notification language sync", () => {
 
   it("keeps syncing after a save fails", async () => {
     storedValues.set("tend.pushToken", "native-fcm-token-stored");
+    storedValues.set("tend.pushTokenOwner", "ana");
     const { api, calls } = pushApi();
 
-    await syncStoredPushToken({
-      savePushSubscription: async () => {
-        throw new Error("offline");
+    await syncStoredPushToken(
+      {
+        ...api,
+        savePushSubscription: async () => {
+          throw new Error("offline");
+        },
       },
-    });
-    await syncStoredPushToken(api);
+      "ana",
+    );
+    await syncStoredPushToken(api, "ana");
 
     expect(calls).toHaveLength(1);
   });

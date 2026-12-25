@@ -1,3 +1,18 @@
+### `GET /api/v1/push-subscriptions`
+
+List the signed-in user's registered devices. The mobile app uses it to check that a token stored by an older app version belongs to the current account before reusing it.
+
+**Auth:** Session cookie (required)
+
+**Responses**
+
+| Status | Body | Description |
+|--------|------|-------------|
+| 200 | `{ subscriptions: PushSubscription[] }` | The user's devices, oldest first |
+| 401 | `{ error: string }` | Not signed in |
+
+---
+
 ### `POST /api/v1/push-subscriptions`
 
 Save or refresh the signed-in user's native FCM device token for server-side reminder notifications.
@@ -30,7 +45,7 @@ Save or refresh the signed-in user's native FCM device token for server-side rem
 
 ### `DELETE /api/v1/push-subscriptions`
 
-Remove a saved push token for the signed-in user.
+Remove a saved push token for the signed-in user. The user's other devices stay registered. The mobile app calls this for the current device before `POST /api/v1/auth/logout`, which does not remove push tokens itself.
 
 **Auth:** Session cookie (required)
 

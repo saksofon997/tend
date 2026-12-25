@@ -64,7 +64,11 @@ import {
   useHomeScroll,
   useHomeSections,
 } from "@hooks/useHomeMemory";
-import { syncStoredPushToken, usePushNotifications } from "@hooks/usePushNotifications";
+import {
+  claimStoredPushToken,
+  syncStoredPushToken,
+  usePushNotifications,
+} from "@hooks/usePushNotifications";
 import { useReducedMotion } from "@hooks/useReducedMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
@@ -330,6 +334,9 @@ function AppBootstrap() {
         setSessionUnavailable(startup.sessionUnavailable);
         setUser(startup.user);
         setNeedsOnboarding(startup.needsOnboarding);
+        if (startup.api && startup.user) {
+          void claimStoredPushToken(startup.api, startup.user.id).catch(() => null);
+        }
       } finally {
         if (mounted) {
           setCheckingSession(false);
@@ -371,6 +378,9 @@ function AppBootstrap() {
     setCheckingSession(true);
     setSessionUnavailable(false);
     setUser(signedInUser);
+    if (api) {
+      void claimStoredPushToken(api, signedInUser.id).catch(() => null);
+    }
     try {
       if (forceOnboarding) {
         setNeedsOnboarding(true);
@@ -395,7 +405,7 @@ function AppBootstrap() {
     setLocaleState(nextLocale);
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
     if (api && user) {
-      void syncStoredPushToken(api);
+      void syncStoredPushToken(api, user.id);
     }
   }
 
@@ -550,8 +560,8 @@ export function AuthedApp({
   const [savingAvailability, setSavingAvailability] = useState(false);
 
   useEffect(() => {
-    void syncStoredPushToken(api);
-  }, [api]);
+    void syncStoredPushToken(api, user.id);
+  }, [api, user.id]);
 
   useHardwareBack(
     useCallback(() => {
@@ -2670,7 +2680,10 @@ function SettingsScreen({
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [resetError, setResetError] = useState<string | null>(null);
-  const { disable, pushToken, register, registering, statusMessage } = usePushNotifications(api);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const { disable, disconnect, pushToken, register, registering, statusMessage } =
+    usePushNotifications(api, user.id);
 
   useEffect(() => {
     let mounted = true;
@@ -2750,7 +2763,25 @@ function SettingsScreen({
   }
 
   async function signOut() {
-    await api.logout();
+    setSigningOut(true);
+    setSignOutError(null);
+
+    try {
+      await disconnect();
+    } catch {
+      setSignOutError(t("errors.signOut.reminders"));
+      setSigningOut(false);
+      return;
+    }
+
+    try {
+      await api.logout();
+    } catch {
+      setSignOutError(t("errors.signOut.session"));
+      setSigningOut(false);
+      return;
+    }
+
     onSignedOut();
   }
 
@@ -2827,7 +2858,7 @@ function SettingsScreen({
             label={t("settings.notifications.on")}
             helper={t("settings.notifications.onHelper")}
             selected={Boolean(pushToken)}
-            disabled={registering}
+            disabled={registering || signingOut}
             onPress={() => {
               if (!pushToken) {
                 void register();
@@ -2838,7 +2869,7 @@ function SettingsScreen({
             label={t("settings.notifications.off")}
             helper={t("settings.notifications.offHelper")}
             selected={!pushToken}
-            disabled={registering}
+            disabled={registering || signingOut}
             onPress={() => {
               if (pushToken) {
                 void disable();
@@ -2900,9 +2931,17 @@ function SettingsScreen({
           <PrimaryButton label={t("common.saveSettings")} onPress={saveSettings} />
         </>
       ) : null}
-      <TouchableOpacity style={styles.signOutButton} onPress={signOut}>
+      {signOutError ? <AlertBox message={signOutError} tone="error" /> : null}
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.signOutButton, signingOut || registering ? styles.buttonDisabled : null]}
+        disabled={signingOut || registering}
+        onPress={signOut}
+      >
         <LogOut size={18} color={colors.textMuted} />
-        <Text style={styles.signOutText}>{t("settings.signOut")}</Text>
+        <Text style={styles.signOutText}>
+          {signingOut ? t("settings.signingOut") : t("settings.signOut")}
+        </Text>
       </TouchableOpacity>
     </ScreenScroll>
   );

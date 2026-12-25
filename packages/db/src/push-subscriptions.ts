@@ -75,6 +75,17 @@ export async function listPushSubscriptions(database: Database): Promise<PushSub
   return database.select().from(pushSubscriptions).orderBy(pushSubscriptions.createdAt);
 }
 
+export async function listPushSubscriptionsForUser(
+  database: Database,
+  userId: string,
+): Promise<PushSubscriptionRow[]> {
+  return database
+    .select()
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId))
+    .orderBy(pushSubscriptions.createdAt);
+}
+
 export async function markPushSubscriptionNotified(
   database: Database,
   subscriptionId: string,

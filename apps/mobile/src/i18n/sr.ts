@@ -184,6 +184,9 @@ export const sr = {
   "errors.resetPassword": "Nije moguće ažurirati lozinku",
   "errors.settings.load": "Nije moguće učitati podešavanja.",
   "errors.settings.save": "Nije moguće sačuvati podešavanja.",
+  "errors.signOut.reminders":
+    "Podsetnici na ovom telefonu nisu isključeni, pa je tvoja prijava i dalje aktivna. Proveri vezu i pokušaj ponovo.",
+  "errors.signOut.session": "Odjava na ovom telefonu nije uspela. Pokušaj ponovo.",
   "errors.signIn": "Nije moguće prijaviti se",
   "home.empty.body": "Dodaj nešto što želiš da držiš blizu: šetnju, dnevnik, prijateljstvo.",
   "home.empty.title": "Još uvek nema ničega za brigu",
@@ -342,6 +345,7 @@ export const sr = {
   "settings.reset.button": "Resetuj Tend",
   "settings.reset.working": "Resetovanje…",
   "settings.signOut": "Odjavi se",
+  "settings.signingOut": "Odjavljivanje…",
   "settings.timezone.all": "Sve vremenske zone",
   "settings.timezone.choose": "Izaberi vremensku zonu",
   "settings.timezone.current": "Trenutna",

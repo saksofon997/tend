@@ -24,6 +24,15 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const notificationsState = {
+  cancelScheduledCalls: 0,
+  permissionStatus: "granted",
+  unregisterCalls: 0,
+  unregisterError: null as Error | null,
+};
+
+export const storageState = { removeError: null as Error | null };
+
 export const motionState = {
   reduceMotion: false,
   listeners: new Set<(enabled: boolean) => void>(),
@@ -46,6 +55,24 @@ mock.module("expo-constants", () => ({
 mock.module("expo-device", () => ({
   isDevice: deviceState.isDevice,
   default: deviceState,
+}));
+
+mock.module("expo-notifications", () => ({
+  AndroidImportance: { DEFAULT: 3 },
+  cancelAllScheduledNotificationsAsync: async () => {
+    notificationsState.cancelScheduledCalls += 1;
+  },
+  getDevicePushTokenAsync: async () => ({ data: "native-fcm-token-test" }),
+  getPermissionsAsync: async () => ({ status: notificationsState.permissionStatus }),
+  requestPermissionsAsync: async () => ({ status: notificationsState.permissionStatus }),
+  setNotificationChannelAsync: async () => undefined,
+  setNotificationHandler: () => undefined,
+  unregisterForNotificationsAsync: async () => {
+    notificationsState.unregisterCalls += 1;
+    if (notificationsState.unregisterError) {
+      throw notificationsState.unregisterError;
+    }
+  },
 }));
 
 const animation = { start: () => undefined, stop: () => undefined };
@@ -189,9 +216,14 @@ mock.module("@utils/storage", () => ({
   storage: {
     getString: async (key: string) => storedValues.get(key) ?? null,
     remove: async (key: string) => {
+      if (storageState.removeError) {
+        throw storageState.removeError;
+      }
+      storedValues.delete(key);
       storageCalls.push({ action: "remove", key });
     },
     setString: async (key: string, value: string) => {
+      storedValues.set(key, value);
       storageCalls.push({ action: "set", key, value });
     },
   },

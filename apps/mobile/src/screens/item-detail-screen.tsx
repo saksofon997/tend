@@ -19,6 +19,12 @@ import {
   weekOrder,
   zonedCalendarDayNoon,
 } from "@tend/domain";
+import {
+  calendarDayAction,
+  isDateInMonth,
+  monthOfDate,
+  selectionForMonth,
+} from "@utils/calendarSelection";
 import { dateLocale, formatDateInSentence, formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
@@ -66,11 +72,8 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const [today, setToday] = useState(todayDateInputValue());
   const todayRef = useRef(today);
   todayRef.current = today;
-  const [visibleMonth, setVisibleMonth] = useState(() => {
-    const [year, month] = todayDateInputValue().split("-").map(Number);
-    return { year: year ?? new Date().getFullYear(), month: month ?? new Date().getMonth() + 1 };
-  });
-  const [selectedDate, setSelectedDate] = useState(todayDateInputValue());
+  const [visibleMonth, setVisibleMonth] = useState(() => monthOfDate(todayDateInputValue()));
+  const [selectedDate, setSelectedDate] = useState<string | null>(todayDateInputValue());
 
   const loadDetail = useCallback(async () => {
     setError(null);
@@ -80,17 +83,12 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
       const nextToday = calendarDateString(new Date(), nextTimeZone);
       setDetail(nextDetail);
       setTimeZone(nextTimeZone);
+      const previousToday = todayRef.current;
       setToday(nextToday);
-      setSelectedDate((current) => (current === todayRef.current ? nextToday : current));
-      setVisibleMonth((current) => {
-        const [deviceYear, deviceMonth] = todayDateInputValue().split("-").map(Number);
-        if (current.year !== deviceYear || current.month !== deviceMonth) {
-          return current;
-        }
-
-        const [year, month] = nextToday.split("-").map(Number);
-        return { year: year ?? current.year, month: month ?? current.month };
-      });
+      setSelectedDate((current) => (current === previousToday ? nextToday : current));
+      setVisibleMonth((current) =>
+        isDateInMonth(previousToday, current) ? monthOfDate(nextToday) : current,
+      );
     } catch (loadError) {
       setError(getErrorMessage(loadError, t("errors.item.load")));
     } finally {
@@ -108,11 +106,6 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const tendedDates = useMemo(() => new Set(regularity?.tendedDates ?? []), [regularity]);
 
   const shownEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
-  const selectedTended = tendedDates.has(selectedDate);
-  const selectedEvents = events.filter(
-    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
-  );
-  const sentenceDate = formatDateInSentence(selectedDate);
   const mustAttention = currentItem.type === "must" && currentItem.status === "needs_attention";
 
   async function change(action: () => Promise<unknown>, fallback: string) {
@@ -129,16 +122,26 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     }
   }
 
-  function addSelectedDay() {
+  function showMonth(delta: number) {
+    const next = shiftYearMonth(visibleMonth.year, visibleMonth.month, delta);
+    setVisibleMonth(next);
+    setSelectedDate(selectionForMonth(next, today));
+  }
+
+  function showToday() {
+    setVisibleMonth(monthOfDate(today));
+    setSelectedDate(today);
+  }
+
+  function addDay(date: string) {
     const tendedAt =
-      selectedDate === today
-        ? undefined
-        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString();
+      date === today ? undefined : zonedCalendarDayNoon(date, timeZone).toISOString();
     void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
   }
 
-  function confirmRemove(eventIds: string[]) {
-    Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
+  function confirmRemove(date: string, eventIds: string[]) {
+    const title = t("items.detail.calendar.removeDate", { date: formatDateInSentence(date) });
+    Alert.alert(title, t("activity.deleteConfirm.message"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("items.detail.calendar.removeDay"),
@@ -167,6 +170,51 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
       return { key: date, day, date };
     }),
   ];
+
+  function renderSelectedDay() {
+    if (!selectedDate) {
+      return <Text style={styles.metaText}>{t("items.detail.calendar.noSelection")}</Text>;
+    }
+
+    const tended = tendedDates.has(selectedDate);
+    const eventIds = events
+      .filter((event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate)
+      .map((event) => event.id);
+    const action = regularity
+      ? calendarDayAction({ date: selectedDate, today, tended, eventCount: eventIds.length })
+      : null;
+    const date = formatDateInSentence(selectedDate);
+
+    return (
+      <>
+        <Text style={styles.metaText}>
+          {t(
+            selectedDate > today
+              ? "items.detail.calendar.selectedFuture"
+              : tended
+                ? "items.detail.calendar.selectedTended"
+                : "items.detail.calendar.selectedEmpty",
+            { date },
+          )}
+        </Text>
+        {action === "add" ? (
+          <SecondaryButton
+            Icon={CalendarPlus}
+            label={t("items.detail.calendar.addDate", { date })}
+            disabled={pending}
+            onPress={() => addDay(selectedDate)}
+          />
+        ) : action === "remove" ? (
+          <SecondaryButton
+            Icon={Trash2}
+            label={t("items.detail.calendar.removeDate", { date })}
+            disabled={pending}
+            onPress={() => confirmRemove(selectedDate, eventIds)}
+          />
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -255,9 +303,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("calendar.previousMonth")}
-              onPress={() =>
-                setVisibleMonth((current) => shiftYearMonth(current.year, current.month, -1))
-              }
+              onPress={() => showMonth(-1)}
               style={styles.monthNav}
             >
               <ChevronLeft size={18} color={colors.text} />
@@ -268,9 +314,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("calendar.nextMonth")}
-              onPress={() =>
-                setVisibleMonth((current) => shiftYearMonth(current.year, current.month, 1))
-              }
+              onPress={() => showMonth(1)}
               style={styles.monthNav}
             >
               <ChevronRight size={18} color={colors.text} />
@@ -318,31 +362,12 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
             )}
           </View>
           <View style={styles.selectedDay}>
-            <Text accessibilityLiveRegion="polite" style={[styles.metaText, styles.selectedText]}>
-              {t(
-                selectedDate > today
-                  ? "items.detail.calendar.selectedFuture"
-                  : selectedTended
-                    ? "items.detail.calendar.selectedTended"
-                    : "items.detail.calendar.selectedEmpty",
-                { date: sentenceDate },
-              )}
-            </Text>
-            {!regularity ? null : !selectedTended && selectedDate <= today ? (
-              <SecondaryButton
-                Icon={CalendarPlus}
-                label={t("items.detail.calendar.addDay")}
-                disabled={pending}
-                onPress={addSelectedDay}
-              />
-            ) : selectedEvents.length > 0 ? (
-              <SecondaryButton
-                Icon={Trash2}
-                label={t("items.detail.calendar.removeDay")}
-                disabled={pending}
-                onPress={() => confirmRemove(selectedEvents.map((event) => event.id))}
-              />
-            ) : null}
+            <View accessibilityLiveRegion="polite" style={styles.selectedDayContext}>
+              {renderSelectedDay()}
+            </View>
+            {selectedDate === today ? null : (
+              <SecondaryButton label={t("calendar.today")} onPress={showToday} />
+            )}
           </View>
         </View>
 
@@ -353,9 +378,8 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
         {events.length > 0 ? (
           <View style={styles.eventList}>
             {shownEvents.map((event, index) => {
-              const date = formatDisplayDate(
-                calendarDateString(new Date(event.tendedAt), timeZone),
-              );
+              const day = calendarDateString(new Date(event.tendedAt), timeZone);
+              const date = formatDisplayDate(day);
               return (
                 <View
                   key={event.id}
@@ -364,9 +388,11 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                   <Text style={styles.eventDate}>{date}</Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${t("items.detail.calendar.removeDay")}: ${date}`}
+                    accessibilityLabel={t("items.detail.calendar.removeDate", {
+                      date: formatDateInSentence(day),
+                    })}
                     disabled={pending}
-                    onPress={() => confirmRemove([event.id])}
+                    onPress={() => confirmRemove(day, [event.id])}
                     style={styles.monthNav}
                   >
                     <Trash2 size={16} strokeWidth={1.5} color={colors.textMuted} />
@@ -424,16 +450,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   selectedDay: {
-    alignItems: "center",
     borderTopColor: colors.borderSubtle,
     borderTopWidth: 1,
-    flexDirection: "row",
-    gap: spacing.md,
-    minHeight: 60,
+    gap: spacing.sm,
     paddingTop: spacing.md,
   },
-  selectedText: {
-    flex: 1,
+  selectedDayContext: {
+    gap: spacing.sm,
   },
   eventList: {
     backgroundColor: colors.card,
@@ -521,6 +544,8 @@ const styles = StyleSheet.create({
   },
   monthLabel: {
     color: colors.text,
+    flexShrink: 1,
+    textAlign: "center",
     fontFamily: fonts.display,
     fontSize: 18,
     textTransform: "capitalize",

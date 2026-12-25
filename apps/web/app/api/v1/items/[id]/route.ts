@@ -14,6 +14,7 @@ import {
   deleteItemForUser,
   getEventsForItem,
   getItemForUser,
+  getRecentEventsForItem,
   updateItemForUser,
 } from "@tend/db";
 import { buildItemRegularity, calendarDaysBetween } from "@tend/domain";
@@ -91,10 +92,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     parsed.data.lastTendedAt &&
     existing.lastTendedAt &&
     calendarDaysBetween(existing.lastTendedAt, parsed.data.lastTendedAt, timeZone) === 0;
-  const nextLastTendedAt =
+  let nextLastTendedAt =
     parsed.data.lastTendedAt === undefined || keepsLastTendedDay
       ? existing.lastTendedAt
       : parsed.data.lastTendedAt;
+  if (parsed.data.lastTendedAt === null) {
+    const [latest] = await getRecentEventsForItem(database, userOrError.id, id, 1);
+    nextLastTendedAt = latest?.tendedAt ?? null;
+  }
   const nextRhythmDays = parsed.data.rhythmDays ?? existing.rhythmDays;
 
   const updatePayload: {

@@ -38,6 +38,12 @@ describe("web i18n dictionaries", () => {
       "Stvari koje se zapostave, zapamćene nežno.",
     );
     expect(dictionaries.sr["items.markTended"]).toBe("Označi kao pobrinuto");
+    expect(dictionaries.en["items.markTendedFor"]).toBe("Mark tended: {{name}}");
+    expect(dictionaries.sr["items.markTendedFor"]).toBe("Označi kao pobrinuto: {{name}}");
+    expect(dictionaries.en["items.markTendedUpdatingFor"]).toBe("Updating…: {{name}}");
+    expect(dictionaries.sr["items.markTendedUpdatingFor"]).toBe("Čuvanje…: {{name}}");
+    expect(dictionaries.en["items.markTendedConfirmedFor"]).toBe("Tended: {{name}}");
+    expect(dictionaries.sr["items.markTendedConfirmedFor"]).toBe("Pobrinuto: {{name}}");
     expect(dictionaries.sr["items.lastActivityPrefix"]).toBe("Poslednji put pobrinuto");
     expect(dictionaries.en["auth.forgotPassword.link"]).toBe("Forgot password?");
     expect(dictionaries.sr["auth.forgotPassword.link"]).toBe("Zaboravljena lozinka?");

@@ -190,6 +190,13 @@ export class TendApi {
     );
   }
 
+  async removeItemDay(itemId: string, date: string) {
+    return this.request<{ item: ItemResponse; deletedEvents: number }>(
+      `/api/v1/items/${itemId}/days/${date}`,
+      { method: "DELETE" },
+    );
+  }
+
   async listCheckIn(period: CheckInPeriod = "week") {
     return this.request<{ period: CheckInPeriod; summary: CheckInSummary }>(
       `/api/v1/check-in?period=${period}`,

@@ -47,6 +47,7 @@ import {
 } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
+import { TimeZonePicker } from "@components/time-zone-picker";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
@@ -78,7 +79,8 @@ import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
-import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
+import { emptyTimeZoneDraft, timeZoneDraftReducer } from "@utils/timeZoneDraft";
+import { markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -102,7 +104,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -172,29 +183,6 @@ function authPromoSlides() {
     },
   ] as const;
 }
-
-const TIMEZONE_OPTIONS = [
-  "UTC",
-  "Europe/Belgrade",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Europe/Madrid",
-  "Europe/Rome",
-  "Europe/Amsterdam",
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "America/Toronto",
-  "America/Mexico_City",
-  "America/Sao_Paulo",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Sydney",
-] as const;
 
 type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
 
@@ -2783,7 +2771,8 @@ function SettingsScreen({
   const [apiBaseUrl, setApiBaseUrl] = useState(api.baseUrl);
   const [showAvailability, setShowAvailability] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [timezone, setTimezone] = useState(deviceTimeZone());
+  const [timezoneDraft, dispatchTimezone] = useReducer(timeZoneDraftReducer, emptyTimeZoneDraft);
+  const timezone = timezoneDraft.draft ?? timezoneDraft.saved;
   const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [timezoneSaving, setTimezoneSaving] = useState(false);
@@ -2799,7 +2788,7 @@ function SettingsScreen({
       try {
         const response = await api.getSettings();
         if (mounted) {
-          setTimezone(response.settings.timezone);
+          dispatchTimezone({ type: "loaded", timezone: response.settings.timezone });
         }
       } catch {
         if (mounted) {
@@ -2820,13 +2809,17 @@ function SettingsScreen({
   }
 
   async function saveTimezone() {
+    if (!timezone) {
+      return;
+    }
+
     setTimezoneSaving(true);
     setSettingsMessage(null);
     setSettingsError(null);
 
     try {
-      const response = await api.saveSettings({ timezone: timezone.trim() });
-      setTimezone(response.settings.timezone);
+      const response = await api.saveSettings({ timezone });
+      dispatchTimezone({ type: "saved", timezone: response.settings.timezone });
       await markTimezoneChosen();
       setSettingsMessage(t("settings.timezone.saved"));
     } catch (saveError) {
@@ -2874,7 +2867,7 @@ function SettingsScreen({
   }
 
   return (
-    <ScreenScroll>
+    <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
         <View>
           <Text style={styles.pageTitle}>{t("settings.account.title")}</Text>
@@ -2896,10 +2889,12 @@ function SettingsScreen({
       <View style={styles.settingsCard}>
         <Text style={styles.cardTitle}>{t("settings.timezone.title")}</Text>
         <Text style={styles.metaText}>{t("settings.timezone.subtitle")}</Text>
-        <TimezoneDropdown
+        <TimeZonePicker
           value={timezone}
+          savedValue={timezoneDraft.saved}
+          disabled={timezoneSaving}
           onChange={(value) => {
-            setTimezone(value);
+            dispatchTimezone({ type: "picked", timezone: value });
             setSettingsMessage(null);
             setSettingsError(null);
           }}
@@ -2907,8 +2902,12 @@ function SettingsScreen({
         {settingsMessage ? <AlertBox message={settingsMessage} tone="info" /> : null}
         {settingsError ? <AlertBox message={settingsError} tone="error" /> : null}
         <TouchableOpacity
-          style={[styles.secondaryButton, timezoneSaving ? styles.buttonDisabled : null]}
-          disabled={timezoneSaving}
+          accessibilityRole="button"
+          style={[
+            styles.secondaryButton,
+            timezoneSaving || !timezone ? styles.buttonDisabled : null,
+          ]}
+          disabled={timezoneSaving || !timezone}
           onPress={saveTimezone}
         >
           <Text style={styles.secondaryButtonText}>
@@ -3056,72 +3055,6 @@ function AttentionSection({
               onTend={() => onTend(item.id)}
             />
           ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function TimezoneDropdown({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const options = useMemo(() => {
-    if (TIMEZONE_OPTIONS.includes(value as (typeof TIMEZONE_OPTIONS)[number])) {
-      return [...TIMEZONE_OPTIONS];
-    }
-
-    return [value, ...TIMEZONE_OPTIONS];
-  }, [value]);
-
-  return (
-    <View style={styles.dropdownWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.dropdownButton}
-        onPress={() => setOpen((current) => !current)}
-      >
-        <Text style={styles.dropdownButtonText} numberOfLines={1}>
-          {value || t("settings.timezone.placeholder")}
-        </Text>
-        <View style={[styles.dropdownChevron, open ? styles.sectionChevronOpen : null]}>
-          <ChevronDown size={16} color={colors.textMuted} />
-        </View>
-      </Pressable>
-
-      {open ? (
-        <View style={styles.dropdownMenu}>
-          {options.map((option) => {
-            const selected = option === value;
-
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[styles.dropdownOption, selected ? styles.dropdownOptionSelected : null]}
-                onPress={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.dropdownOptionText,
-                    selected ? styles.dropdownOptionTextSelected : null,
-                  ]}
-                >
-                  {option}
-                </Text>
-                {selected ? <Check size={16} color={colors.primary} /> : null}
-              </Pressable>
-            );
-          })}
         </View>
       ) : null}
     </View>
@@ -3592,58 +3525,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md,
   },
-  dropdownWrap: {
-    marginTop: spacing.md,
-  },
-  dropdownButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownButtonText: {
-    color: colors.text,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
-  dropdownChevron: {
-    marginLeft: spacing.sm,
-  },
-  dropdownMenu: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    marginTop: spacing.sm,
-    overflow: "hidden",
-  },
-  dropdownOption: {
-    alignItems: "center",
-    borderBottomColor: colors.borderSubtle,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownOptionSelected: {
-    backgroundColor: colors.primaryMuted,
-  },
-  dropdownOptionText: {
-    color: colors.textMuted,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
-  dropdownOptionTextSelected: {
-    color: colors.primary,
-    fontFamily: fonts.bodySemibold,
-  },
   segmented: {
     backgroundColor: colors.muted,
     borderRadius: radius.md,
@@ -3691,6 +3572,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     minHeight: 46,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   buttonDisabled: {
     opacity: 0.55,

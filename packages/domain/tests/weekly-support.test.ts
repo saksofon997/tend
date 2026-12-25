@@ -22,6 +22,42 @@ describe("weekly support", () => {
     expect(copy.body.toLowerCase()).not.toContain("overdue");
   });
 
+  it("translates every weekly variant to Serbian", () => {
+    expect(weeklySupportCopy(0, "sr")).toEqual({
+      title: "Mala nedelja je i dalje nedelja",
+      body: "Tiha nedelja ovde je sasvim u redu. Jedan mali tend je dovoljan kad god imaš prostora.",
+    });
+    expect(weeklySupportCopy(2, "sr")).toEqual({
+      title: "Briga je našla nekoliko trenutaka",
+      body: "Malo pažnje ove nedelje je sasvim dovoljno. Tend će ostatak držati laganim.",
+    });
+    expect(weeklySupportCopy(4, "sr")).toEqual({
+      title: "Vratio/la si se na nekoliko stvari",
+      body: "Briga se pojavila više puta ove nedelje. Zadrži ritam koji ti prija.",
+    });
+  });
+
+  it("uses English weekly copy when no language is given", () => {
+    for (const count of [0, 2, 4]) {
+      expect(weeklySupportCopy(count)).toEqual(weeklySupportCopy(count, "en"));
+    }
+  });
+
+  it("does not claim nothing needed tending or infer care from missing logs in en or sr", () => {
+    const enCopy = weeklySupportCopy(0, "en");
+    expect(enCopy.body.toLowerCase()).not.toContain("nothing needed");
+    expect(enCopy.body.toLowerCase()).not.toContain("nothing was tended");
+    expect(enCopy.body.toLowerCase()).not.toContain("no care");
+
+    const srCopy = weeklySupportCopy(0, "sr");
+    expect(srCopy.title.length).toBeGreaterThan(0);
+    expect(srCopy.body.toLowerCase()).not.toContain("ništa nije");
+    expect(srCopy.body.toLowerCase()).not.toContain("propust");
+    expect(srCopy.body.toLowerCase()).not.toContain("kasni");
+    expect(weeklySupportCopy(1, "sr").title.length).toBeGreaterThan(0);
+    expect(weeklySupportCopy(4, "sr").title.length).toBeGreaterThan(0);
+  });
+
   it("looks back seven days when counting tends", () => {
     const now = new Date("2026-08-17T15:00:00.000Z");
     expect(weeklySupportLookbackStart(now).toISOString()).toBe("2026-08-10T15:00:00.000Z");

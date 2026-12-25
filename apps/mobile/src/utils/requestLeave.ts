@@ -21,3 +21,5 @@ export function requestLeave({
 
   leave();
 }
+
+export type LeaveGuard = (leave: () => void) => void;

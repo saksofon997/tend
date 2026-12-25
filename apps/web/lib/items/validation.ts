@@ -1,4 +1,5 @@
 import { ITEM_NAME_MAX_LENGTH } from "@/lib/items/constants";
+import { calendarDaySchema } from "@/lib/items/tended-day";
 import { z } from "zod";
 
 const tendItemTypeSchema = z.enum(["must", "want"]);
@@ -46,6 +47,7 @@ export const createItemSchema = z.object({
   rhythmDays: rhythmDaysSchema,
   lifeArea: lifeAreaSchema.nullable().optional(),
   lastTendedAt: optionalIsoDateSchema,
+  lastTendedOn: calendarDaySchema.optional(),
   sharedWithEmail: sharedWithEmailSchema,
 });
 
@@ -61,6 +63,7 @@ export const updateItemSchema = z
       .transform((value) => new Date(value))
       .nullable()
       .optional(),
+    lastTendedOn: calendarDaySchema.optional(),
     archived: z.boolean().optional(),
     sharedWithEmail: sharedWithEmailSchema,
   })
@@ -70,6 +73,7 @@ export const updateItemSchema = z
 
 export const tendItemSchema = z.object({
   tendedAt: optionalIsoDateSchema,
+  tendedOn: calendarDaySchema.optional(),
 });
 
 export const listItemsQuerySchema = z.object({

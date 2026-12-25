@@ -1,8 +1,10 @@
 import { todayDateInputValue } from "@/constants";
 import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
+import { useFocusReturn } from "@hooks/useFocusReturn";
 import { t } from "@i18n";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { formatDisplayDate } from "@utils/dates";
+import { dateValueText, pickerTriggerAccessibility } from "@utils/pickerAccessibility";
 import { Calendar } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -37,6 +39,7 @@ export function DatePickerField({
   placeholder,
 }: DatePickerFieldProps) {
   const [showPicker, setShowPicker] = useState(false);
+  const { ref: triggerRef, returnFocus } = useFocusReturn();
   const maximumDate = useMemo(
     () => (maxDate ? parseDateInput(maxDate) : parseDateInput(todayDateInputValue())),
     [maxDate],
@@ -52,6 +55,7 @@ export function DatePickerField({
   function handleChange(event: DateTimePickerEvent, nextDate?: Date) {
     if (Platform.OS === "android") {
       setShowPicker(false);
+      returnFocus();
     }
 
     if (event.type === "dismissed" || !nextDate) {
@@ -64,8 +68,12 @@ export function DatePickerField({
   return (
     <View>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        ref={triggerRef}
+        {...pickerTriggerAccessibility(
+          accessibilityLabel,
+          dateValueText(value, placeholder),
+          showPicker,
+        )}
         style={[styles.trigger, invalid ? styles.triggerInvalid : null]}
         onPress={() => setShowPicker((open) => !open)}
       >

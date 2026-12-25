@@ -1,9 +1,13 @@
 "use client";
 
-import { TIMEZONE_AUTOSYNC_KEY, browserTimeZone } from "@/lib/users/browser-timezone";
+import { TIMEZONE_AUTOSYNC_KEY } from "@/lib/users/browser-timezone";
+import { adoptDefaultTimeZone } from "@/lib/users/default-timezone";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 export function TimezoneSync() {
+  const router = useRouter();
+
   useEffect(() => {
     if (window.localStorage.getItem(TIMEZONE_AUTOSYNC_KEY)) {
       return;
@@ -13,24 +17,10 @@ export function TimezoneSync() {
 
     async function syncTimezone() {
       try {
-        const response = await fetch("/api/v1/settings");
-        if (!response.ok) {
-          return;
-        }
-
-        const body = (await response.json()) as { settings?: { timezone?: string } };
-        const saved = body.settings?.timezone ?? "UTC";
-        const browser = browserTimeZone();
-
-        if (saved === "UTC" && browser !== "UTC") {
-          const update = await fetch("/api/v1/settings", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ timezone: browser }),
-          });
-          if (!update.ok) {
-            return;
-          }
+        const { changed } = await adoptDefaultTimeZone();
+        if (changed) {
+          // Pages rendered before the sync still hold the old zone.
+          router.refresh();
         }
 
         if (!cancelled) {
@@ -47,7 +37,7 @@ export function TimezoneSync() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   return null;
 }

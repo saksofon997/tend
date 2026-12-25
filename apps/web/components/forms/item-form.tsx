@@ -23,10 +23,14 @@ export interface ItemFormValues {
   rhythmDays: number;
   lifeArea: LifeArea | null;
   lastTendedDate: string;
+  /** Only set when a day was picked, so an untouched date is never saved again. */
+  chosenTendedDate?: string;
   sharedWithEmail: string;
 }
 
 interface ItemFormProps {
+  /** Zone that decides today's date: the account's, or the one onboarding is about to save. */
+  timeZone: string;
   initial?: Partial<ItemFormValues>;
   onSubmit: (values: ItemFormValues) => Promise<void>;
   onCancel?: () => void;
@@ -38,6 +42,7 @@ interface ItemFormProps {
 }
 
 export function ItemForm({
+  timeZone,
   initial,
   onSubmit,
   onCancel,
@@ -47,14 +52,15 @@ export function ItemForm({
   foldOptional = false,
 }: ItemFormProps) {
   const { locale, t } = useI18n();
-  const todayDate = React.useMemo(() => todayDateInputValue(), []);
+  const todayDate = todayDateInputValue(timeZone);
   const [name, setName] = React.useState(() =>
     (initial?.name ?? "").slice(0, ITEM_NAME_MAX_LENGTH),
   );
   const [type, setType] = React.useState<TendItemType>(initial?.type ?? "want");
   const [rhythmDays, setRhythmDays] = React.useState(initial?.rhythmDays ?? 7);
   const [lifeArea, setLifeArea] = React.useState<LifeArea | null>(initial?.lifeArea ?? null);
-  const [lastTendedDate, setLastTendedDate] = React.useState(initial?.lastTendedDate ?? todayDate);
+  const [chosenDate, setChosenDate] = React.useState<string>();
+  const lastTendedDate = chosenDate ?? initial?.lastTendedDate ?? todayDate;
   const [sharedWithEmail, setSharedWithEmail] = React.useState(initial?.sharedWithEmail ?? "");
   const [optionalOpen, setOptionalOpen] = React.useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
@@ -62,7 +68,15 @@ export function ItemForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const values = { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail };
+    const values = {
+      name,
+      type,
+      rhythmDays,
+      lifeArea,
+      lastTendedDate,
+      chosenTendedDate: chosenDate,
+      sharedWithEmail,
+    };
     const validationErrors = validateItemForm(values, todayDate, locale);
 
     if (validationErrors) {
@@ -138,7 +152,7 @@ export function ItemForm({
             <DatePickerField
               id="item-last-tended"
               value={lastTendedDate}
-              onChange={setLastTendedDate}
+              onChange={setChosenDate}
               max={todayDate}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />

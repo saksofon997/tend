@@ -1,10 +1,9 @@
 import { colors, fonts, radius, spacing } from "@/theme";
-import {
-  TIME_OPTIONS,
-  normalizeTimeValue,
-  timeOptionsAfter,
-  timeOptionsIncluding,
-} from "@utils/timeOptions";
+import { useFocusReturn } from "@hooks/useFocusReturn";
+import { t } from "@i18n";
+import { pickerTriggerAccessibility } from "@utils/pickerAccessibility";
+import { centeredScrollOffset, timeMenuPosition } from "@utils/timeMenu";
+import { endTimeOptions, normalizeTimeValue, startTimeOptions } from "@utils/timeOptions";
 import { Check, ChevronDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -16,21 +15,15 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-
-const MENU_MAX_HEIGHT = 220;
-const TRIGGER_CHROME_WIDTH = 50;
-const TRIGGER_TEXT_WIDTH = 44;
-
-// Makes the row wrap before a large font can break "18:00" across two lines.
-function triggerMinWidth(fontScale: number) {
-  return TRIGGER_CHROME_WIDTH + TRIGGER_TEXT_WIDTH * fontScale;
-}
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface TimeSelectProps {
   value: string;
   onChange: (value: string) => void;
   afterTime?: string;
-  accessibilityLabel: string;
+  day: string;
+  endpoint: string;
+  disabled?: boolean;
 }
 
 type TriggerLayout = {
@@ -40,25 +33,52 @@ type TriggerLayout = {
   height: number;
 };
 
-export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: TimeSelectProps) {
+export function TimeSelect({
+  value,
+  onChange,
+  afterTime,
+  day,
+  endpoint,
+  disabled = false,
+}: TimeSelectProps) {
+  const scrollRef = useRef<ScrollView>(null);
+  const viewportHeight = useRef(0);
+  const selectedRow = useRef<{ y: number; height: number } | null>(null);
   const triggerRef = useRef<View>(null);
+  const { ref: buttonRef, returnFocus } = useFocusReturn();
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
-  const { fontScale, height: windowHeight } = useWindowDimensions();
-  const baseOptions = useMemo(
-    () => (afterTime ? timeOptionsAfter(afterTime) : TIME_OPTIONS),
-    [afterTime],
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const options = useMemo(
+    () => (afterTime ? endTimeOptions(value, afterTime) : startTimeOptions(value)),
+    [value, afterTime],
   );
-  const options = useMemo(() => timeOptionsIncluding(value, baseOptions), [value, baseOptions]);
   const displayValue = normalizeTimeValue(value);
+  const describe = (time: string) => t("availability.timeLabel", { day, endpoint, value: time });
+
+  const scrollToSelection = useCallback(() => {
+    const row = selectedRow.current;
+
+    if (row && viewportHeight.current > 0) {
+      scrollRef.current?.scrollTo({
+        y: centeredScrollOffset(row, viewportHeight.current),
+        animated: false,
+      });
+    }
+  }, []);
 
   const closeMenu = useCallback(() => {
     setOpen(false);
-  }, []);
+    returnFocus();
+  }, [returnFocus]);
 
   const openMenu = useCallback(() => {
-    triggerRef.current?.measureInWindow((x, y, width, height) => {
-      setTriggerLayout({ x, y, width, height });
+    viewportHeight.current = 0;
+    selectedRow.current = null;
+    // Not measureInWindow: on Android it drops the status bar, which the modal covers.
+    triggerRef.current?.measure((_x, _y, width, height, pageX, pageY) => {
+      setTriggerLayout({ x: pageX, y: pageY, width, height });
       setOpen(true);
     });
   }, []);
@@ -72,45 +92,28 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
     openMenu();
   }, [closeMenu, open, openMenu]);
 
-  const menuPosition = useMemo(() => {
-    if (!triggerLayout) {
-      return null;
-    }
-
-    const belowTop = triggerLayout.y + triggerLayout.height + spacing.xs;
-    const spaceBelow = windowHeight - belowTop;
-    const spaceAbove = triggerLayout.y - spacing.sm;
-
-    if (spaceBelow >= MENU_MAX_HEIGHT || spaceBelow >= spaceAbove) {
-      return {
-        top: belowTop,
-        left: triggerLayout.x,
-        width: triggerLayout.width,
-        maxHeight: Math.min(MENU_MAX_HEIGHT, spaceBelow - spacing.sm),
-      };
-    }
-
-    const maxHeight = Math.min(MENU_MAX_HEIGHT, spaceAbove - spacing.sm);
-    return {
-      top: Math.max(spacing.sm, triggerLayout.y - maxHeight - spacing.xs),
-      left: triggerLayout.x,
-      width: triggerLayout.width,
-      maxHeight,
-    };
-  }, [triggerLayout, windowHeight]);
+  const menuPosition = useMemo(
+    () =>
+      triggerLayout
+        ? timeMenuPosition(
+            triggerLayout,
+            { width: windowWidth, height: windowHeight },
+            insets,
+            fontScale,
+          )
+        : null,
+    [triggerLayout, windowWidth, windowHeight, insets, fontScale],
+  );
 
   return (
     <>
-      <View
-        ref={triggerRef}
-        collapsable={false}
-        style={[styles.wrap, { minWidth: triggerMinWidth(fontScale) }]}
-      >
+      <View ref={triggerRef} collapsable={false} style={styles.wrap}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ expanded: open }}
-          style={styles.button}
+          ref={buttonRef}
+          {...pickerTriggerAccessibility(`${day}, ${endpoint}`, displayValue, open)}
+          accessibilityState={{ disabled, expanded: open }}
+          disabled={disabled}
+          style={[styles.button, disabled ? styles.buttonDisabled : null]}
           onPress={toggleMenu}
         >
           <Text style={styles.buttonText}>{displayValue}</Text>
@@ -120,26 +123,34 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
         </Pressable>
       </View>
 
-      <Modal animationType="fade" transparent visible={open} onRequestClose={closeMenu}>
+      <Modal
+        animationType="fade"
+        transparent
+        statusBarTranslucent
+        navigationBarTranslucent
+        visible={open}
+        onRequestClose={closeMenu}
+      >
         <View style={styles.overlay}>
-          <Pressable accessibilityRole="button" style={styles.backdrop} onPress={closeMenu} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("availability.closeTimeMenu")}
+            style={styles.backdrop}
+            onPress={closeMenu}
+          />
 
           {menuPosition ? (
-            <View
-              style={[
-                styles.menu,
-                {
-                  top: menuPosition.top,
-                  left: menuPosition.left,
-                  width: menuPosition.width,
-                  maxHeight: menuPosition.maxHeight,
-                },
-              ]}
-            >
+            <View accessibilityViewIsModal style={[styles.menu, menuPosition]}>
               <ScrollView
+                ref={scrollRef}
                 nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
                 style={{ maxHeight: menuPosition.maxHeight }}
+                onLayout={(event) => {
+                  viewportHeight.current = event.nativeEvent.layout.height;
+                  scrollToSelection();
+                }}
+                onContentSizeChange={scrollToSelection}
               >
                 {options.map((option) => {
                   const selected = option === displayValue;
@@ -148,8 +159,17 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
                     <Pressable
                       key={option}
                       accessibilityRole="button"
+                      accessibilityLabel={describe(option)}
                       accessibilityState={{ selected }}
                       style={[styles.option, selected ? styles.optionSelected : null]}
+                      onLayout={
+                        selected
+                          ? (event) => {
+                              selectedRow.current = event.nativeEvent.layout;
+                              scrollToSelection();
+                            }
+                          : undefined
+                      }
                       onPress={() => {
                         onChange(option);
                         closeMenu();
@@ -175,7 +195,7 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
 const styles = StyleSheet.create({
   wrap: {
-    flex: 1,
+    flexGrow: 1,
   },
   button: {
     alignItems: "center",
@@ -187,9 +207,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md,
   },
+  buttonDisabled: {
+    opacity: 0.55,
+  },
   buttonText: {
     color: colors.text,
-    flex: 1,
+    flexGrow: 1,
     fontFamily: fonts.body,
     fontSize: 16,
   },

@@ -172,20 +172,30 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        <section aria-labelledby="landing-closing-title" className={LANDING_SECTION_CLASS}>
+          <LandingSectionIntro id="landing-closing-title" title={t("landing.closing.title")}>
+            <Button size="lg" className="mt-5" asChild>
+              <Link href={appUrl("/register")}>{t("landing.createAccount")}</Link>
+            </Button>
+          </LandingSectionIntro>
+        </section>
       </main>
 
       <div className="relative z-10">
-        <SiteFooter />
+        <SiteFooter variant="landing" />
       </div>
     </div>
   );
 }
 
 function LandingSectionIntro({
+  children,
   id,
   subtitle,
   title,
 }: {
+  children?: ReactNode;
   id: string;
   subtitle?: string;
   title: string;
@@ -198,6 +208,7 @@ function LandingSectionIntro({
       {subtitle ? (
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground text-pretty">{subtitle}</p>
       ) : null}
+      {children}
     </div>
   );
 }

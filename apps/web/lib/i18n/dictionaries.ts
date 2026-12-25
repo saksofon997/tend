@@ -164,6 +164,7 @@ export const en = {
   "errors.signIn": "Unable to sign in",
   "footer.appInBeta": "App in beta",
   "footer.appVersion": "App {{appVersion}} · API {{apiVersion}}",
+  "footer.legal": "Legal and beta information",
   "footer.privacy": "Privacy",
   "footer.terms": "Terms",
   "filter.byArea.legend": "Filter by life area",
@@ -181,6 +182,7 @@ export const en = {
   "language.label": "Language",
   "language.serbian": "Serbian",
   "landing.howItWorks": "How Tend works",
+  "landing.closing.title": "Start with one small thing, whenever it suits you.",
   "landing.createAccount": "Create an account",
   "landing.feature.friend.body":
     "Add a friend's email to coffee, walks, or check-ins. The Tend appears for both of you.",
@@ -584,6 +586,7 @@ export const sr = {
   "errors.signIn": "Nije moguće prijaviti se",
   "footer.appInBeta": "Aplikacija u beti",
   "footer.appVersion": "Aplikacija {{appVersion}} · API {{apiVersion}}",
+  "footer.legal": "Pravne informacije i beta verzija",
   "footer.privacy": "Privatnost",
   "footer.terms": "Uslovi",
   "filter.byArea.legend": "Filtriranje po oblasti života",
@@ -601,6 +604,7 @@ export const sr = {
   "language.label": "Jezik",
   "language.serbian": "Srpski",
   "landing.howItWorks": "Kako Tend radi",
+  "landing.closing.title": "Počni od jedne male stvari, kad ti odgovara.",
   "landing.createAccount": "Napravi nalog",
   "landing.feature.friend.body":
     "Dodaj email prijatelja za kafu, šetnje ili javljanja. Tend će se pojaviti kod oboje.",

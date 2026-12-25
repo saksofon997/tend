@@ -132,6 +132,8 @@ Decorative parchment painting: aged paper, distant hills, and plants with dew in
 
 **Used in:** `AppShell`, `AuthLayout`, `LandingPage`, `LegalPage`.
 
+**Props:** `variant?: "default" | "landing"`. `landing` shows only the privacy, terms and beta links, small and wrapping, with 44px targets. Only `LandingPage` uses it, below a closing invitation with a primary registration `Button`.
+
 ---
 
 ### TendLogoLink

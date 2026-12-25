@@ -1,4 +1,7 @@
 import { colors, fonts, radius, spacing } from "@/theme";
+import { useFocusReturn } from "@hooks/useFocusReturn";
+import { t } from "@i18n";
+import { pickerTriggerAccessibility } from "@utils/pickerAccessibility";
 import {
   TIME_OPTIONS,
   normalizeTimeValue,
@@ -35,6 +38,7 @@ type TriggerLayout = {
 
 export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: TimeSelectProps) {
   const triggerRef = useRef<View>(null);
+  const { ref: buttonRef, returnFocus } = useFocusReturn();
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
   const { height: windowHeight } = useWindowDimensions();
@@ -47,7 +51,8 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
   const closeMenu = useCallback(() => {
     setOpen(false);
-  }, []);
+    returnFocus();
+  }, [returnFocus]);
 
   const openMenu = useCallback(() => {
     triggerRef.current?.measureInWindow((x, y, width, height) => {
@@ -96,9 +101,8 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
     <>
       <View ref={triggerRef} collapsable={false} style={styles.wrap}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ expanded: open }}
+          ref={buttonRef}
+          {...pickerTriggerAccessibility(accessibilityLabel, displayValue, open)}
           style={styles.button}
           onPress={toggleMenu}
         >
@@ -111,7 +115,12 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
 
       <Modal animationType="fade" transparent visible={open} onRequestClose={closeMenu}>
         <View style={styles.overlay}>
-          <Pressable accessibilityRole="button" style={styles.backdrop} onPress={closeMenu} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            style={styles.backdrop}
+            onPress={closeMenu}
+          />
 
           {menuPosition ? (
             <View

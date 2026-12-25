@@ -6,6 +6,7 @@ import { TendLogoLink } from "@/components/layout/tend-logo-link";
 import { TendSceneBackground } from "@/components/layout/tend-scene-background";
 import { LandingPromoPreview } from "@/components/marketing/landing-promo-preview";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { StatRow } from "@/components/ui/stat-row";
 import { appUrl } from "@/lib/canonical-host";
 import { useI18n } from "@/lib/i18n/client";
@@ -27,21 +28,6 @@ const VALUE_POINTS = [
   {
     titleKey: "landing.point.scan.title",
     bodyKey: "landing.point.scan.body",
-  },
-] as const;
-
-const FEATURE_POINTS = [
-  {
-    titleKey: "landing.feature.friend.title",
-    bodyKey: "landing.feature.friend.body",
-  },
-  {
-    titleKey: "landing.feature.rhythm.title",
-    bodyKey: "landing.feature.rhythm.body",
-  },
-  {
-    titleKey: "landing.feature.tended.title",
-    bodyKey: "landing.feature.tended.body",
   },
 ] as const;
 
@@ -130,32 +116,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="landing-features-title" className={LANDING_SECTION_CLASS}>
-          <LandingSectionIntro
-            id="landing-features-title"
-            title={t("landing.features.title")}
-            subtitle={t("landing.features.subtitle")}
-          />
-          <div className="mx-auto mt-8 w-full max-w-[26rem] overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-            <Image
-              src="/promo/tend-friend.png"
-              alt={t("landing.features.imageAlt")}
-              width={1448}
-              height={1086}
-              sizes="(max-width: 640px) 100vw, 26rem"
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className={LANDING_POINT_GRID_CLASS}>
-            {FEATURE_POINTS.map((point) => (
-              <LandingPoint
-                key={point.titleKey}
-                title={t(point.titleKey)}
-                body={t(point.bodyKey)}
-              />
-            ))}
-          </div>
-        </section>
+        <LandingSharedCare />
 
         <section aria-labelledby="landing-check-in-title" className={LANDING_SECTION_CLASS}>
           <LandingSectionIntro
@@ -185,6 +146,40 @@ export function LandingPage() {
         <SiteFooter />
       </div>
     </div>
+  );
+}
+
+function LandingSharedCare() {
+  const { t } = useI18n();
+
+  return (
+    <section aria-labelledby="landing-features-title" className={LANDING_SECTION_CLASS}>
+      <Card className="grid overflow-hidden lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[1fr_auto_auto_1fr]">
+        <h2
+          id="landing-features-title"
+          className="px-5 pb-4 pt-6 font-display text-2xl font-medium text-foreground text-balance sm:px-8 lg:col-start-2 lg:row-start-2 lg:px-10"
+        >
+          {t("landing.features.title")}
+        </h2>
+        <Image
+          src="/promo/tend-friend.png"
+          alt={t("landing.features.imageAlt")}
+          width={1448}
+          height={1086}
+          sizes="(max-width: 1023px) 100vw, 40rem"
+          className="h-auto w-full self-center lg:col-start-1 lg:row-span-4 lg:row-start-1"
+        />
+        <div className="px-5 pb-6 pt-5 sm:px-8 lg:col-start-2 lg:row-start-3 lg:px-10 lg:pt-0">
+          <h3 className="font-display text-lg font-medium text-foreground">
+            {t("landing.features.story.title")}
+          </h3>
+          <div className="mt-2 grid max-w-prose gap-3 text-base leading-relaxed text-muted-foreground text-pretty">
+            <p>{t("landing.features.story.shared")}</p>
+            <p>{t("landing.features.story.tended")}</p>
+          </div>
+        </div>
+      </Card>
+    </section>
   );
 }
 

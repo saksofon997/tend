@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSignOut } from "@/lib/auth/use-sign-out";
@@ -13,7 +14,7 @@ interface AccountSettingsSectionProps {
 
 export function AccountSettingsSection({ user }: AccountSettingsSectionProps) {
   const { t } = useI18n();
-  const { signOut, signingOut } = useSignOut();
+  const { signOut, signingOut, signOutFailed } = useSignOut();
 
   return (
     <Card className="overflow-hidden">
@@ -33,6 +34,11 @@ export function AccountSettingsSection({ user }: AccountSettingsSectionProps) {
           {signingOut ? t("settings.signingOut") : t("settings.signOut")}
         </Button>
       </div>
+      {signOutFailed && (
+        <div className="px-5 pb-5">
+          <Alert variant="error">{t("settings.signOutFailed")}</Alert>
+        </div>
+      )}
       <Link
         href="/settings/availability"
         className="flex min-h-14 items-center gap-3 border-t border-[var(--tend-border-subtle)] px-5 py-3 transition-colors duration-[var(--tend-duration-fast)] hover:bg-[var(--tend-bg-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

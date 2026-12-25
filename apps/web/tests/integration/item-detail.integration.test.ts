@@ -232,6 +232,84 @@ describe("item detail and activity integration", () => {
       await deleteUserByEmail(getDb(), email);
     }
   });
+
+  it("keeps history when last tended is cleared with null", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const tendedAt = new Date().toISOString();
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Call home",
+            type: "want",
+            rhythmDays: 7,
+            lastTendedAt: tendedAt,
+          }),
+        }),
+      );
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+      const params = { params: Promise.resolve({ id: item.id }) };
+      const url = `http://localhost/api/v1/items/${item.id}`;
+
+      async function clearLastTended() {
+        const response = await patchItem(
+          authedRequest(url, sessionId, {
+            method: "PATCH",
+            body: JSON.stringify({ lastTendedAt: null }),
+          }),
+          params,
+        );
+        expect(response.status).toBe(200);
+        const patched = (await response.json()) as {
+          item: { lastTendedAt: string | null; status: string };
+        };
+        const stored = await getItemForUser(getDb(), userId, item.id);
+        expect<string | undefined>(stored?.status).toBe(patched.item.status);
+        expect(stored?.lastTendedAt?.toISOString() ?? null).toBe(patched.item.lastTendedAt);
+        return patched.item;
+      }
+
+      async function readDetail() {
+        const response = await getItem(authedRequest(url, sessionId), params);
+        return (await response.json()) as {
+          recentEvents: Array<{ id: string; tendedAt: string }>;
+        };
+      }
+
+      const cleared = await clearLastTended();
+      expect(cleared.lastTendedAt).toBe(tendedAt);
+      expect(cleared.status).toBe("fresh");
+
+      const { recentEvents } = await readDetail();
+      expect(recentEvents.map((event) => event.tendedAt)).toEqual([tendedAt]);
+
+      const [event] = recentEvents;
+      if (!event) {
+        throw new Error("Expected the initial tend event");
+      }
+      await deleteEvent(
+        authedRequest(`http://localhost/api/v1/activity/${event.id}`, sessionId, {
+          method: "DELETE",
+        }),
+        { params: Promise.resolve({ eventId: event.id }) },
+      );
+
+      const empty = await clearLastTended();
+      expect(empty.lastTendedAt).toBeNull();
+      expect(empty.status).toBe("needs_attention");
+      expect((await readDetail()).recentEvents).toEqual([]);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
 });
 
 const TIME_ZONE = "Europe/Belgrade";

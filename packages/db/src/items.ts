@@ -137,11 +137,14 @@ export async function updateItemForUser(
       return null;
     }
 
-    if (!input.lastTendedAt) {
+    if (input.lastTendedAt === undefined) {
       return item;
     }
 
-    await correctLatestEvent(tx, itemId, input.lastTendedAt);
+    // null never erases history: the item falls back to its newest event.
+    if (input.lastTendedAt) {
+      await correctLatestEvent(tx, itemId, input.lastTendedAt);
+    }
     return syncItemLastTendedFromEvents(tx, userId, itemId);
   });
 }

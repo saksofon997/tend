@@ -330,6 +330,7 @@ export const en = {
   "activity.search.from": "From",
   "activity.search.name": "Tend name",
   "activity.search.namePlaceholder": "Look up a tend",
+  "activity.search.reversedDates": "That date range is reversed. Set From on or before To.",
   "activity.search.title": "Find a tend",
   "activity.search.to": "To",
   "activity.search.type": "Type",

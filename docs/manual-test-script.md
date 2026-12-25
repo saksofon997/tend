@@ -47,6 +47,7 @@ Run through this checklist on a clean local setup before sharing the pre-alpha w
 | 4.1 | Open preset picker (onboarding or add flow) | Presets grouped by life area |
 | 4.2 | Add a preset without edits | Item created with preset defaults |
 | 4.3 | Customize type/rhythm/last tended before save | Saved item reflects edits |
+| 4.4 | Mobile: enter a name, date, and friend email, then pick a suggestion | Alert names the edited fields; **Keep mine** changes nothing, **Replace** keeps the date and email |
 
 ---
 

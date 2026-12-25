@@ -201,9 +201,14 @@ export const sr = {
   "items.add.sharedWith.placeholder": "prijatelj@example.com",
   "items.add.subtitle": "Daj mu ime i ritam. Tend će da pamti.",
   "items.add.suggestions.button": "Trebaju ti ideje?",
-  "items.add.suggestions.hint":
-    "Počni od odmora, osmišljavanja ili povezanosti — ili izaberi drugu oblast.",
+  "items.add.suggestions.close": "Zatvori predloge",
   "items.add.suggestions.label": "Predlozi stavki",
+  "items.add.suggestions.replace.confirm": "Zameni",
+  "items.add.suggestions.replace.keep": "Zadrži moje",
+  "items.add.suggestions.replace.message":
+    "Ovaj predlog će zameniti: {{fields}}. Sve ostalo ostaje kako jeste.",
+  "items.add.suggestions.replace.title": "Zameniti ono što je uneto?",
+  "items.add.suggestions.replace.type": "Želja ili mora",
   "items.add.title": "Dodaj stavku",
   "items.edit.save": "Sačuvaj izmene",
   "items.edit.saving": "Čuvanje…",

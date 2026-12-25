@@ -289,6 +289,14 @@ Looking good             [count]
 - `TabList` for life areas
 - `PresetCard` grid/list — tap opens edit form pre-filled
 
+### Settings (Android app)
+
+- One menu: account, preferences, reminders, then start fresh
+- Each row shows its current saved value and opens its own page; Availability is one tap away
+- Sign out sits in the account group, apart from Reset, which always asks first
+- Feedback appears on the page, or under the row if a result lands after leaving
+- Back returns to the row it came from
+
 ### Availability (`/settings/availability`)
 
 - Per-day rows: day label + time window inputs

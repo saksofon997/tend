@@ -275,8 +275,6 @@ export const sr = {
   "sections.gettingStale": "Zapostavljeno",
   "sections.lookingGood": "Izgleda dobro",
   "sections.needsAttention": "Traži pažnju",
-  "settings.account.subtitle":
-    "Podesi vremensku zonu i uključi obaveštenja ako želiš podsetnike u svojim terminima dostupnosti.",
   "settings.account.title": "Podešavanja",
   "settings.availability.button": "Podesi dostupnost",
   "settings.availability.subtitle":
@@ -296,6 +294,9 @@ export const sr = {
   "settings.notifications.subtitle":
     "Izaberi da li ovaj telefon prima podsetnike, zatim podesi kada mogu da stignu.",
   "settings.notifications.title": "Obaveštenja",
+  "settings.group.account": "Nalog",
+  "settings.group.preferences": "Lična podešavanja",
+  "settings.group.reminders": "Podsetnici",
   "settings.language.subtitle": "Izaberi jezik koji Tend koristi na ovom telefonu.",
   "settings.language.title": "Jezik",
   "settings.open": "Podešavanja",

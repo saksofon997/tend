@@ -270,8 +270,6 @@ export const en = {
   "sections.gettingStale": "Getting stale",
   "sections.lookingGood": "Looking good",
   "sections.needsAttention": "Needs attention",
-  "settings.account.subtitle":
-    "Set your timezone and toggle notifications if you'd like to receive reminders in your availability windows.",
   "settings.account.title": "Settings",
   "settings.availability.button": "Set availability",
   "settings.availability.subtitle":
@@ -291,6 +289,9 @@ export const en = {
   "settings.notifications.subtitle":
     "Choose whether this phone receives reminders, then set when they can arrive.",
   "settings.notifications.title": "Notifications",
+  "settings.group.account": "Account",
+  "settings.group.preferences": "Preferences",
+  "settings.group.reminders": "Reminders",
   "settings.language.subtitle": "Choose the language Tend uses on this phone.",
   "settings.language.title": "Language",
   "settings.open": "Settings",

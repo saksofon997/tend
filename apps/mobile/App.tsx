@@ -21,7 +21,6 @@ import {
 import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
-import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import {
   type AppScreenKey,
   type TabKey,
@@ -29,6 +28,7 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { AlertBox } from "@components/alert-box";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -38,6 +38,7 @@ import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
+import { KeyboardAwareScreen, ScreenScroll } from "@components/screen-scroll";
 import { SecondaryButton } from "@components/secondary-button";
 import {
   ActivitySkeleton,
@@ -51,11 +52,11 @@ import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
-import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
+import { SettingsScreen } from "@screens/settings-screen";
 import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
@@ -78,21 +79,18 @@ import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
-import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
+import { syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
   BookOpen,
-  CalendarClock,
   CalendarDays,
   ChartNoAxesColumn,
-  Check,
   ChevronDown,
   HeartHandshake,
   Home,
   Lightbulb,
   ListChecks,
-  LogOut,
   type LucideIcon,
   MoveHorizontal,
   Pencil,
@@ -111,12 +109,9 @@ import {
   BackHandler,
   Easing,
   Image,
-  KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -172,29 +167,6 @@ function authPromoSlides() {
     },
   ] as const;
 }
-
-const TIMEZONE_OPTIONS = [
-  "UTC",
-  "Europe/Belgrade",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Europe/Madrid",
-  "Europe/Rome",
-  "Europe/Amsterdam",
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "America/Toronto",
-  "America/Mexico_City",
-  "America/Sao_Paulo",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Sydney",
-] as const;
 
 type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
 
@@ -589,6 +561,7 @@ function AuthedApp({
               onLocaleChange={onLocaleChange}
               user={user}
               onSignedOut={onSignedOut}
+              renderAvailability={(onBack) => <AvailabilityScreen api={api} onBack={onBack} />}
             />
           );
         }}
@@ -2685,11 +2658,7 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
+        {onBack ? <BackLink label={t("nav.settings")} onPress={onBack} /> : null}
         <Text style={styles.pageTitle}>{t("availability.title")}</Text>
         <Text style={styles.pageSubtitle}>{t("availability.subtitle")}</Text>
       </View>
@@ -2767,250 +2736,6 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
   );
 }
 
-function SettingsScreen({
-  api,
-  locale,
-  onLocaleChange,
-  user,
-  onSignedOut,
-}: {
-  api: TendApi;
-  locale: Locale;
-  onLocaleChange: (locale: Locale) => void;
-  user: UserResponse;
-  onSignedOut: () => void;
-}) {
-  const [apiBaseUrl, setApiBaseUrl] = useState(api.baseUrl);
-  const [showAvailability, setShowAvailability] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [timezone, setTimezone] = useState(deviceTimeZone());
-  const [settingsMessage, setSettingsMessage] = useState<string | null>(null);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-  const [timezoneSaving, setTimezoneSaving] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const [resetMessage, setResetMessage] = useState<string | null>(null);
-  const [resetError, setResetError] = useState<string | null>(null);
-  const { disable, pushToken, register, registering, statusMessage } = usePushNotifications(api);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadSettings() {
-      try {
-        const response = await api.getSettings();
-        if (mounted) {
-          setTimezone(response.settings.timezone);
-        }
-      } catch {
-        if (mounted) {
-          setSettingsError(t("errors.settings.load"));
-        }
-      }
-    }
-
-    loadSettings();
-    return () => {
-      mounted = false;
-    };
-  }, [api]);
-
-  async function saveSettings() {
-    await api.setBaseUrl(apiBaseUrl.trim());
-    setSaved(true);
-  }
-
-  async function saveTimezone() {
-    setTimezoneSaving(true);
-    setSettingsMessage(null);
-    setSettingsError(null);
-
-    try {
-      const response = await api.saveSettings({ timezone: timezone.trim() });
-      setTimezone(response.settings.timezone);
-      await markTimezoneChosen();
-      setSettingsMessage(t("settings.timezone.saved"));
-    } catch (saveError) {
-      setSettingsError(getErrorMessage(saveError, t("errors.settings.save")));
-    } finally {
-      setTimezoneSaving(false);
-    }
-  }
-
-  function confirmReset() {
-    Alert.alert(t("settings.reset.confirmTitle"), t("settings.reset.confirmMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("settings.reset.confirm"),
-        style: "destructive",
-        onPress: () => {
-          void resetTend();
-        },
-      },
-    ]);
-  }
-
-  async function resetTend() {
-    setResetting(true);
-    setResetMessage(null);
-    setResetError(null);
-
-    try {
-      await api.resetTend();
-      setResetMessage(t("settings.reset.done"));
-    } catch (error) {
-      setResetError(getErrorMessage(error, t("settings.reset.error")));
-    } finally {
-      setResetting(false);
-    }
-  }
-
-  async function signOut() {
-    await api.logout();
-    onSignedOut();
-  }
-
-  if (showAvailability) {
-    return <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />;
-  }
-
-  return (
-    <ScreenScroll>
-      <View style={styles.pageHeader}>
-        <View>
-          <Text style={styles.pageTitle}>{t("settings.account.title")}</Text>
-          <Text style={styles.pageSubtitle}>{t("settings.account.subtitle")}</Text>
-        </View>
-      </View>
-
-      <View style={styles.settingsCard}>
-        <Text style={styles.cardTitle}>{user.displayName}</Text>
-        <Text style={styles.metaText}>{user.email}</Text>
-      </View>
-
-      <View style={styles.settingsCard}>
-        <Text style={styles.cardTitle}>{t("settings.language.title")}</Text>
-        <Text style={styles.metaText}>{t("settings.language.subtitle")}</Text>
-        <LanguageSwitch locale={locale} onLocaleChange={onLocaleChange} />
-      </View>
-
-      <View style={styles.settingsCard}>
-        <Text style={styles.cardTitle}>{t("settings.timezone.title")}</Text>
-        <Text style={styles.metaText}>{t("settings.timezone.subtitle")}</Text>
-        <TimezoneDropdown
-          value={timezone}
-          onChange={(value) => {
-            setTimezone(value);
-            setSettingsMessage(null);
-            setSettingsError(null);
-          }}
-        />
-        {settingsMessage ? <AlertBox message={settingsMessage} tone="info" /> : null}
-        {settingsError ? <AlertBox message={settingsError} tone="error" /> : null}
-        <TouchableOpacity
-          style={[styles.secondaryButton, timezoneSaving ? styles.buttonDisabled : null]}
-          disabled={timezoneSaving}
-          onPress={saveTimezone}
-        >
-          <Text style={styles.secondaryButtonText}>
-            {timezoneSaving ? t("settings.timezone.saving") : t("settings.timezone.save")}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.settingsCard}>
-        <Text style={styles.cardTitle}>{t("settings.notifications.title")}</Text>
-        <Text style={styles.metaText}>{t("settings.notifications.subtitle")}</Text>
-        {statusMessage ? <AlertBox message={statusMessage} tone="info" /> : null}
-        <View
-          accessibilityLabel={t("settings.notifications.choiceLabel")}
-          accessibilityRole="radiogroup"
-          style={styles.notificationOptions}
-        >
-          <NotificationRadioOption
-            label={t("settings.notifications.on")}
-            helper={t("settings.notifications.onHelper")}
-            selected={Boolean(pushToken)}
-            disabled={registering}
-            onPress={() => {
-              if (!pushToken) {
-                void register();
-              }
-            }}
-          />
-          <NotificationRadioOption
-            label={t("settings.notifications.off")}
-            helper={t("settings.notifications.offHelper")}
-            selected={!pushToken}
-            disabled={registering}
-            onPress={() => {
-              if (pushToken) {
-                void disable();
-              }
-            }}
-          />
-        </View>
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={styles.secondaryButton}
-          onPress={() => setShowAvailability(true)}
-        >
-          <CalendarClock size={17} color={colors.primary} />
-          <Text style={styles.secondaryButtonText}>{t("settings.availability.button")}</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.settingsCard}>
-        <Text style={styles.cardTitle}>{t("settings.reset.title")}</Text>
-        <Text style={styles.metaText}>{t("settings.reset.body")}</Text>
-        {resetMessage ? <AlertBox message={resetMessage} tone="info" /> : null}
-        {resetError ? <AlertBox message={resetError} tone="error" /> : null}
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={[
-            styles.deleteItemButton,
-            styles.resetTendButton,
-            resetting ? styles.buttonDisabled : null,
-          ]}
-          disabled={resetting}
-          onPress={confirmReset}
-        >
-          <Text style={styles.deleteItemButtonText}>
-            {resetting ? t("settings.reset.working") : t("settings.reset.button")}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {isDevMode() ? (
-        <>
-          <Field label={t("auth.apiUrl.label")}>
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              value={apiBaseUrl}
-              onChangeText={(value) => {
-                setApiBaseUrl(value);
-                setSaved(false);
-              }}
-              style={styles.input}
-              placeholder={t("auth.apiUrl.placeholder")}
-              placeholderTextColor={colors.textSubtle}
-            />
-          </Field>
-
-          {saved ? <AlertBox message={t("common.settingsSaved")} tone="info" /> : null}
-
-          <PrimaryButton label={t("common.saveSettings")} onPress={saveSettings} />
-        </>
-      ) : null}
-      <TouchableOpacity style={styles.signOutButton} onPress={signOut}>
-        <LogOut size={18} color={colors.textMuted} />
-        <Text style={styles.signOutText}>{t("settings.signOut")}</Text>
-      </TouchableOpacity>
-    </ScreenScroll>
-  );
-}
-
 function AttentionSection({
   title,
   count,
@@ -3062,72 +2787,6 @@ function AttentionSection({
   );
 }
 
-function TimezoneDropdown({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const options = useMemo(() => {
-    if (TIMEZONE_OPTIONS.includes(value as (typeof TIMEZONE_OPTIONS)[number])) {
-      return [...TIMEZONE_OPTIONS];
-    }
-
-    return [value, ...TIMEZONE_OPTIONS];
-  }, [value]);
-
-  return (
-    <View style={styles.dropdownWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.dropdownButton}
-        onPress={() => setOpen((current) => !current)}
-      >
-        <Text style={styles.dropdownButtonText} numberOfLines={1}>
-          {value || t("settings.timezone.placeholder")}
-        </Text>
-        <View style={[styles.dropdownChevron, open ? styles.sectionChevronOpen : null]}>
-          <ChevronDown size={16} color={colors.textMuted} />
-        </View>
-      </Pressable>
-
-      {open ? (
-        <View style={styles.dropdownMenu}>
-          {options.map((option) => {
-            const selected = option === value;
-
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[styles.dropdownOption, selected ? styles.dropdownOptionSelected : null]}
-                onPress={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.dropdownOptionText,
-                    selected ? styles.dropdownOptionTextSelected : null,
-                  ]}
-                >
-                  {option}
-                </Text>
-                {selected ? <Check size={16} color={colors.primary} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function SegmentedControl({
   value,
   options,
@@ -3156,42 +2815,6 @@ function SegmentedControl({
         );
       })}
     </View>
-  );
-}
-
-function NotificationRadioOption({
-  disabled,
-  helper,
-  label,
-  onPress,
-  selected,
-}: {
-  disabled: boolean;
-  helper: string;
-  label: string;
-  onPress: () => void;
-  selected: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
-      disabled={disabled}
-      style={[
-        styles.notificationOption,
-        selected ? styles.notificationOptionSelected : null,
-        disabled ? styles.buttonDisabled : null,
-      ]}
-      onPress={onPress}
-    >
-      <View style={[styles.radioOuter, selected ? styles.radioOuterSelected : null]}>
-        {selected ? <View style={styles.radioInner} /> : null}
-      </View>
-      <View style={styles.activityText}>
-        <Text style={styles.notificationOptionLabel}>{label}</Text>
-        <Text style={styles.metaText}>{helper}</Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -3241,18 +2864,6 @@ function IconButton({
   );
 }
 
-function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }) {
-  return (
-    <View style={[styles.alertBox, tone === "error" ? styles.alertError : styles.alertInfo]}>
-      <Text
-        style={[styles.alertText, tone === "error" ? styles.alertErrorText : styles.alertInfoText]}
-      >
-        {message}
-      </Text>
-    </View>
-  );
-}
-
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.emptyState}>
@@ -3260,52 +2871,6 @@ function EmptyState({ title, body }: { title: string; body: string }) {
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
     </View>
-  );
-}
-
-function ScreenScroll({
-  children,
-  keyboardShouldPersistTaps,
-  onRefresh,
-  refreshing = false,
-}: {
-  children: ReactNode;
-  keyboardShouldPersistTaps?: "always" | "never" | "handled";
-  onRefresh?: () => void;
-  refreshing?: boolean;
-}) {
-  return (
-    <KeyboardAwareScreen>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
-        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-        keyboardDismissMode="on-drag"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
-            />
-          ) : undefined
-        }
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAwareScreen>
-  );
-}
-
-function KeyboardAwareScreen({ children }: { children: ReactNode }) {
-  return (
-    <KeyboardAvoidingView
-      behavior={keyboardAvoidingBehavior(Platform.OS)}
-      style={styles.keyboardAwareScreen}
-    >
-      {children}
-    </KeyboardAvoidingView>
   );
 }
 
@@ -3334,15 +2899,8 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     flex: 1,
   },
-  keyboardAwareScreen: {
-    flex: 1,
-  },
   keyboardAwareScrollContent: {
     paddingBottom: spacing.xxxl * 2,
-  },
-  screenContent: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
   },
   bootScreen: {
     alignItems: "center",
@@ -3592,58 +3150,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md,
   },
-  dropdownWrap: {
-    marginTop: spacing.md,
-  },
-  dropdownButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownButtonText: {
-    color: colors.text,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
-  dropdownChevron: {
-    marginLeft: spacing.sm,
-  },
-  dropdownMenu: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    marginTop: spacing.sm,
-    overflow: "hidden",
-  },
-  dropdownOption: {
-    alignItems: "center",
-    borderBottomColor: colors.borderSubtle,
-    borderBottomWidth: 1,
-    flexDirection: "row",
-    gap: spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-  },
-  dropdownOptionSelected: {
-    backgroundColor: colors.primaryMuted,
-  },
-  dropdownOptionText: {
-    color: colors.textMuted,
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 14,
-  },
-  dropdownOptionTextSelected: {
-    color: colors.primary,
-    fontFamily: fonts.bodySemibold,
-  },
   segmented: {
     backgroundColor: colors.muted,
     borderRadius: radius.md,
@@ -3708,10 +3214,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: spacing.sm,
   },
-  resetTendButton: {
-    marginTop: spacing.md,
-    minHeight: 44,
-  },
   deleteItemButton: {
     alignItems: "center",
     alignSelf: "flex-start",
@@ -3738,29 +3240,6 @@ const styles = StyleSheet.create({
     height: 42,
     justifyContent: "center",
     width: 42,
-  },
-  alertBox: {
-    borderRadius: radius.md,
-    marginBottom: spacing.lg,
-    marginTop: spacing.md,
-    padding: spacing.md,
-  },
-  alertError: {
-    backgroundColor: colors.errorBg,
-  },
-  alertInfo: {
-    backgroundColor: colors.primaryMuted,
-  },
-  alertText: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  alertErrorText: {
-    color: colors.error,
-  },
-  alertInfoText: {
-    color: colors.primary,
   },
   emptyState: {
     alignItems: "flex-start",
@@ -3873,49 +3352,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     padding: spacing.lg,
   },
-  notificationOptions: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  notificationOption: {
-    alignItems: "center",
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: spacing.md,
-    minHeight: 58,
-    padding: spacing.md,
-  },
-  notificationOptionSelected: {
-    backgroundColor: colors.primaryMuted,
-    borderColor: colors.primary,
-  },
-  notificationOptionLabel: {
-    color: colors.text,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  radioOuter: {
-    alignItems: "center",
-    borderColor: colors.textMuted,
-    borderRadius: radius.round,
-    borderWidth: 1.5,
-    height: 20,
-    justifyContent: "center",
-    width: 20,
-  },
-  radioOuterSelected: {
-    borderColor: colors.primary,
-  },
-  radioInner: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.round,
-    height: 10,
-    width: 10,
-  },
   checkInStack: {
     gap: spacing.lg,
   },
@@ -4009,19 +3445,6 @@ const styles = StyleSheet.create({
   attentionStatsRow: {
     gap: spacing.sm,
     marginTop: spacing.md,
-  },
-  signOutButton: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-    justifyContent: "center",
-    marginTop: spacing.xl,
-    minHeight: 48,
-  },
-  signOutText: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodySemibold,
-    fontSize: 15,
   },
   authScreen: {
     backgroundColor: colors.bg,

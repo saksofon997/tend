@@ -60,6 +60,7 @@ export async function deleteRegisteredPushToken(
 
 export function usePushNotifications(api: TendApi) {
   const [pushToken, setPushToken] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
 
@@ -74,12 +75,14 @@ export function usePushNotifications(api: TendApi) {
         await disablePushNotifications().catch(() => null);
         if (mounted) {
           setPushToken(null);
+          setLoaded(true);
         }
         return;
       }
 
       if (mounted) {
         setPushToken(storedToken);
+        setLoaded(true);
       }
       if (storedToken) {
         await api.savePushSubscription(storedToken, currentPushPlatform()).catch(() => null);
@@ -133,8 +136,12 @@ export function usePushNotifications(api: TendApi) {
     }
   }, [api, pushToken]);
 
+  const clearStatusMessage = useCallback(() => setStatusMessage(null), []);
+
   return {
+    clearStatusMessage,
     disable,
+    loaded,
     pushToken,
     register,
     registering,

@@ -697,6 +697,7 @@ The greeting subtitle names one thing to start with: the first surfaced reminder
 | `LifeAreaTile` | `tend/life-area-tile.tsx` | Life area icon, tinted by status |
 | `BottomNav` | `layout/bottom-nav.tsx` | Phone navigation with Add in the middle, same order as the app |
 | `LanguageSettingsSection`, `AccountSettingsSection` | `tend/` | Language and sign out on Settings, where phones have no user menu |
+| `SettingsGroup`, `SettingsRow` | mobile only: `src/components/settings-menu.tsx` | Titled group of rows. A row takes an icon, label, current value and optional feedback; long or enlarged values wrap under the label |
 
 ---
 

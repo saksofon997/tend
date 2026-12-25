@@ -22,6 +22,27 @@ describe("weekly support", () => {
     expect(copy.body.toLowerCase()).not.toContain("overdue");
   });
 
+  it("translates every weekly variant to Serbian", () => {
+    expect(weeklySupportCopy(0, "sr")).toEqual({
+      title: "I mirna nedelja je nedelja",
+      body: "Ništa nije tražilo pažnju, i to je u redu. Jedan tihi tend je dovoljan kad imaš prostora.",
+    });
+    expect(weeklySupportCopy(2, "sr")).toEqual({
+      title: "Briga je našla nekoliko trenutaka",
+      body: "Nešto je ove nedelje dobilo tvoju pažnju. To je sasvim dovoljno. Tend će ostalo držati laganim.",
+    });
+    expect(weeklySupportCopy(4, "sr")).toEqual({
+      title: "Nekoliko stvari je ponovo dobilo tvoju pažnju",
+      body: "Briga se ove nedelje pojavila više puta. Zadrži ritam koji ti prija.",
+    });
+  });
+
+  it("uses English weekly copy when no language is given", () => {
+    for (const count of [0, 2, 4]) {
+      expect(weeklySupportCopy(count)).toEqual(weeklySupportCopy(count, "en"));
+    }
+  });
+
   it("looks back seven days when counting tends", () => {
     const now = new Date("2026-08-17T15:00:00.000Z");
     expect(weeklySupportLookbackStart(now).toISOString()).toBe("2026-08-10T15:00:00.000Z");

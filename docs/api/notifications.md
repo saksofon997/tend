@@ -80,4 +80,5 @@ Run the server-side reminder notification job. Production scheduling is handled 
 - Notifications defer to the user's next availability window when one is configured.
 - At most one push is sent during each availability-window occurrence (for example a 17:00–19:00 window). Later job runs in that same window are skipped, including a different item.
 - When no availability window is configured, repeats on the same device are throttled for 23 hours regardless of item.
+- Reminder and weekly note text exists in English and Serbian (`en`, `sr`); an unknown or missing language falls back to English. The language choice is stored only on the device today, so the scheduled job currently sends English. Saving that choice on the server needs product approval.
 - Re-saving the same device token does not clear notification history.

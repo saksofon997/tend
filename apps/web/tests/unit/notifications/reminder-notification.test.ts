@@ -4,7 +4,7 @@ import {
   latestNotificationAt,
   shouldSendReminderNotification,
 } from "@/lib/notifications/reminder-notification";
-import type { RemindersApiResponse } from "@/lib/reminders/serialize";
+import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
 
 function remindersResponse(overrides: Partial<RemindersApiResponse> = {}): RemindersApiResponse {
   return {
@@ -299,6 +299,83 @@ describe("buildTendNotificationRequest", () => {
 
   it("returns null when nothing can surface now or later", () => {
     expect(buildTendNotificationRequest(remindersResponse())).toBeNull();
+  });
+});
+
+describe("buildTendNotificationRequest in Serbian", () => {
+  const nextWindowAt = "2026-06-17T16:00:00.000Z";
+  const must = {
+    itemId: "must-1",
+    name: "Lekovi",
+    type: "must",
+    status: "getting_stale",
+    daysSinceLastTended: 2,
+    sharedWith: null,
+    emphasis: "strong",
+    visibility: "now",
+    copy: "",
+  } satisfies ReminderResponse;
+  const want = {
+    ...must,
+    itemId: "want-1",
+    name: "Posteljina",
+    type: "want",
+    status: "needs_attention",
+    emphasis: "normal",
+  } satisfies ReminderResponse;
+
+  const mustText = {
+    title: "Lekovi bi moglo da se odradi",
+    body: "Označeno je kao „Mora”, pa Tend to drži vidljivim.",
+    itemId: "must-1",
+  };
+  const wantText = {
+    title: "Posteljina bi moglo da se odradi",
+    body: "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
+    itemId: "want-1",
+  };
+
+  for (const { reminder, text } of [
+    { reminder: must, text: mustText },
+    { reminder: want, text: wantText },
+  ]) {
+    it(`translates an immediate ${reminder.type}`, () => {
+      expect(
+        buildTendNotificationRequest(
+          remindersResponse({ surfaceNow: [reminder], inAvailabilityWindow: true }),
+          "sr",
+        ),
+      ).toEqual({ ...text, triggerAt: null });
+    });
+
+    it(`translates a ${reminder.type} deferred from outside a window`, () => {
+      expect(
+        buildTendNotificationRequest(
+          remindersResponse({ reminders: [reminder], nextWindowAt }),
+          "sr",
+        ),
+      ).toEqual({ ...text, triggerAt: new Date(nextWindowAt) });
+    });
+
+    it(`translates a ${reminder.type} deferred from inside a window`, () => {
+      expect(
+        buildTendNotificationRequest(
+          remindersResponse({ reminders: [reminder], nextWindowAt, inAvailabilityWindow: true }),
+          "sr",
+        ),
+      ).toEqual({ ...text, triggerAt: new Date(nextWindowAt) });
+    });
+  }
+
+  it("keeps dollar signs in item names literal", () => {
+    const request = buildTendNotificationRequest(
+      remindersResponse({
+        surfaceNow: [{ ...must, name: "Save $$ & $&" }],
+        inAvailabilityWindow: true,
+      }),
+    );
+
+    expect(request?.title).toBe("Save $$ & $& could use tending");
   });
 });
 

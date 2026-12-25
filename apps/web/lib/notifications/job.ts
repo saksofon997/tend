@@ -1,4 +1,6 @@
 import { toDomainAvailabilityWindow } from "@/lib/availability/serialize";
+import type { Locale } from "@/lib/i18n/dictionaries";
+import { localeOrEnglish } from "@/lib/i18n/translate";
 import { getReminderResponseForUser } from "@/lib/reminders/user-reminders";
 import type { Database, PushSubscriptionRow, RecentEventWithItem } from "@tend/db";
 import {
@@ -72,6 +74,8 @@ export async function runNotificationJob(
     now?: Date;
     sendPush?: SendPushNotification;
     logger?: NotificationJobLogger;
+    /** The language choice lives only on the device today, so without this every push is English. */
+    localeForSubscription?: (subscription: PushSubscriptionRow) => string | null | undefined;
   } = {},
 ): Promise<NotificationJobResult> {
   const logger = options.logger ?? console;
@@ -115,6 +119,7 @@ export async function runNotificationJob(
 
   for (const subscription of subscriptions) {
     result.checked += 1;
+    const locale = localeOrEnglish(options.localeForSubscription?.(subscription));
 
     const weeklyRequest = await buildWeeklySupportRequestIfDue(
       database,
@@ -122,10 +127,17 @@ export async function runNotificationJob(
       now,
       settingsByUserId,
       weeklyEventsByUserId,
+      locale,
     );
     const request =
       weeklyRequest ??
-      (await reminderRequestForSubscription(database, subscription.userId, now, remindersByUserId));
+      (await reminderRequestForSubscription(
+        database,
+        subscription.userId,
+        now,
+        remindersByUserId,
+        locale,
+      ));
 
     if (!request) {
       result.skipped += 1;
@@ -192,6 +204,7 @@ async function reminderRequestForSubscription(
   userId: string,
   now: Date,
   remindersByUserId: Map<string, Awaited<ReturnType<typeof getReminderResponseForUser>>>,
+  locale: Locale,
 ): Promise<TendNotificationRequest | null> {
   let reminders = remindersByUserId.get(userId);
   if (!reminders) {
@@ -199,7 +212,7 @@ async function reminderRequestForSubscription(
     remindersByUserId.set(userId, reminders);
   }
 
-  return buildTendNotificationRequest(reminders);
+  return buildTendNotificationRequest(reminders, locale);
 }
 
 async function throttleContextForSubscription(
@@ -243,6 +256,7 @@ async function buildWeeklySupportRequestIfDue(
   now: Date,
   settingsByUserId: Map<string, Awaited<ReturnType<typeof getUserSettings>>>,
   weeklyEventsByUserId: Map<string, RecentEventWithItem[]>,
+  locale: Locale,
 ): Promise<TendNotificationRequest | null> {
   let settings = settingsByUserId.get(subscription.userId);
   if (settings === undefined) {
@@ -272,7 +286,7 @@ async function buildWeeklySupportRequestIfDue(
     weeklyEventsByUserId.set(subscription.userId, events);
   }
 
-  const copy = weeklySupportCopy(events.length);
+  const copy = weeklySupportCopy(events.length, locale);
   return {
     title: copy.title,
     body: copy.body,

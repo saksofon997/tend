@@ -248,6 +248,84 @@ describe("notification job", () => {
     );
   });
 
+  describe("notification language", () => {
+    const now = new Date("2026-06-24T12:00:00.000Z");
+
+    async function pushedText(
+      localeForSubscription?: (row: PushSubscriptionRow) => string | null | undefined,
+    ) {
+      const pushed: Record<string, { title: string; body: string }> = {};
+      await runNotificationJob({} as never, {
+        now,
+        logger: createLogger().logger,
+        localeForSubscription,
+        sendPush: async (row, { title, body }) => {
+          pushed[row.id] = { title, body };
+          return { ok: true, invalidToken: false, error: null };
+        },
+      });
+      return pushed;
+    }
+
+    for (const { count, title } of [
+      { count: 0, title: "I mirna nedelja je nedelja" },
+      { count: 2, title: "Briga je našla nekoliko trenutaka" },
+      { count: 4, title: "Nekoliko stvari je ponovo dobilo tvoju pažnju" },
+    ]) {
+      it(`sends the Serbian weekly note after ${count} tends`, async () => {
+        listPushSubscriptions.mockImplementation(() =>
+          Promise.resolve([subscription({ lastWeeklySupportAt: null })]),
+        );
+        listRecentEventsForUser.mockImplementation(() =>
+          Promise.resolve(Array.from({ length: count }) as never),
+        );
+
+        expect((await pushedText(() => "sr"))["sub-1"]?.title).toBe(title);
+      });
+    }
+
+    it("sends reminders in each device's language and falls back to English", async () => {
+      listPushSubscriptions.mockImplementation(() =>
+        Promise.resolve(["sr", "en", "de", "missing"].map((id) => subscription({ id }))),
+      );
+      getReminderResponseForUser.mockImplementation(() =>
+        Promise.resolve({
+          reminders: [],
+          surfaceNow: [
+            {
+              itemId: "want-1",
+              name: "Posteljina",
+              type: "want",
+              status: "needs_attention",
+              daysSinceLastTended: 14,
+              sharedWith: null,
+              emphasis: "normal",
+              visibility: "now",
+              copy: "",
+            },
+          ],
+          nextWindowAt: null,
+          inAvailabilityWindow: true,
+        }),
+      );
+      const english = {
+        title: "Posteljina could use tending",
+        body: "Past its usual rhythm. Take a look when there is room.",
+      };
+
+      expect(await pushedText((row) => (row.id === "missing" ? null : row.id))).toEqual({
+        sr: {
+          title: "Posteljina bi moglo da se odradi",
+          body: "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
+        },
+        en: english,
+        de: english,
+        missing: english,
+      });
+      expect((await pushedText()).sr).toEqual(english);
+    });
+  });
+
   it("sends at most one reminder during an availability window even when the job runs again", async () => {
     const { logger, messages } = createLogger();
     const now = new Date("2026-06-15T18:30:00.000Z");

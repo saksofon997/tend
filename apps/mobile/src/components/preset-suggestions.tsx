@@ -2,7 +2,7 @@ import { LIFE_AREA_ORDER } from "@/constants";
 import { colors, fonts, radius, spacing } from "@/theme";
 import { Chip } from "@components/chip";
 import { lifeAreaIcon } from "@components/life-area-icon";
-import { lifeAreaLabel, t } from "@i18n";
+import { lifeAreaLabel, presetLabel, t } from "@i18n";
 import { PRESETS_BY_AREA } from "@tend/domain";
 import type { LifeArea, TendPreset } from "@tend/domain";
 import { useState } from "react";
@@ -42,7 +42,7 @@ export function PresetSuggestions({ onSelect, selectedPresetName }: PresetSugges
         {presets.map((preset) => (
           <Chip
             key={preset.name}
-            label={preset.name}
+            label={presetLabel(preset.name)}
             selected={selectedPresetName === preset.name}
             onPress={() => onSelect(preset)}
           />

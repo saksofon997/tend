@@ -24,9 +24,10 @@ export const deviceState = {
   isDevice: true,
 };
 
-export const windowDimensions = { fontScale: 1, height: 800, scale: 2, width: 411 };
-
 export const hardwareBackHandlers = new Set<() => boolean>();
+
+export const windowState = { width: 360, height: 640, fontScale: 1 };
+export const focusEvents: Array<[unknown, string]> = [];
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
@@ -45,6 +46,7 @@ mock.module("react-native", () => ({
   AccessibilityInfo: {
     addEventListener: () => ({ remove: () => undefined }),
     isReduceMotionEnabled: async () => false,
+    sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
   },
   ActivityIndicator: "ActivityIndicator",
   Alert: { alert: () => undefined },
@@ -59,6 +61,7 @@ mock.module("react-native", () => ({
     },
     View: "Animated.View",
     add: () => 0,
+    multiply: () => 0,
     loop: () => animation,
     parallel: () => animation,
     sequence: () => animation,
@@ -70,7 +73,15 @@ mock.module("react-native", () => ({
       return { remove: () => hardwareBackHandlers.delete(handler) };
     },
   },
-  Easing: { cubic: undefined, in: () => undefined, out: () => undefined, quad: undefined },
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  Keyboard: { addListener: () => ({ remove: () => undefined }), dismiss: () => undefined },
+  Easing: {
+    bezier: () => undefined,
+    cubic: undefined,
+    in: () => undefined,
+    out: () => undefined,
+    quad: undefined,
+  },
   Image: "Image",
   KeyboardAvoidingView: "KeyboardAvoidingView",
   Linking: {},
@@ -89,7 +100,8 @@ mock.module("react-native", () => ({
   TextInput: "TextInput",
   TouchableOpacity: "TouchableOpacity",
   View: "View",
-  useWindowDimensions: () => windowDimensions,
+  useWindowDimensions: () => windowState,
+  FlatList: "FlatList",
 }));
 
 mock.module("lucide-react-native", () => ({
@@ -133,6 +145,15 @@ mock.module("lucide-react-native", () => ({
   TreePine: "TreePine",
   Users: "Users",
   Wallet: "Wallet",
+  EllipsisVertical: "EllipsisVertical",
+  X: "X",
+  RefreshCw: "RefreshCw",
+  Share2: "Share2",
+  Undo2: "Undo2",
+  Bell: "Bell",
+  Clock: "Clock",
+  Leaf: "Leaf",
+  Search: "Search",
 }));
 
 mock.module("expo-font", () => ({ useFonts: () => [true] }));

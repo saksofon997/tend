@@ -41,6 +41,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.primary,
     fontFamily: fonts.bodyMedium,
+    flexShrink: 1,
     fontSize: 14,
   },
 });

@@ -51,7 +51,7 @@ describe("bottom tabs during an availability save", () => {
     const api = {
       baseUrl: "https://tend.test",
       listItems: async () => ({ items: [] }),
-      listReminders: async () => ({ reminders: [] }),
+      listReminders: async () => ({ reminders: [], surfaceNow: [] }),
       getSettings: async () => ({ settings: { timezone: "UTC" } }),
       listAvailability: async () => ({
         windows: [
@@ -77,6 +77,12 @@ describe("bottom tabs during an availability save", () => {
     });
     await tap("Settings");
     await tap("Set availability");
+    const friday = app.root.findAll(
+      (node) =>
+        (node.type as unknown) === "TouchableOpacity" &&
+        String(node.props.accessibilityLabel).startsWith("Friday, "),
+    )[0];
+    await act(async () => friday?.props.onPress());
     await tap("Add window, Friday");
     await tap("Save availability");
 

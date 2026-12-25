@@ -1,12 +1,7 @@
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
+import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import type { Locale } from "@/lib/i18n/dictionaries";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-const DATE_LOCALES: Record<Locale, string> = {
-  en: "en-US",
-  sr: "sr-Latn-RS",
-};
+import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 
 export interface ActivityWeekGroup {
   key: string;
@@ -14,70 +9,48 @@ export interface ActivityWeekGroup {
   entries: ActivityEntryResponse[];
 }
 
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function startOfWeek(date: Date): Date {
-  const day = startOfDay(date);
-  day.setDate(day.getDate() - day.getDay());
-  return day;
-}
-
-function toDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-function sameCalendarDay(a: Date, b: Date): boolean {
-  return toDateKey(a) === toDateKey(b);
-}
-
-function formatWeekStart(date: Date, locale: Locale): string {
-  return date.toLocaleDateString(DATE_LOCALES[locale], {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export function formatActivityWeekLabel(
   weekStart: Date,
   now = new Date(),
   locale: Locale = "en",
+  timeZone?: string,
 ): string {
-  const currentWeekStart = startOfWeek(now);
-  const previousWeekStart = new Date(currentWeekStart.getTime() - 7 * MS_PER_DAY);
+  return weekLabel(
+    calendarDateString(weekStart, timeZone),
+    calendarDateString(now, timeZone),
+    locale,
+  );
+}
 
-  if (sameCalendarDay(weekStart, currentWeekStart)) {
+function weekLabel(weekStart: string, today: string, locale: Locale): string {
+  const currentWeekStart = calendarWeekStart(today);
+
+  if (weekStart === currentWeekStart) {
     return locale === "sr" ? "Ove nedelje" : "This week";
   }
 
-  if (sameCalendarDay(weekStart, previousWeekStart)) {
+  if (weekStart === shiftCalendarDate(currentWeekStart, -7)) {
     return locale === "sr" ? "Prošle nedelje" : "Last week";
   }
 
-  return locale === "sr"
-    ? `Nedelja od ${formatWeekStart(weekStart, locale)}`
-    : `Week of ${formatWeekStart(weekStart, locale)}`;
+  const date = formatDatePickerLabel(weekStart, locale);
+  return locale === "sr" ? `Nedelja od ${date}` : `Week of ${date}`;
 }
 
 export function groupActivityEntriesByWeek(
   entries: ActivityEntryResponse[],
   now = new Date(),
   locale: Locale = "en",
+  timeZone?: string,
 ): ActivityWeekGroup[] {
+  const today = calendarDateString(now, timeZone);
   const groups = new Map<string, ActivityWeekGroup>();
   const sortedEntries = [...entries].sort(
     (a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime(),
   );
 
   for (const entry of sortedEntries) {
-    const weekStart = startOfWeek(new Date(entry.tendedAt));
-    const key = toDateKey(weekStart);
+    const key = calendarWeekStart(calendarDateString(new Date(entry.tendedAt), timeZone));
     const existing = groups.get(key);
 
     if (existing) {
@@ -87,7 +60,7 @@ export function groupActivityEntriesByWeek(
 
     groups.set(key, {
       key,
-      label: formatActivityWeekLabel(weekStart, now, locale),
+      label: weekLabel(key, today, locale),
       entries: [entry],
     });
   }

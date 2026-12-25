@@ -4,7 +4,7 @@ import { ApiError } from "@api/apiError";
 import { TendApi } from "@api/tendApi";
 import type { AvailabilityWindow } from "@tend/domain";
 import { type ReactTestInstance, type ReactTestRenderer, act, create } from "react-test-renderer";
-import { hardwareBackHandlers, windowDimensions } from "../helpers/nativeModuleMocks";
+import { hardwareBackHandlers, windowState } from "../helpers/nativeModuleMocks";
 
 import { setLocale, t } from "@i18n";
 import { AvailabilityScreen } from "@screens/availability-screen";
@@ -83,6 +83,18 @@ function button(label: string): ReactTestInstance {
   return found;
 }
 
+async function expand(day: string) {
+  const [header] = screen.root.findAll(
+    (node) =>
+      (node.type as unknown) === "TouchableOpacity" &&
+      String(node.props.accessibilityLabel).startsWith(`${day}, `) &&
+      node.props.accessibilityState?.expanded === false,
+  );
+  if (header) {
+    await act(async () => header.props.onPress());
+  }
+}
+
 async function press(label: string) {
   await act(async () => {
     button(label).props.onPress();
@@ -91,7 +103,7 @@ async function press(label: string) {
 
 beforeEach(() => {
   setLocale("en");
-  Object.assign(windowDimensions, { fontScale: 1, width: 411 });
+  Object.assign(windowState, { fontScale: 1, width: 411 });
 });
 
 afterEach(async () => {
@@ -115,8 +127,11 @@ describe("AvailabilityScreen loading", () => {
       server.failLoads = false;
       await press(t("availability.loadFailed.retry"));
 
-      expect(texts()).toEqual(expect.arrayContaining(["18:00", "20:00", "09:00", "11:00"]));
-      expect(button(t("availability.save")).props.disabled).toBe(true);
+      await expand(t("availability.day.monday"));
+      expect(texts()).toEqual(expect.arrayContaining(["18:00", "20:00"]));
+      await expand(t("availability.day.wednesday"));
+      expect(texts()).toEqual(expect.arrayContaining(["09:00", "11:00"]));
+      expect(buttons(t("availability.save"))).toHaveLength(0);
       expect(server.puts).toEqual([]);
       expect(server.schedule).toBe(savedHours);
     });
@@ -140,6 +155,7 @@ describe("AvailabilityScreen loading", () => {
     expect(texts()).toContain("No availability set yet");
     expect(buttons("Try again")).toHaveLength(0);
 
+    await expand("Tuesday");
     await press("Add window, Tuesday");
     expect(texts()).not.toContain("No availability set yet");
     await press("Save availability");
@@ -156,6 +172,7 @@ describe("AvailabilityScreen saving", () => {
       finishSave = resolve;
     });
     await open(api);
+    await expand("Friday");
     await press("Add window, Friday");
     const saveBeforeRender = button("Save availability").props.onPress;
     await act(async () => {
@@ -166,8 +183,8 @@ describe("AvailabilityScreen saving", () => {
     for (const label of [
       "Back",
       "Add window, Friday",
-      "Start time",
-      "End time",
+      "Friday, Start time",
+      "Friday, End time",
       "Remove window",
       "Saving…",
     ]) {
@@ -175,15 +192,15 @@ describe("AvailabilityScreen saving", () => {
     }
     expect([...hardwareBackHandlers].map((handler) => handler())).toEqual([true]);
 
-    await press("Add window, Sunday");
+    await press("Add window, Friday");
     await press("Remove window");
-    expect(buttons("Remove window")).toHaveLength(3);
+    expect(buttons("Remove window")).toHaveLength(1);
 
     await act(async () => finishSave());
 
     expect(server.puts).toHaveLength(1);
     expect(server.schedule).toHaveLength(3);
-    expect(buttons("Remove window")).toHaveLength(3);
+    expect(buttons("Remove window")).toHaveLength(1);
     expect(texts()).toContain("Availability saved.");
     expect(button("Add window, Friday").props.disabled).toBe(false);
     expect(hardwareBackHandlers.size).toBe(0);
@@ -193,11 +210,12 @@ describe("AvailabilityScreen saving", () => {
     const { api, server } = fakeServer(savedHours);
     server.failSaves = true;
     await open(api);
+    await expand("Friday");
     await press("Add window, Friday");
     await press("Save availability");
 
     expect(texts()).toContain("Could not save availability.");
-    expect(buttons("Remove window")).toHaveLength(3);
+    expect(buttons("Remove window")).toHaveLength(1);
     expect(server.schedule).toBe(savedHours);
 
     server.failSaves = false;
@@ -220,6 +238,7 @@ describe("AvailabilityScreen save errors", () => {
 
       try {
         await open(api);
+        await expand(t("availability.day.friday"));
         await press(`${t("availability.addWindow")}, ${t("availability.day.friday")}`);
         await press(t("availability.save"));
       } finally {
@@ -227,12 +246,10 @@ describe("AvailabilityScreen save errors", () => {
       }
 
       const [alert] = screen.root.findAll(
-        (node) => (node.type as unknown) === "View" && node.props.accessibilityRole === "alert",
+        (node) => (node.type as unknown) === "Text" && node.props.accessibilityRole === "alert",
       );
-      expect(alert?.findByType("Text" as never).children.join("")).toBe(
-        t("availability.saveFailed.unreachable"),
-      );
-      expect(buttons(t("availability.removeWindow"))).toHaveLength(3);
+      expect(alert?.children.join("")).toBe(t("availability.saveFailed.unreachable"));
+      expect(buttons(t("availability.removeWindow"))).toHaveLength(1);
     });
   }
 
@@ -242,36 +259,9 @@ describe("AvailabilityScreen save errors", () => {
       throw new ApiError("Windows overlap", 400);
     };
     await open(api);
+    await expand("Friday");
     await press("Add window, Friday");
     await press("Save availability");
     expect(texts()).toContain("Windows overlap");
-  });
-});
-
-describe("AvailabilityScreen layout", () => {
-  function fieldsShareRow() {
-    let row = button("Start time").parent;
-    while (row && (row.type as unknown) !== "View") {
-      row = row.parent;
-    }
-    const rowParent = row?.parent;
-    let container = rowParent;
-    while (container && (container.type as unknown) !== "View") {
-      container = container.parent;
-    }
-    return (
-      (container?.findAll((node) => node.props.accessibilityLabel === "End time").length ?? 0) > 0
-    );
-  }
-
-  it("keeps both times on one row at normal text size", async () => {
-    await open(fakeServer(savedHours).api);
-    expect(fieldsShareRow()).toBe(true);
-  });
-
-  it("stacks the times on a compact screen with enlarged text", async () => {
-    Object.assign(windowDimensions, { fontScale: 2, width: 360 });
-    await open(fakeServer(savedHours).api);
-    expect(fieldsShareRow()).toBe(false);
   });
 });

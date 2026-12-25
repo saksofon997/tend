@@ -223,6 +223,32 @@ function BootLoader() {
   );
 }
 
+function SessionRetryScreen({
+  onRetry,
+  onSignIn,
+}: {
+  onRetry: () => void;
+  onSignIn: () => void;
+}) {
+  return (
+    <SafeAreaView style={styles.bootScreen}>
+      <Image
+        accessibilityLabel={t("app.logo")}
+        resizeMode="contain"
+        source={require("./assets/tend-logo.png")}
+        style={styles.bootLogo}
+      />
+      <View style={styles.bootRecovery}>
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.bootMessage}>
+          {t("app.session.unavailable")}
+        </Text>
+        <PrimaryButton label={t("app.session.retry")} onPress={onRetry} />
+        <SecondaryButton label={t("app.session.signIn")} onPress={onSignIn} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
 function AppBootstrap() {
   const [api, setApi] = useState<TendApi | null>(null);
   const [user, setUser] = useState<UserResponse | null>(null);
@@ -231,6 +257,7 @@ function AppBootstrap() {
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [checkingSession, setCheckingSession] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [locale, setLocaleState] = useState<Locale>(getLocale());
   const [fontsLoaded, fontError] = useFonts(tendFonts);
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
@@ -242,6 +269,10 @@ function AppBootstrap() {
   }, []);
 
   useEffect(() => {
+    if (!booting) {
+      return;
+    }
+
     let mounted = true;
 
     async function boot() {
@@ -263,8 +294,10 @@ function AppBootstrap() {
 
         if (client.hasSession) {
           setCheckingSession(true);
-          const restoredUser = await restoreSession(client);
+          const session = await restoreSession(client);
+          const restoredUser = session.status === "signedIn" ? session.user : null;
           if (mounted) {
+            setSessionUnavailable(session.status === "unavailable");
             setUser(restoredUser);
             if (restoredUser) {
               void syncDefaultTimezone(client);
@@ -273,25 +306,23 @@ function AppBootstrap() {
                 setNeedsOnboarding(!status.completed);
               }
             }
-            if (mounted) {
-              setCheckingSession(false);
-            }
           }
         }
       } catch {
         // Boot errors surface on the sign-in screen after startup.
       } finally {
         if (mounted) {
+          setCheckingSession(false);
           setBooting(false);
         }
       }
     }
 
-    boot();
+    void boot();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [booting]);
 
   useEffect(() => {
     function applyResetUrl(url: string | null) {
@@ -318,6 +349,7 @@ function AppBootstrap() {
 
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
+    setSessionUnavailable(false);
     setUser(signedInUser);
     if (api) {
       void syncDefaultTimezone(api);
@@ -400,6 +432,15 @@ function AppBootstrap() {
             setResetToken(null);
             setAuthMode("signIn");
           }}
+        />
+      );
+    }
+
+    if (sessionUnavailable) {
+      return (
+        <SessionRetryScreen
+          onRetry={() => setBooting(true)}
+          onSignIn={() => setAuthMode("signIn")}
         />
       );
     }
@@ -3350,6 +3391,19 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.xxl,
     justifyContent: "center",
+  },
+  bootRecovery: {
+    alignSelf: "center",
+    gap: spacing.lg,
+    maxWidth: 360,
+    paddingHorizontal: spacing.lg,
+    width: "100%",
+  },
+  bootMessage: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    textAlign: "center",
   },
   bootLogo: {
     height: 44,

@@ -2,6 +2,10 @@ import type { en } from "@/i18n/en";
 
 export const sr = {
   "app.logo": "Tend",
+  "app.session.unavailable":
+    "Trenutno ne možemo da dođemo do Tend-a. Prijava na ovom uređaju je i dalje sačuvana.",
+  "app.session.retry": "Pokušaj ponovo",
+  "app.session.signIn": "Prijavi se ponovo",
   "auth.apiUrl.label": "API URL",
   "auth.apiUrl.placeholder": "http://192.168.1.64:3000",
   "auth.backToWelcome": "Nazad na dobrodošlicu",

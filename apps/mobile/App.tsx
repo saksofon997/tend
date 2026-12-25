@@ -1740,13 +1740,14 @@ function PromoPager({
 }
 
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
   const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
   const {
     error,
+    filteredItems,
     groups,
     items,
     lifeAreaFilter,
@@ -1762,6 +1763,10 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     [groups.needsAttention.length, groups.gettingStale.length],
   );
 
+  const highlight = useMemo(
+    () => pickHighlight(surfaceNow, filteredItems),
+    [surfaceNow, filteredItems],
+  );
   const allFresh =
     groups.lookingGood.length > 0 &&
     groups.needsAttention.length === 0 &&
@@ -1775,7 +1780,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const fetchReminders = useCallback(async () => {
     try {
       const reminders = await api.listReminders();
-      setHighlight(pickHighlight(reminders.surfaceNow));
+      setSurfaceNow(reminders.surfaceNow);
     } catch {
       // Home still has the item list if reminder surfacing is temporarily unavailable.
     }

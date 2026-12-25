@@ -69,6 +69,7 @@ export function useHomeItems(api: TendApi) {
 
   return {
     error,
+    filteredItems,
     groups,
     items,
     lifeAreaFilter,

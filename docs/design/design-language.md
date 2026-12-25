@@ -215,6 +215,8 @@ Subtle and functional. No bounce, no confetti.
 | Section expand | 200ms | `--tend-ease` |
 | Compact header fold | 200ms | `--tend-ease` |
 | Swipe to tend | 240ms out, 180ms close | `--tend-ease`; follows the finger while dragging |
+| Row returning or changing group (app) | 180ms open | `--tend-ease` |
+| Undo message (app) | 240ms in, 180ms out | `--tend-ease`; rises 12px above navigation |
 
 Honor `prefers-reduced-motion: reduce` — tokens zero out durations.
 

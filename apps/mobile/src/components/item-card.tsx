@@ -6,17 +6,19 @@ import { SwipeToTend } from "@components/swipe-to-tend";
 import { t } from "@i18n";
 import { formatRelativeFromDays, formatRelativeShort } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
+import type { TendAction } from "@utils/swipeMotion";
 import { Clock3, Repeat } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface ItemCardProps {
   item: ItemResponse;
+  arriving: boolean;
+  reducedMotion: boolean;
   onOpen: () => void;
-  /** Resolves to whether it saved. */
-  onTend: () => Promise<boolean>;
+  onTend: TendAction;
 }
 
-export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
+export function ItemCard({ item, arriving, reducedMotion, onOpen, onTend }: ItemCardProps) {
   const mustAttention = item.type === "must" && item.status === "needs_attention";
   const spoken = [
     item.name,
@@ -27,37 +29,41 @@ export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
   ].join(". ");
 
   return (
-    <SwipeToTend onTend={onTend}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={spoken}
-        accessibilityHint={t("items.detail.openHint")}
-        accessibilityActions={[{ name: "tend", label: t("items.markTended") }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === "tend") {
-            void onTend();
-          }
-        }}
-        onPress={onOpen}
-        style={[styles.card, mustAttention ? styles.mustAttention : null]}
-      >
-        <LifeAreaTile area={item.lifeArea} status={item.status} raised={mustAttention} />
-        <View style={styles.text}>
-          <Text style={styles.name}>{item.name}</Text>
-          <View style={styles.meta}>
-            <TypeBadge type={item.type} raised={mustAttention} />
-            <View style={styles.metaItem}>
-              <Clock3 size={14} strokeWidth={1.5} color={colors.textMuted} />
-              <Text style={styles.metaText}>{formatRelativeShort(item.daysSinceLastTended)}</Text>
+    <SwipeToTend arriving={arriving} reducedMotion={reducedMotion} onTend={onTend}>
+      {(tend) => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={spoken}
+          accessibilityHint={t("items.detail.openHint")}
+          accessibilityActions={[{ name: "tend", label: t("items.markTended") }]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === "tend") {
+              tend();
+            }
+          }}
+          onPress={onOpen}
+          style={[styles.card, mustAttention ? styles.mustAttention : null]}
+        >
+          <LifeAreaTile area={item.lifeArea} status={item.status} raised={mustAttention} />
+          <View style={styles.text}>
+            <Text style={styles.name}>{item.name}</Text>
+            <View style={styles.meta}>
+              <TypeBadge type={item.type} raised={mustAttention} />
+              <View style={styles.metaItem}>
+                <Clock3 size={14} strokeWidth={1.5} color={colors.textMuted} />
+                <Text style={styles.metaText}>{formatRelativeShort(item.daysSinceLastTended)}</Text>
+              </View>
+              <View style={styles.metaItem}>
+                <Repeat size={14} strokeWidth={1.5} color={colors.textMuted} />
+                <Text style={styles.metaText}>{formatRhythm(item.rhythmDays)}</Text>
+              </View>
+              {item.sharedWith ? (
+                <SharedWithBadge displayName={item.sharedWith.displayName} />
+              ) : null}
             </View>
-            <View style={styles.metaItem}>
-              <Repeat size={14} strokeWidth={1.5} color={colors.textMuted} />
-              <Text style={styles.metaText}>{formatRhythm(item.rhythmDays)}</Text>
-            </View>
-            {item.sharedWith ? <SharedWithBadge displayName={item.sharedWith.displayName} /> : null}
           </View>
-        </View>
-      </Pressable>
+        </Pressable>
+      )}
     </SwipeToTend>
   );
 }

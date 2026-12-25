@@ -24,16 +24,89 @@ mock.module("expo-device", () => ({
   default: deviceState,
 }));
 
+type Listener = (update: { value: number }) => void;
+
+class FakeAnimatedValue {
+  private listeners: Listener[] = [];
+  private onStop: (() => void) | null = null;
+
+  constructor(public value: number) {}
+
+  addListener(listener: Listener) {
+    this.listeners.push(listener);
+  }
+
+  setValue(value: number) {
+    this.stopAnimation();
+    this.update(value);
+  }
+
+  stopAnimation() {
+    const onStop = this.onStop;
+    this.onStop = null;
+    onStop?.();
+  }
+
+  update(value: number) {
+    this.value = value;
+    for (const listener of this.listeners) {
+      listener({ value });
+    }
+  }
+
+  animate(onStop: () => void) {
+    this.stopAnimation();
+    this.onStop = onStop;
+  }
+
+  settle() {
+    this.onStop = null;
+  }
+}
+
+const running = new Set<(ms: number) => void>();
+
+/** Moves every running `Animated.timing` forward, linearly, then lets promises settle. */
+export async function advanceAnimations(ms: number) {
+  for (const step of [...running]) {
+    step(ms);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function timing(value: FakeAnimatedValue, config: { toValue: number; duration: number }) {
+  return {
+    start(onEnd?: (result: { finished: boolean }) => void) {
+      const from = value.value;
+      let elapsed = 0;
+      const step = (ms: number) => {
+        elapsed += ms;
+        const progress = Math.min(1, elapsed / config.duration);
+        value.update(from + (config.toValue - from) * progress);
+        if (progress === 1) {
+          running.delete(step);
+          value.settle();
+          onEnd?.({ finished: true });
+        }
+      };
+      value.animate(() => {
+        running.delete(step);
+        onEnd?.({ finished: false });
+      });
+      running.add(step);
+    },
+  };
+}
+
 mock.module("react-native", () => ({
   Animated: {
-    Value: class {
-      constructor(readonly value: number) {}
-    },
+    Value: FakeAnimatedValue,
     View: "Animated.View",
     loop: () => ({ start: () => undefined, stop: () => undefined }),
     sequence: (animations: unknown[]) => animations,
-    timing: () => ({}),
+    timing,
   },
+  Easing: { bezier: () => (progress: number) => progress },
   Platform: platformState,
   StyleSheet: {
     create: <T>(styles: T) => styles,

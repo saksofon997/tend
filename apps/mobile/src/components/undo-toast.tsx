@@ -1,27 +1,64 @@
 import { colors, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
-import { useEffect, useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { createTransition } from "@utils/transition";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
+const ENTER_MS = 240;
+const LEAVE_MS = 180;
 const UNDO_MS = 6000;
+const RISE_PX = 12;
 
 interface UndoToastProps {
+  eventId: string;
   message: string;
+  reducedMotion: boolean;
   onUndo: () => void;
   onDismiss: () => void;
 }
 
-export function UndoToast({ message, onUndo, onDismiss }: UndoToastProps) {
-  const dismiss = useRef(onDismiss);
-  dismiss.current = onDismiss;
+/** Stays mounted when a newer tend takes over, so Undo keeps its place, focus and full time. */
+export function UndoToast({ eventId, message, reducedMotion, onUndo, onDismiss }: UndoToastProps) {
+  const latest = useRef({ onDismiss, reducedMotion });
+  latest.current = { onDismiss, reducedMotion };
+  const [{ shown, transition }] = useState(() => {
+    const shown = new Animated.Value(0);
+    return { shown, transition: createTransition(shown, 0, true) };
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a newer tend restarts the time to undo.
+  useEffect(() => {
+    const ms = (duration: number) => (latest.current.reducedMotion ? 0 : duration);
+    void transition.to(1, ms(ENTER_MS));
+    const timer = setTimeout(async () => {
+      if (await transition.to(0, ms(LEAVE_MS))) {
+        latest.current.onDismiss();
+      }
+    }, ENTER_MS + UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [eventId, transition]);
 
   useEffect(() => {
-    const timer = setTimeout(() => dismiss.current(), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, []);
+    if (reducedMotion) {
+      transition.finish();
+    }
+  }, [reducedMotion, transition]);
+
+  useEffect(() => () => transition.stop(), [transition]);
 
   return (
-    <View pointerEvents="box-none" style={styles.wrap}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        styles.wrap,
+        {
+          opacity: shown,
+          transform: [
+            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE_PX, 0] }) },
+          ],
+        },
+      ]}
+    >
       <View accessibilityLiveRegion="polite" style={styles.toast}>
         <Text numberOfLines={1} style={styles.message}>
           {message}
@@ -30,7 +67,7 @@ export function UndoToast({ message, onUndo, onDismiss }: UndoToastProps) {
           <Text style={styles.undoText}>{t("common.undo")}</Text>
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

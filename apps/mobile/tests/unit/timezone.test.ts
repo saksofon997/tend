@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { TendApi } from "../../src/services/tendApi";
-import { deviceTimeZone, loadAccountTimeZone } from "../../src/utils/timezone";
+import {
+  adoptDefaultTimeZone,
+  deviceTimeZone,
+  loadAccountTimeZone,
+} from "../../src/utils/timezone";
 
 function apiWithTimeZone(timezone: string) {
   const state = { timezone };
@@ -16,6 +20,20 @@ function apiWithTimeZone(timezone: string) {
 describe("deviceTimeZone", () => {
   it("returns a non-empty timezone name", () => {
     expect(deviceTimeZone().length).toBeGreaterThan(0);
+  });
+});
+
+describe("adoptDefaultTimeZone", () => {
+  it("keeps a saved zone when the device is elsewhere", async () => {
+    const api = apiWithTimeZone("Pacific/Auckland");
+    expect(await adoptDefaultTimeZone(api, "America/Los_Angeles")).toBe("Pacific/Auckland");
+    expect((await api.getSettings()).settings.timezone).toBe("Pacific/Auckland");
+  });
+
+  it("saves the device zone on an account that still has the default", async () => {
+    const api = apiWithTimeZone("UTC");
+    expect(await adoptDefaultTimeZone(api, "America/Los_Angeles")).toBe("America/Los_Angeles");
+    expect((await api.getSettings()).settings.timezone).toBe("America/Los_Angeles");
   });
 });
 

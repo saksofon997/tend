@@ -17,7 +17,6 @@ import {
   serbianDayForms,
   shiftYearMonth,
   weekOrder,
-  zonedCalendarDayNoon,
 } from "@tend/domain";
 import { dateLocale, formatDateInSentence, formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
@@ -130,11 +129,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   }
 
   function addSelectedDay() {
-    const tendedAt =
-      selectedDate === today
-        ? undefined
-        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString();
-    void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
+    void change(() => api.tendItem(currentItem.id, selectedDate), t("errors.item.mark"));
   }
 
   function confirmRemove(eventIds: string[]) {

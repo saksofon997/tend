@@ -9,7 +9,6 @@ import { PUT as putSettings } from "@/app/api/v1/settings/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
 import { unsetEnv } from "../env";
 
@@ -238,7 +237,7 @@ describe("chosen calendar days in the account time zone", () => {
             name: "Water plants",
             type: "want",
             rhythmDays: 7,
-            lastTendedAt: dateInputToIso("2025-12-24", timeZone),
+            lastTendedOn: "2025-12-24",
           }),
         }),
       );
@@ -249,7 +248,7 @@ describe("chosen calendar days in the account time zone", () => {
       const patchItemResponse = await patchItem(
         authedRequest(`http://localhost/api/v1/items/${item.id}`, sessionId, {
           method: "PATCH",
-          body: JSON.stringify({ lastTendedAt: dateInputToIso("2025-09-28", timeZone) }),
+          body: JSON.stringify({ lastTendedOn: "2025-09-28" }),
         }),
         { params: Promise.resolve({ id: item.id }) },
       );
@@ -261,12 +260,34 @@ describe("chosen calendar days in the account time zone", () => {
       const patchEventResponse = await patchEvent(
         authedRequest(`http://localhost/api/v1/activity/${eventId}`, sessionId, {
           method: "PATCH",
-          body: JSON.stringify({ tendedAt: dateInputToIso("2025-04-06", timeZone) }),
+          body: JSON.stringify({ tendedOn: "2025-04-06" }),
         }),
         { params: Promise.resolve({ eventId }) },
       );
       expect(patchEventResponse.status).toBe(200);
       expect((await readItem(item.id)).regularity.tendedDates).toEqual(["2025-04-06"]);
+
+      const tendResponse = await tendItem(
+        authedRequest(`http://localhost/api/v1/items/${item.id}/tend`, sessionId, {
+          method: "POST",
+          body: JSON.stringify({ tendedOn: "2025-12-24" }),
+        }),
+        { params: Promise.resolve({ id: item.id }) },
+      );
+      expect(tendResponse.status).toBe(200);
+      expect((await readItem(item.id)).regularity.tendedDates).toEqual([
+        "2025-04-06",
+        "2025-12-24",
+      ]);
+
+      const invalidResponse = await patchEvent(
+        authedRequest(`http://localhost/api/v1/activity/${eventId}`, sessionId, {
+          method: "PATCH",
+          body: JSON.stringify({ tendedOn: "2025-02-30" }),
+        }),
+        { params: Promise.resolve({ eventId }) },
+      );
+      expect(invalidResponse.status).toBe(400);
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);

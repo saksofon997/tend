@@ -12,6 +12,17 @@ export async function markTimezoneChosen() {
   await storage.setString(TIMEZONE_AUTOSYNC_KEY, "1");
 }
 
+/** An account still on the UTC default takes the device's zone; any other saved zone is kept. */
+export async function adoptDefaultTimeZone(api: TendApi, deviceZone = deviceTimeZone()) {
+  const { settings } = await api.getSettings();
+  if (settings.timezone !== "UTC" || deviceZone === "UTC") {
+    return settings.timezone;
+  }
+
+  await api.saveSettings({ timezone: deviceZone });
+  return deviceZone;
+}
+
 export async function loadAccountTimeZone(api: TendApi) {
   await syncDefaultTimezone(api);
   const { settings } = await api.getSettings();
@@ -25,11 +36,7 @@ export async function syncDefaultTimezone(api: TendApi) {
   }
 
   try {
-    const response = await api.getSettings();
-    const device = deviceTimeZone();
-    if (response.settings.timezone === "UTC" && device !== "UTC") {
-      await api.saveSettings({ timezone: device });
-    }
+    await adoptDefaultTimeZone(api);
     await markTimezoneChosen();
   } catch {
     // Retry on the next signed-in launch if settings are unreachable.

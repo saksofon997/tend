@@ -88,13 +88,13 @@ export function ActivityView({ user, initialEvents, timeZone }: ActivityViewProp
     };
   }, [filters, initialEvents, t]);
 
-  async function handleEventUpdate(eventId: string, tendedAt: string) {
+  async function handleEventUpdate(eventId: string, tendedOn: string) {
     setError(null);
 
     const response = await fetch(`/api/v1/activity/${eventId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tendedAt }),
+      body: JSON.stringify({ tendedOn }),
     });
 
     if (!response.ok) {

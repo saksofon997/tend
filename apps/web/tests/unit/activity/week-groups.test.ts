@@ -1,8 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatActivityWeekLabel, groupActivityEntriesByWeek } from "@/lib/activity/week-groups";
 
-function event(overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryResponse, "id">) {
+function event(
+  overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryResponse, "id">,
+): ActivityEntryResponse {
   return {
     itemId: "item-1",
     itemName: "Water plants",
@@ -47,6 +49,24 @@ describe("formatActivityWeekLabel", () => {
 });
 
 describe("groupActivityEntriesByWeek", () => {
+  const originalDeviceZone = process.env.TZ;
+
+  afterEach(() => {
+    process.env.TZ = originalDeviceZone;
+  });
+
+  it("labels last week the same when the device changes its clocks in between", () => {
+    process.env.TZ = "America/Los_Angeles";
+    const [group] = groupActivityEntriesByWeek(
+      [event({ id: "before-dst", tendedAt: "2026-03-08T12:00:00.000Z" })],
+      new Date("2026-03-18T12:00:00.000Z"),
+      "en",
+      "UTC",
+    );
+
+    expect(group.label).toBe("Last week");
+  });
+
   it("places an entry in the week of its day in the account time zone", () => {
     const [group] = groupActivityEntriesByWeek(
       [event({ id: "sunday", tendedAt: "2026-06-13T23:30:00.000Z" })],

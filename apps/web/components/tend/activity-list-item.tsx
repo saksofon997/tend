@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
-import { dateInputToIso, isoToDateInputValue } from "@/lib/onboarding/constants";
+import { isoToDateInputValue } from "@/lib/onboarding/constants";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,20 +15,21 @@ import { useState } from "react";
 interface ActivityListItemProps {
   timeZone: string;
   entry: ActivityEntryResponse;
-  onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 
 export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: ActivityListItemProps) {
   const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(entry.tendedAt, timeZone));
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const tendedDate = isoToDateInputValue(entry.tendedAt, timeZone);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function handleEdit() {
-    setDateValue(isoToDateInputValue(entry.tendedAt, timeZone));
+    setChosenDate(null);
     setEditing(true);
   }
 
@@ -37,7 +38,9 @@ export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: Activi
     setError(null);
 
     try {
-      await onUpdate(entry.id, dateInputToIso(dateValue, timeZone));
+      if (chosenDate) {
+        await onUpdate(entry.id, chosenDate);
+      }
       setEditing(false);
     } catch {
       setError(t("errors.activity.update"));
@@ -80,8 +83,8 @@ export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: Activi
           <FormField id={`activity-date-${entry.id}`} label={t("activity.event.tendedOn")}>
             <DatePickerField
               id={`activity-date-${entry.id}`}
-              value={dateValue}
-              onChange={setDateValue}
+              value={chosenDate ?? tendedDate}
+              onChange={setChosenDate}
             />
           </FormField>
 
@@ -119,7 +122,7 @@ export function ActivityListItem({ entry, timeZone, onUpdate, onDelete }: Activi
               {t(entry.itemType === "must" ? "type.must" : "type.want")}
             </p>
             <time className="mt-0.5 block text-sm text-muted-foreground" dateTime={entry.tendedAt}>
-              {formatDatePickerLabel(isoToDateInputValue(entry.tendedAt, timeZone), locale)}
+              {formatDatePickerLabel(tendedDate, locale)}
             </time>
           </div>
 

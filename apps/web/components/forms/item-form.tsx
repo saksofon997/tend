@@ -23,11 +23,13 @@ export interface ItemFormValues {
   rhythmDays: number;
   lifeArea: LifeArea | null;
   lastTendedDate: string;
+  /** Only set when a day was picked, so an untouched date is never saved again. */
+  chosenTendedDate?: string;
   sharedWithEmail: string;
 }
 
 interface ItemFormProps {
-  /** Zone the calendar day is chosen in: the account's saved one. */
+  /** Zone that decides today's date: the account's, or the one onboarding is about to save. */
   timeZone: string;
   initial?: Partial<ItemFormValues>;
   onSubmit: (values: ItemFormValues) => Promise<void>;
@@ -57,8 +59,8 @@ export function ItemForm({
   const [type, setType] = React.useState<TendItemType>(initial?.type ?? "want");
   const [rhythmDays, setRhythmDays] = React.useState(initial?.rhythmDays ?? 7);
   const [lifeArea, setLifeArea] = React.useState<LifeArea | null>(initial?.lifeArea ?? null);
-  const [chosenDate, setChosenDate] = React.useState(initial?.lastTendedDate);
-  const lastTendedDate = chosenDate ?? todayDate;
+  const [chosenDate, setChosenDate] = React.useState<string>();
+  const lastTendedDate = chosenDate ?? initial?.lastTendedDate ?? todayDate;
   const [sharedWithEmail, setSharedWithEmail] = React.useState(initial?.sharedWithEmail ?? "");
   const [optionalOpen, setOptionalOpen] = React.useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
@@ -66,7 +68,15 @@ export function ItemForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const values = { name, type, rhythmDays, lifeArea, lastTendedDate, sharedWithEmail };
+    const values = {
+      name,
+      type,
+      rhythmDays,
+      lifeArea,
+      lastTendedDate,
+      chosenTendedDate: chosenDate,
+      sharedWithEmail,
+    };
     const validationErrors = validateItemForm(values, todayDate, locale);
 
     if (validationErrors) {

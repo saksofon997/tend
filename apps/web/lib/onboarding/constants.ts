@@ -1,4 +1,4 @@
-import { calendarDateString, instantForCalendarDay } from "@tend/domain";
+import { calendarDateString } from "@tend/domain";
 import type { LifeArea } from "@tend/domain";
 
 export const LIFE_AREA_ORDER: Array<Exclude<LifeArea, "personal">> = [
@@ -53,14 +53,6 @@ export function isPresetRhythm(
 
 export function todayDateInputValue(timeZone: string, now: Date = new Date()): string {
   return calendarDateString(now, timeZone);
-}
-
-export function dateInputToIso(
-  dateValue: string,
-  timeZone: string,
-  now: Date = new Date(),
-): string {
-  return instantForCalendarDay(dateValue, timeZone, now).toISOString();
 }
 
 export function isoToDateInputValue(iso: string, timeZone: string): string {

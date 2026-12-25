@@ -7,6 +7,7 @@ import {
   resolveSharedWithUserId,
   sharedUserForItem,
 } from "@/lib/items/sharing";
+import { tendedInstant } from "@/lib/items/tended-day";
 import { formatZodError, updateItemSchema } from "@/lib/items/validation";
 import { timezoneForUser } from "@/lib/users/timezone";
 import {
@@ -86,15 +87,21 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const now = new Date();
   const timeZone = await timezoneForUser(database, userOrError.id);
+  const requestedLastTendedAt = tendedInstant(
+    parsed.data.lastTendedOn,
+    parsed.data.lastTendedAt,
+    timeZone,
+    now,
+  );
   // Forms send a whole date without its real time, so the same day means the user left it alone.
   const keepsLastTendedDay =
-    parsed.data.lastTendedAt &&
+    requestedLastTendedAt &&
     existing.lastTendedAt &&
-    calendarDaysBetween(existing.lastTendedAt, parsed.data.lastTendedAt, timeZone) === 0;
+    calendarDaysBetween(existing.lastTendedAt, requestedLastTendedAt, timeZone) === 0;
   const nextLastTendedAt =
-    parsed.data.lastTendedAt === undefined || keepsLastTendedDay
+    requestedLastTendedAt === undefined || keepsLastTendedDay
       ? existing.lastTendedAt
-      : parsed.data.lastTendedAt;
+      : requestedLastTendedAt;
   const nextRhythmDays = parsed.data.rhythmDays ?? existing.rhythmDays;
 
   const updatePayload: {
@@ -120,8 +127,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (parsed.data.lifeArea !== undefined) {
     updatePayload.lifeArea = parsed.data.lifeArea;
   }
-  if (parsed.data.lastTendedAt !== undefined && !keepsLastTendedDay) {
-    updatePayload.lastTendedAt = parsed.data.lastTendedAt;
+  if (requestedLastTendedAt !== undefined && !keepsLastTendedDay) {
+    updatePayload.lastTendedAt = requestedLastTendedAt;
   }
   if (parsed.data.archived === true) {
     updatePayload.archivedAt = now;

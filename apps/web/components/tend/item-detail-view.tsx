@@ -24,14 +24,8 @@ import type {
   ItemResponse,
   TendEventResponse,
 } from "@/lib/items/serialize";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
-import {
-  calendarDateParts,
-  calendarDateString,
-  serbianDayForms,
-  zonedCalendarDayNoon,
-} from "@tend/domain";
+import { calendarDateParts, calendarDateString, serbianDayForms } from "@tend/domain";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -95,13 +89,13 @@ export function ItemDetailView({
     setRegularity(detail.regularity);
   }
 
-  async function logTend(itemId: string, tendedAt?: string): Promise<boolean> {
+  async function logTend(itemId: string, tendedOn?: string): Promise<boolean> {
     setError(null);
 
     const response = await fetch(`/api/v1/items/${itemId}/tend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(tendedAt ? { tendedAt } : {}),
+      body: JSON.stringify(tendedOn ? { tendedOn } : {}),
     });
 
     if (!response.ok) {
@@ -131,7 +125,7 @@ export function ItemDetailView({
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
+        lastTendedOn: values.chosenTendedDate,
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       }),
     });
@@ -177,11 +171,11 @@ export function ItemDetailView({
     router.refresh();
   }
 
-  async function handleEventUpdate(eventId: string, tendedAt: string) {
+  async function handleEventUpdate(eventId: string, tendedOn: string) {
     const response = await fetch(`/api/v1/activity/${eventId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tendedAt }),
+      body: JSON.stringify({ tendedOn }),
     });
 
     if (!response.ok) {
@@ -212,12 +206,7 @@ export function ItemDetailView({
 
   async function handleAddSelectedDay() {
     setDayPending(true);
-    await logTend(
-      item.id,
-      selectedDate === today
-        ? undefined
-        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString(),
-    );
+    await logTend(item.id, selectedDate);
     setDayPending(false);
   }
 

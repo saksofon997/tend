@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { dateInputToIso } from "../../src/constants";
 import type { ItemResponse } from "../../src/types";
 import { itemFormValuesFromItem, withLastTendedDate } from "../../src/utils/itemFormValues";
 
@@ -59,13 +58,5 @@ describe("withLastTendedDate", () => {
 
   it("uses today when lastTendedAt is missing", () => {
     expect(withLastTendedDate(values, null, "UTC").lastTendedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-
-  it("round-trips a chosen day through saving and editing across DST", () => {
-    const now = new Date("2027-01-15T00:00:00.000Z");
-    for (const day of ["2026-04-05", "2026-09-27", "2026-12-24"]) {
-      const stored = dateInputToIso(day, "Pacific/Auckland", now);
-      expect(withLastTendedDate(values, stored, "Pacific/Auckland").lastTendedDate).toBe(day);
-    }
   });
 });

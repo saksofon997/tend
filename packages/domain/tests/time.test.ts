@@ -3,6 +3,7 @@ import {
   calendarDateString,
   calendarDatesInclusive,
   calendarDaysBetween,
+  calendarWeekStart,
   instantForCalendarDay,
   isCalendarDate,
   isValidTimeZone,
@@ -52,6 +53,14 @@ describe("calendarDaysBetween", () => {
   });
 });
 
+describe("calendarWeekStart", () => {
+  it("returns the Sunday on or before a day", () => {
+    expect(calendarWeekStart("2026-03-08")).toBe("2026-03-08");
+    expect(calendarWeekStart("2026-03-14")).toBe("2026-03-08");
+    expect(calendarWeekStart("2027-01-01")).toBe("2026-12-27");
+  });
+});
+
 describe("instantForCalendarDay", () => {
   const now = new Date("2027-01-15T00:00:00.000Z");
   const originalDeviceZone = process.env.TZ;
@@ -69,6 +78,13 @@ describe("instantForCalendarDay", () => {
   it("stores today as now instead of a later noon", () => {
     const morning = new Date("2026-12-24T14:00:00.000Z");
     expect(instantForCalendarDay("2026-12-24", "America/Los_Angeles", morning)).toEqual(morning);
+  });
+
+  it("keeps a day the device's own calendar skipped", () => {
+    process.env.TZ = "Pacific/Apia";
+    expect(instantForCalendarDay("2011-12-30", "UTC", now).toISOString()).toBe(
+      "2011-12-30T12:00:00.000Z",
+    );
   });
 
   for (const deviceZone of ["UTC", "America/Los_Angeles", "Pacific/Kiritimati"]) {

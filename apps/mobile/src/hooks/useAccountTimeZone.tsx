@@ -12,10 +12,11 @@ import {
 } from "react";
 
 interface AccountTimeZone {
-  /** For display. Falls back to the device zone until the account's zone has loaded. */
+  /**
+   * For showing days only. It can be out of date, so saves send the chosen calendar day and leave
+   * the conversion to the server. Falls back to the device zone until the account's zone has loaded.
+   */
   timeZone: string;
-  /** For saving. Waits for the account's zone and rejects when it cannot be known. */
-  resolveTimeZone: () => Promise<string>;
   setAccountTimeZone: (timeZone: string) => void;
 }
 
@@ -32,16 +33,15 @@ export function AccountTimeZoneProvider({
   children: ReactNode;
 }) {
   const [accountZone, setAccountZone] = useState<string | null>(null);
-  const knownZone = useRef<string | null>(null);
   const latestLoad = useRef<Promise<string> | null>(null);
 
   const setAccountTimeZone = useCallback((timeZone: string) => {
     latestLoad.current = null;
-    knownZone.current = timeZone;
     setAccountZone(timeZone);
   }, []);
 
-  const load = useCallback(() => {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey only triggers a reload.
+  useEffect(() => {
     const request = loadAccountTimeZone(api);
     latestLoad.current = request;
     request
@@ -51,34 +51,13 @@ export function AccountTimeZoneProvider({
         }
       })
       .catch(() => {
-        if (latestLoad.current === request) {
-          latestLoad.current = null;
-        }
+        // Keep showing the last known zone; the next tab change tries again.
       });
-    return request;
-  }, [api, setAccountTimeZone]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey only triggers a reload.
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
-
-  const resolveTimeZone = useCallback(async () => {
-    if (latestLoad.current) {
-      try {
-        return await latestLoad.current;
-      } catch (loadError) {
-        if (!knownZone.current) {
-          throw loadError;
-        }
-      }
-    }
-    return knownZone.current ?? load();
-  }, [load]);
+  }, [api, refreshKey, setAccountTimeZone]);
 
   const value = useMemo(
-    () => ({ timeZone: accountZone ?? deviceTimeZone(), resolveTimeZone, setAccountTimeZone }),
-    [accountZone, resolveTimeZone, setAccountTimeZone],
+    () => ({ timeZone: accountZone ?? deviceTimeZone(), setAccountTimeZone }),
+    [accountZone, setAccountTimeZone],
   );
 
   return (

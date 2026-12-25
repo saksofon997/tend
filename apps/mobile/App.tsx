@@ -1,11 +1,5 @@
 import { SceneBackground } from "@/components/scene-background";
-import {
-  LIFE_AREA_ORDER,
-  REMINDER_POLL_MS,
-  WEEKDAYS,
-  dateInputToIso,
-  isoToDateInputValue,
-} from "@/constants";
+import { LIFE_AREA_ORDER, REMINDER_POLL_MS, WEEKDAYS, isoToDateInputValue } from "@/constants";
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
@@ -80,7 +74,7 @@ import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
-import { deviceTimeZone, markTimezoneChosen } from "@utils/timezone";
+import { adoptDefaultTimeZone, deviceTimeZone, markTimezoneChosen } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -1393,8 +1387,7 @@ function createDefaultDraft(): ItemDraft {
 }
 
 function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => void }) {
-  // Finishing onboarding saves this as the account time zone, so the first item must use it too.
-  const [timeZone] = useState(deviceTimeZone);
+  const [timeZone, setTimeZone] = useState(deviceTimeZone);
   const [step, setStep] = useState<OnboardingStepKey>("welcome");
   const [carouselIndex, setCarouselIndex] = useState(0);
   const promoSlides = authPromoSlides();
@@ -1404,12 +1397,29 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    let mounted = true;
+    adoptDefaultTimeZone(api)
+      .then((accountZone) => {
+        if (mounted) {
+          setTimeZone(accountZone);
+        }
+      })
+      .catch(() => {
+        // Saving tries again and reports the failure.
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [api]);
+
   async function finishOnboarding() {
     setSubmitting(true);
     setError(null);
 
     try {
-      await api.completeOnboarding(timeZone);
+      await adoptDefaultTimeZone(api);
+      await api.completeOnboarding();
       onComplete();
     } catch (finishError) {
       setError(getErrorMessage(finishError, t("onboarding.error.finish")));
@@ -1443,15 +1453,17 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     setError(null);
 
     try {
+      // The server reads the chosen day in the saved zone, so that has to be right before the item exists.
+      await adoptDefaultTimeZone(api);
       await api.createItem({
         name: values.name.trim(),
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
+        lastTendedOn: draft.lastTendedDate || undefined,
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       });
-      await api.completeOnboarding(timeZone);
+      await api.completeOnboarding();
       onComplete();
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.create")));
@@ -1958,8 +1970,8 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
   const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
     api,
     filters,
-    timeZone,
     canRequest,
+    timeZone,
   );
 
   function confirmDelete(eventId: string) {
@@ -2374,10 +2386,10 @@ function ActivityEventRow({
 }: {
   event: ActivityEntryResponse;
   onDelete: () => void;
-  onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
-  const { timeZone, resolveTimeZone } = useAccountTimeZone();
+  const { timeZone } = useAccountTimeZone();
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const tendedDate = isoToDateInputValue(event.tendedAt, timeZone);
   const [saving, setSaving] = useState(false);
@@ -2386,9 +2398,9 @@ function ActivityEventRow({
     setSaving(true);
 
     try {
-      const accountZone = await resolveTimeZone();
-      const date = chosenDate ?? isoToDateInputValue(event.tendedAt, accountZone);
-      await onUpdate(event.id, dateInputToIso(date, accountZone));
+      if (chosenDate) {
+        await onUpdate(event.id, chosenDate);
+      }
       setChosenDate(null);
       setEditing(false);
     } catch (updateError) {
@@ -2463,7 +2475,7 @@ function ActivityEventRow({
 }
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
-  const { timeZone, resolveTimeZone } = useAccountTimeZone();
+  const { timeZone } = useAccountTimeZone();
   const [values, setValues] = useState({
     name: "",
     type: "want" as TendItemType,
@@ -2497,14 +2509,12 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
     setError(null);
 
     try {
-      const accountZone = await resolveTimeZone();
-      const { lastTendedDate } = withLastTendedDate(values, null, accountZone);
       await api.createItem({
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(lastTendedDate, accountZone),
+        lastTendedOn: values.lastTendedDate || undefined,
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
       setValues({
@@ -2578,7 +2588,7 @@ function EditItemScreen({
   onDeleted: () => void | Promise<void>;
   onSaved: () => void | Promise<void>;
 }) {
-  const { timeZone, resolveTimeZone } = useAccountTimeZone();
+  const { timeZone } = useAccountTimeZone();
   const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
   const [values, setValues] = useState(initialValues);
   const [submitting, setSubmitting] = useState(false);
@@ -2590,14 +2600,12 @@ function EditItemScreen({
     setError(null);
 
     try {
-      const accountZone = await resolveTimeZone();
-      const { lastTendedDate } = withLastTendedDate(values, item.lastTendedAt, accountZone);
       await api.updateItem(item.id, {
         name: formValues.name.trim(),
         type: formValues.type,
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(lastTendedDate, accountZone),
+        lastTendedOn: values.lastTendedDate || undefined,
         sharedWithEmail: formValues.sharedWithEmail.trim() || null,
       });
       await onSaved();

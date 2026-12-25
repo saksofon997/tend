@@ -7,7 +7,6 @@ import { PresetSuggestions } from "@/components/tend/preset-suggestions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/client";
-import { dateInputToIso } from "@/lib/onboarding/constants";
 import { cn } from "@/lib/utils";
 import type { TendPreset } from "@tend/domain";
 import { Lightbulb } from "lucide-react";
@@ -47,7 +46,7 @@ export function AddItemForm({ user, timeZone }: AddItemFormProps) {
         type: values.type,
         rhythmDays: values.rhythmDays,
         lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate, timeZone),
+        lastTendedOn: values.chosenTendedDate,
         sharedWithEmail: values.sharedWithEmail.trim() || null,
       }),
     });

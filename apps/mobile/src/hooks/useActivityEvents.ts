@@ -1,7 +1,7 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
-import { localDateInTimeZone } from "@tend/domain";
+import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
@@ -10,8 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 export function useActivityEvents(
   api: TendApi,
   filters: ActivityListParams,
+  enabled: boolean,
   timeZone: string,
-  enabled = true,
 ) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,8 +62,8 @@ export function useActivityEvents(
   );
 
   const updateActivity = useCallback(
-    async (eventId: string, tendedAt: string) => {
-      const body = await api.updateActivity(eventId, tendedAt);
+    async (eventId: string, tendedOn: string) => {
+      const body = await api.updateActivity(eventId, tendedOn);
       const updatedEvent: ActivityEntryResponse = {
         id: body.event.id,
         itemId: body.event.itemId,
@@ -108,13 +108,11 @@ export function groupEventsByWeek(
   timeZone: string,
   now = new Date(),
 ) {
-  const today = localDateInTimeZone(now, timeZone);
+  const today = calendarDateString(now, timeZone);
   const groups = new Map<string, ActivityEntryResponse[]>();
 
   for (const event of events) {
-    const date = localDateInTimeZone(new Date(event.tendedAt), timeZone);
-    const start = new Date(date);
-    start.setDate(date.getDate() - date.getDay());
+    const start = calendarWeekStart(calendarDateString(new Date(event.tendedAt), timeZone));
     const label = weekLabel(start, today);
     groups.set(label, [...(groups.get(label) ?? []), event]);
   }
@@ -125,18 +123,14 @@ export function groupEventsByWeek(
   }));
 }
 
-function weekLabel(start: Date, today: Date) {
-  const currentWeekStart = new Date(today);
-  currentWeekStart.setDate(today.getDate() - today.getDay());
+function weekLabel(start: string, today: string) {
+  const currentWeekStart = calendarWeekStart(today);
 
-  if (start.toDateString() === currentWeekStart.toDateString()) {
+  if (start === currentWeekStart) {
     return t("activity.group.thisWeek");
   }
 
-  const previousWeekStart = new Date(currentWeekStart);
-  previousWeekStart.setDate(currentWeekStart.getDate() - 7);
-
-  if (start.toDateString() === previousWeekStart.toDateString()) {
+  if (start === shiftCalendarDate(currentWeekStart, -7)) {
     return t("activity.group.lastWeek");
   }
 

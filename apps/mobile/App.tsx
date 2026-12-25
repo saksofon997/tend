@@ -53,7 +53,7 @@ import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
-import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
+import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
 import {
@@ -75,6 +75,8 @@ import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
+import { presetFormValues } from "@utils/presets";
+import { formatRhythm } from "@utils/rhythm";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
@@ -1424,14 +1426,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   }
 
   function openPreset(preset: TendPreset) {
-    setDraft({
-      name: preset.name,
-      type: preset.type,
-      rhythmDays: preset.rhythmDays,
-      lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
-      sharedWithEmail: "",
-    });
+    setDraft(presetFormValues(preset, todayDate));
     setItemFormOrigin("preset");
     setError(null);
     setStep("itemForm");
@@ -1568,9 +1563,10 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
               onPress={() => openPreset(preset)}
             >
               <View style={styles.activityText}>
-                <Text style={styles.cardTitle}>{preset.name}</Text>
+                <Text style={styles.cardTitle}>{presetLabel(preset.name)}</Text>
                 <Text style={styles.metaText}>
-                  {preset.type === "must" ? t("type.must") : t("type.want")} · {preset.rhythmDays}d
+                  {preset.type === "must" ? t("type.must") : t("type.want")} ·{" "}
+                  {formatRhythm(preset.rhythmDays)}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -2473,14 +2469,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   const [error, setError] = useState<string | null>(null);
 
   function applyPreset(preset: TendPreset) {
-    setValues({
-      name: preset.name,
-      type: preset.type,
-      rhythmDays: preset.rhythmDays,
-      lifeArea: preset.lifeArea,
-      lastTendedDate: todayDate,
-      sharedWithEmail: "",
-    });
+    setValues(presetFormValues(preset, todayDate));
     setSelectedPresetName(preset.name);
     setError(null);
     setFormKey((current) => current + 1);

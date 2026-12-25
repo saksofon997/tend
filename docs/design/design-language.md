@@ -66,6 +66,7 @@ Apply: `className={`${display.variable} ${body.variable} font-body`}` on `<body>
 
 | Token | Size | Weight | Font | Example |
 |-------|------|--------|------|---------|
+| `text-hero` | 32–56px (fluid) | 500 | display | Landing page promise |
 | `text-3xl` | 36px | 500 | display | Editorial title |
 | `text-2xl` | 32px | 500 | display | Screen title |
 | `text-xl` | 22px | 500 | display | Section: "Needs attention" |

@@ -7,14 +7,14 @@ import { AvailabilitySkeleton } from "@components/skeleton";
 import { TimeSelect } from "@components/time-select";
 import { type EditableWindow, useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { getLocale, t } from "@i18n";
-import { parseTimeToMinutes, weekOrder } from "@tend/domain";
+import { weekOrder } from "@tend/domain";
 import {
   daysWithInvalidIntervals,
   isIntervalValid,
   saveBarState,
   summarizeDayHours,
 } from "@utils/availabilityDays";
-import { timeOptionsAfter } from "@utils/timeOptions";
+import { endTimeForStart } from "@utils/timeOptions";
 import { ChevronDown, Plus, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import {
@@ -160,6 +160,7 @@ function DayCard({
           {windows.map((window) => (
             <IntervalEditor
               key={window.key}
+              day={label}
               window={window}
               onRemove={() => onRemove(window.key)}
               onUpdate={(patch) => onUpdate(window.key, patch)}
@@ -176,10 +177,12 @@ function DayCard({
 }
 
 function IntervalEditor({
+  day,
   window,
   onRemove,
   onUpdate,
 }: {
+  day: string;
   window: EditableWindow;
   onRemove: () => void;
   onUpdate: (patch: Partial<EditableWindow>) => void;
@@ -189,22 +192,19 @@ function IntervalEditor({
   const start = (
     <TimeSelect
       value={window.startTime}
-      accessibilityLabel={t("availability.startTime")}
-      onChange={(startTime) => {
-        const endTime =
-          parseTimeToMinutes(window.endTime) <= parseTimeToMinutes(startTime)
-            ? (timeOptionsAfter(startTime)[0] ?? window.endTime)
-            : window.endTime;
-
-        onUpdate({ startTime, endTime });
-      }}
+      day={day}
+      endpoint={t("availability.startTime")}
+      onChange={(startTime) =>
+        onUpdate({ startTime, endTime: endTimeForStart(startTime, window.endTime) })
+      }
     />
   );
   const end = (
     <TimeSelect
       value={window.endTime}
       afterTime={window.startTime}
-      accessibilityLabel={t("availability.endTime")}
+      day={day}
+      endpoint={t("availability.endTime")}
       onChange={(endTime) => onUpdate({ endTime })}
     />
   );

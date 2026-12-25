@@ -2,13 +2,24 @@ import { useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 
 export function useReducedMotion() {
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => subscription.remove();
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) {
+        setReducedMotion(enabled);
+      }
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReducedMotion,
+    );
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
   }, []);
 
-  return reduceMotion;
+  return reducedMotion;
 }

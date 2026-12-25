@@ -98,10 +98,6 @@
     transform: translate3d(0, 0, 0);
   }
 
-  .tend-carousel-caption {
-    animation: tend-carousel-caption-enter var(--tend-duration-slow) var(--tend-ease);
-  }
-
   /* Full-field hit target for native date pickers (Chrome only exposes the calendar glyph). */
   .tend-date-picker-native::-webkit-calendar-picker-indicator {
     position: absolute;
@@ -271,26 +267,10 @@
   color: var(--tend-text-subtle);
 }
 
-@keyframes tend-carousel-caption-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 0.25rem, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tend-collapsible-reveal,
   .tend-collapsible-reveal__content {
     transition: none;
-  }
-
-  .tend-carousel-caption {
-    animation: none;
   }
 }
 

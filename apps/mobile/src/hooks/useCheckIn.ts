@@ -2,7 +2,8 @@ import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import type { CheckInPeriod, CheckInSummary } from "@tend/domain";
 import { getErrorMessage } from "@utils/networkError";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from "react-native";
 
 export type CheckInState = {
   period: CheckInPeriod;
@@ -52,16 +53,80 @@ export function selectCheckIn(state: CheckInState, period: CheckInPeriod) {
   return state.period === period ? state : pendingState(period);
 }
 
-export function useCheckIn(api: TendApi, period: CheckInPeriod) {
-  const [state, setState] = useState(() => pendingState(period));
-  const [loader] = useState(() => createCheckInLoader(setState));
+export interface CheckInMemory {
+  period: CheckInPeriod;
+  scrollY: number;
+  loaded: { period: CheckInPeriod; summary: CheckInSummary } | null;
+}
+
+export function createCheckInMemory(): CheckInMemory {
+  return { period: "week", scrollY: 0, loaded: null };
+}
+
+export function useCheckIn(api: TendApi, memory: CheckInMemory, historyRevision: number) {
+  const [period, setPeriod] = useState(memory.period);
+  const [state, setState] = useState<CheckInState>(() =>
+    memory.loaded?.period === memory.period
+      ? { ...pendingState(memory.period), summary: memory.loaded.summary, loading: false }
+      : pendingState(memory.period),
+  );
+  const [loader] = useState(() =>
+    createCheckInLoader((update) =>
+      setState((current) => {
+        const next = update(current);
+        if (next.summary) {
+          memory.loaded = { period: next.period, summary: next.summary };
+        }
+        return next;
+      }),
+    ),
+  );
+  const shown = selectCheckIn(state, period);
+  const { summary } = shown;
+  const scrollRef = useRef<ScrollView>(null);
+  const pendingScrollY = useRef(memory.scrollY);
 
   const refresh = useCallback(() => loader.load(api, period, true), [loader, api, period]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a history edit must reload the period
   useEffect(() => {
     loader.load(api, period);
     return loader.cancel;
-  }, [loader, api, period]);
+  }, [loader, api, period, historyRevision]);
 
-  return { ...selectCheckIn(state, period), refresh };
+  const selectPeriod = useCallback(
+    (next: CheckInPeriod) => {
+      memory.period = next;
+      setPeriod(next);
+    },
+    [memory],
+  );
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      memory.scrollY = event.nativeEvent.contentOffset.y;
+    },
+    [memory],
+  );
+
+  const onScrollBeginDrag = useCallback(() => {
+    pendingScrollY.current = 0;
+  }, []);
+
+  // The saved offset only fits once the summary, not its skeleton, has been laid out.
+  const onContentSizeChange = useCallback(() => {
+    if (summary && pendingScrollY.current > 0) {
+      scrollRef.current?.scrollTo({ y: pendingScrollY.current, animated: false });
+      pendingScrollY.current = 0;
+    }
+  }, [summary]);
+
+  return {
+    ...shown,
+    period,
+    refresh,
+    scrollRef,
+    scrollHandlers: { onContentSizeChange, onScroll, onScrollBeginDrag },
+    selectPeriod,
+  };
 }

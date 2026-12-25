@@ -60,6 +60,7 @@ function subscription(overrides: Partial<PushSubscriptionRow> = {}): PushSubscri
     userId: "user-1",
     token: "native-fcm-token-test",
     platform: "ios",
+    locale: null,
     lastNotifiedItemId: null,
     lastNotifiedAt: null,
     lastWeeklySupportAt: new Date("2026-06-24T12:00:00.000Z"),
@@ -246,6 +247,149 @@ describe("notification job", () => {
     expect(messages).toContain(
       "info:Notification sent: subscriptionId=sub-weekly userId=user-weekly itemId=weekly_support",
     );
+  });
+
+  describe("notification language", () => {
+    const now = new Date("2026-06-24T12:00:00.000Z");
+
+    async function pushedText() {
+      const pushed: Record<string, { title: string; body: string }> = {};
+      await runNotificationJob({} as never, {
+        now,
+        logger: createLogger().logger,
+        sendPush: async (row, { title, body }) => {
+          pushed[row.id] = { title, body };
+          return { ok: true, invalidToken: false, error: null };
+        },
+      });
+      return pushed;
+    }
+
+    for (const { count, title } of [
+      { count: 0, title: "Mala nedelja je i dalje nedelja" },
+      { count: 2, title: "Briga je našla nekoliko trenutaka" },
+      { count: 4, title: "Vratio/la si se na nekoliko stvari" },
+    ]) {
+      it(`sends the Serbian weekly note after ${count} tends`, async () => {
+        listPushSubscriptions.mockImplementation(() =>
+          Promise.resolve([subscription({ lastWeeklySupportAt: null, locale: "sr" })]),
+        );
+        listRecentEventsForUser.mockImplementation(() =>
+          Promise.resolve(Array.from({ length: count }) as never),
+        );
+
+        expect((await pushedText())["sub-1"]?.title).toBe(title);
+      });
+    }
+
+    it("sends reminders in each device's language and falls back to English", async () => {
+      listPushSubscriptions.mockImplementation(() =>
+        Promise.resolve([
+          subscription({ id: "sr", locale: "sr" }),
+          subscription({ id: "en", locale: "en" }),
+          subscription({ id: "unknown", locale: "de" }),
+          subscription({ id: "missing", locale: null }),
+        ]),
+      );
+      getReminderResponseForUser.mockImplementation(() =>
+        Promise.resolve({
+          reminders: [],
+          surfaceNow: [
+            {
+              itemId: "want-1",
+              name: "Posteljina",
+              type: "want",
+              status: "needs_attention",
+              daysSinceLastTended: 14,
+              sharedWith: null,
+              emphasis: "normal",
+              visibility: "now",
+              copy: "",
+            },
+          ],
+          nextWindowAt: null,
+          inAvailabilityWindow: true,
+        }),
+      );
+      const english = {
+        title: "Posteljina could use tending",
+        body: "Past its usual rhythm. Take a look when there is room.",
+      };
+
+      expect(await pushedText()).toEqual({
+        sr: {
+          title: "Posteljina: dobro bi došlo malo pažnje",
+          body: "Uobičajeni ritam je prošao. Pogledaj kada nađeš vremena.",
+        },
+        en: english,
+        unknown: english,
+        missing: english,
+      });
+    });
+  });
+
+  it("does not claim nothing needed tending when zero events are logged and an item needs attention", async () => {
+    const { logger } = createLogger();
+    const now = new Date("2026-06-24T12:00:00.000Z");
+    listPushSubscriptions.mockImplementation(() =>
+      Promise.resolve([
+        subscription({
+          id: "sub-weekly-attention",
+          userId: "user-weekly-attention",
+          lastWeeklySupportAt: null,
+        }),
+      ]),
+    );
+    listRecentEventsForUser.mockImplementation(() => Promise.resolve([]));
+    getReminderResponseForUser.mockImplementation(() =>
+      Promise.resolve({
+        reminders: [
+          {
+            itemId: "item-attention-1",
+            name: "Water plants",
+            type: "must",
+            rhythmDays: 7,
+            lifeArea: "household",
+            status: "needs_attention",
+            daysSinceLastTended: 10,
+            lastTendedAt: "2026-06-14T12:00:00.000Z",
+            emphasis: "strong",
+            visibility: "now",
+          },
+        ],
+        surfaceNow: [
+          {
+            itemId: "item-attention-1",
+            name: "Water plants",
+            type: "must",
+            rhythmDays: 7,
+            lifeArea: "household",
+            status: "needs_attention",
+            daysSinceLastTended: 10,
+            lastTendedAt: "2026-06-14T12:00:00.000Z",
+            emphasis: "strong",
+            visibility: "now",
+          },
+        ],
+        nextWindowAt: null,
+        inAvailabilityWindow: true,
+      }),
+    );
+
+    let sentBody = "";
+    const result = await runNotificationJob({} as never, {
+      now,
+      logger,
+      sendPush: async (_subscription, request) => {
+        expect(request.kind).toBe("weekly_support");
+        sentBody = request.body;
+        return { ok: true, invalidToken: false, error: null };
+      },
+    });
+
+    expect(result.sent).toBe(1);
+    expect(sentBody.toLowerCase()).not.toContain("nothing needed");
+    expect(sentBody.toLowerCase()).not.toContain("nothing was tended");
   });
 
   it("sends at most one reminder during an availability window even when the job runs again", async () => {

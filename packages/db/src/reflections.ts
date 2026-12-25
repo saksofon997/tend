@@ -1,8 +1,15 @@
-import { and, desc, eq, gte, lte } from "drizzle-orm";
-import type { Database } from "./client";
-import { reflections } from "./schema";
+import { and, desc, eq, gte, lt, lte } from "drizzle-orm";
+import type { Database, DbClient } from "./client";
+import { reflectionSaveOrders, reflections } from "./schema";
 
 export type ReflectionRow = typeof reflections.$inferSelect;
+
+export interface ReflectionSaveOrderInput {
+  writerId: string;
+  revision: number;
+}
+
+const SAVE_ORDER_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 export interface ListReflectionsOptions {
   from?: string;
@@ -32,7 +39,7 @@ export async function listReflectionsForUser(
 }
 
 export async function getReflectionForUser(
-  database: Database,
+  database: DbClient,
   userId: string,
   entryDate: string,
 ): Promise<ReflectionRow | null> {
@@ -46,7 +53,7 @@ export async function getReflectionForUser(
 }
 
 export async function upsertReflectionForUser(
-  database: Database,
+  database: DbClient,
   userId: string,
   input: { entryDate: string; body: string },
 ): Promise<ReflectionRow> {
@@ -76,7 +83,7 @@ export async function upsertReflectionForUser(
 }
 
 export async function deleteReflectionForUser(
-  database: Database,
+  database: DbClient,
   userId: string,
   entryDate: string,
 ): Promise<boolean> {
@@ -86,4 +93,53 @@ export async function deleteReflectionForUser(
     .returning({ id: reflections.id });
 
   return deleted.length > 0;
+}
+
+/**
+ * Applies a write unless the same client already saved a newer revision of this date.
+ * Returns the leaf as stored, which is the newer one when the write was stale.
+ */
+export async function saveOrderedReflectionForUser(
+  database: Database,
+  userId: string,
+  input: { entryDate: string; body: string; order: ReflectionSaveOrderInput },
+): Promise<ReflectionRow | null> {
+  const { entryDate, body, order } = input;
+
+  return database.transaction(async (tx) => {
+    const now = new Date();
+    const [accepted] = await tx
+      .insert(reflectionSaveOrders)
+      .values({ userId, entryDate, ...order, savedAt: now })
+      .onConflictDoUpdate({
+        target: [
+          reflectionSaveOrders.userId,
+          reflectionSaveOrders.entryDate,
+          reflectionSaveOrders.writerId,
+        ],
+        set: { revision: order.revision, savedAt: now },
+        setWhere: lt(reflectionSaveOrders.revision, order.revision),
+      })
+      .returning({ revision: reflectionSaveOrders.revision });
+
+    if (!accepted) {
+      return getReflectionForUser(tx, userId, entryDate);
+    }
+
+    await tx
+      .delete(reflectionSaveOrders)
+      .where(
+        and(
+          eq(reflectionSaveOrders.userId, userId),
+          lt(reflectionSaveOrders.savedAt, new Date(now.getTime() - SAVE_ORDER_RETENTION_MS)),
+        ),
+      );
+
+    if (body.trim().length === 0) {
+      await deleteReflectionForUser(tx, userId, entryDate);
+      return null;
+    }
+
+    return upsertReflectionForUser(tx, userId, { entryDate, body });
+  });
 }

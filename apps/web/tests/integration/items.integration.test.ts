@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { POST as register } from "@/app/api/v1/auth/register/route";
-import { DELETE as deleteItem, GET as getItem } from "@/app/api/v1/items/[id]/route";
+import {
+  DELETE as deleteItem,
+  GET as getItem,
+  PATCH as updateItem,
+} from "@/app/api/v1/items/[id]/route";
 import { POST as tendItem } from "@/app/api/v1/items/[id]/tend/route";
 import { POST as createItem, GET as getItems } from "@/app/api/v1/items/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
@@ -222,6 +226,134 @@ describe("items integration", () => {
       await deleteUserByEmail(getDb(), owner.email);
       await deleteUserByEmail(getDb(), friend.email);
     }
+  });
+
+  describe("editing a shared item", () => {
+    type SharedItem = {
+      id: string;
+      rhythmDays: number;
+      canDelete: boolean;
+      sharedWith: { email: string } | null;
+    };
+    type TestUser = Awaited<ReturnType<typeof registerTestUser>>;
+
+    async function withSharedItem(
+      run: (context: { owner: TestUser; friend: TestUser; itemId: string }) => Promise<void>,
+    ) {
+      if (!(await isDatabaseAvailable())) {
+        console.warn("Skipping: database not available");
+        return;
+      }
+
+      const owner = await registerTestUser();
+      const friend = await registerTestUser();
+
+      try {
+        const response = await createItem(
+          authedRequest("http://localhost/api/v1/items", owner.sessionId, {
+            method: "POST",
+            body: JSON.stringify({
+              name: "Dinner together",
+              type: "want",
+              rhythmDays: 14,
+              sharedWithEmail: friend.email,
+            }),
+          }),
+        );
+        expect(response.status).toBe(201);
+        const { item } = (await response.json()) as { item: SharedItem };
+        await run({ owner, friend, itemId: item.id });
+      } finally {
+        await deleteItemsForUser(getDb(), owner.userId);
+        await deleteItemsForUser(getDb(), friend.userId);
+        await deleteUserByEmail(getDb(), owner.email);
+        await deleteUserByEmail(getDb(), friend.email);
+      }
+    }
+
+    function patchItem(user: TestUser, itemId: string, body: Record<string, unknown>) {
+      return updateItem(
+        authedRequest(`http://localhost/api/v1/items/${itemId}`, user.sessionId, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        }),
+        { params: Promise.resolve({ id: itemId }) },
+      );
+    }
+
+    function openItem(user: TestUser, itemId: string) {
+      return getItem(authedRequest(`http://localhost/api/v1/items/${itemId}`, user.sessionId), {
+        params: Promise.resolve({ id: itemId }),
+      });
+    }
+
+    async function expectBothCanReopen(
+      { owner, friend, itemId }: { owner: TestUser; friend: TestUser; itemId: string },
+      rhythmDays: number,
+    ) {
+      const ownerResponse = await openItem(owner, itemId);
+      expect(ownerResponse.status).toBe(200);
+      const ownerView = (await ownerResponse.json()) as { item: SharedItem };
+      expect(ownerView.item).toMatchObject({
+        rhythmDays,
+        canDelete: true,
+        sharedWith: { email: friend.email },
+      });
+
+      const friendResponse = await openItem(friend, itemId);
+      expect(friendResponse.status).toBe(200);
+      const friendView = (await friendResponse.json()) as { item: SharedItem };
+      expect(friendView.item).toMatchObject({
+        rhythmDays,
+        canDelete: false,
+        sharedWith: { email: owner.email },
+      });
+    }
+
+    it("keeps both participants when the friend edits only the rhythm", async () => {
+      await withSharedItem(async (context) => {
+        const response = await patchItem(context.friend, context.itemId, { rhythmDays: 21 });
+
+        expect(response.status).toBe(200);
+        await expectBothCanReopen(context, 21);
+      });
+    });
+
+    it("keeps both participants when the friend's edit resends the owner's email", async () => {
+      await withSharedItem(async (context) => {
+        const response = await patchItem(context.friend, context.itemId, {
+          rhythmDays: 21,
+          sharedWithEmail: context.owner.email.toUpperCase(),
+        });
+
+        expect(response.status).toBe(200);
+        const { item } = (await response.json()) as { item: SharedItem };
+        expect(item.sharedWith?.email).toBe(context.owner.email);
+        await expectBothCanReopen(context, 21);
+      });
+    });
+
+    it("keeps both participants when the owner's edit resends the friend's email", async () => {
+      await withSharedItem(async (context) => {
+        const response = await patchItem(context.owner, context.itemId, {
+          rhythmDays: 21,
+          sharedWithEmail: context.friend.email,
+        });
+
+        expect(response.status).toBe(200);
+        await expectBothCanReopen(context, 21);
+      });
+    });
+
+    it("still removes sharing when the owner clears the friend's email", async () => {
+      await withSharedItem(async ({ owner, friend, itemId }) => {
+        const response = await patchItem(owner, itemId, { sharedWithEmail: null });
+
+        expect(response.status).toBe(200);
+        expect((await openItem(owner, itemId)).status).toBe(200);
+        expect((await openItem(friend, itemId)).status).toBe(404);
+      });
+    });
   });
 
   it("keeps last tended time when a backdated tend is logged", async () => {

@@ -1,5 +1,9 @@
 export const en = {
   "app.logo": "Tend",
+  "app.session.unavailable":
+    "We couldn’t reach Tend just now. You’re still signed in on this device.",
+  "app.session.retry": "Try again",
+  "app.session.signIn": "Sign in again",
   "app.startup.error": "Tend couldn’t start. Please try again.",
   "app.startup.retry": "Try again",
   "auth.apiUrl.label": "API URL",

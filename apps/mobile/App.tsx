@@ -249,6 +249,32 @@ function BootScreen({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
+function SessionRetryScreen({
+  onRetry,
+  onSignIn,
+}: {
+  onRetry: () => void;
+  onSignIn: () => void;
+}) {
+  return (
+    <SafeAreaView style={styles.bootScreen}>
+      <Image
+        accessibilityLabel={t("app.logo")}
+        resizeMode="contain"
+        source={require("./assets/tend-logo.png")}
+        style={styles.bootLogo}
+      />
+      <View style={styles.bootRecovery}>
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.bootMessage}>
+          {t("app.session.unavailable")}
+        </Text>
+        <PrimaryButton label={t("app.session.retry")} onPress={onRetry} />
+        <SecondaryButton label={t("app.session.signIn")} onPress={onSignIn} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
 function AppBootstrap() {
   const [api, setApi] = useState<TendApi | null>(null);
   const [user, setUser] = useState<UserResponse | null>(null);
@@ -257,6 +283,7 @@ function AppBootstrap() {
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [checkingSession, setCheckingSession] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [locale, setLocaleState] = useState<Locale>(getLocale());
   const [fontsLoaded, fontError] = useFonts(tendFonts);
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
@@ -287,6 +314,7 @@ function AppBootstrap() {
         }
 
         setApi(startup.api);
+        setSessionUnavailable(startup.sessionUnavailable);
         setUser(startup.user);
         setNeedsOnboarding(startup.needsOnboarding);
         if (startup.user) {
@@ -331,6 +359,7 @@ function AppBootstrap() {
 
   async function handleSignedIn(signedInUser: UserResponse, forceOnboarding = false) {
     setCheckingSession(true);
+    setSessionUnavailable(false);
     setUser(signedInUser);
     if (api) {
       void syncDefaultTimezone(api);
@@ -417,6 +446,15 @@ function AppBootstrap() {
             setResetToken(null);
             setAuthMode("signIn");
           }}
+        />
+      );
+    }
+
+    if (sessionUnavailable) {
+      return (
+        <SessionRetryScreen
+          onRetry={() => setBooting(true)}
+          onSignIn={() => setAuthMode("signIn")}
         />
       );
     }
@@ -3387,10 +3425,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   bootRecovery: {
-    alignItems: "center",
+    alignSelf: "center",
     gap: spacing.lg,
     maxWidth: 360,
     paddingHorizontal: spacing.lg,
+    width: "100%",
   },
   bootMessage: {
     color: colors.text,

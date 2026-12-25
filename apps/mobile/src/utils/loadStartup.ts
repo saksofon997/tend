@@ -12,10 +12,16 @@ export async function loadStartup(onLocaleLoaded: (locale: Locale) => void) {
     }
 
     const api = await TendApi.load();
-    const user = api.hasSession ? await restoreSession(api) : null;
+    const session = api.hasSession ? await restoreSession(api) : null;
+    const user = session?.status === "signedIn" ? session.user : null;
     const status = user ? await api.getOnboardingStatus().catch(() => ({ completed: true })) : null;
 
-    return { api, user, needsOnboarding: status?.completed === false };
+    return {
+      api,
+      user,
+      needsOnboarding: status?.completed === false,
+      sessionUnavailable: session?.status === "unavailable",
+    };
   } catch {
     return null;
   }

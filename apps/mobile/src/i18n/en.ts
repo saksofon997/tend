@@ -76,6 +76,8 @@ export const en = {
   "availability.removeWindow": "Remove window",
   "availability.startTime": "Start time",
   "availability.save": "Save availability",
+  "availability.saveFailed.unreachable":
+    "We couldn't confirm the save. Your changes are still here. Try again.",
   "availability.saved": "Availability saved.",
   "availability.saving": "Saving…",
   "availability.subtitle":

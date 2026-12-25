@@ -19,7 +19,15 @@ import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from "react-
 // Below this text-relative width, two time fields side by side break "18:00" across lines.
 const SINGLE_ROW_MIN_WIDTH = 340;
 
-export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack: () => void }) {
+export function AvailabilityScreen({
+  api,
+  onBack,
+  onSavingChange,
+}: {
+  api: TendApi;
+  onBack: () => void;
+  onSavingChange: (saving: boolean) => void;
+}) {
   const {
     addWindow,
     byDay,
@@ -40,8 +48,12 @@ export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack: () =
       return;
     }
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => true);
-    return () => subscription.remove();
-  }, [saving]);
+    onSavingChange(true);
+    return () => {
+      subscription.remove();
+      onSavingChange(false);
+    };
+  }, [onSavingChange, saving]);
 
   return (
     <>

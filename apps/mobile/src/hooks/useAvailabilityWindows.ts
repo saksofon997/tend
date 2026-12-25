@@ -1,4 +1,5 @@
 import type { AvailabilityWindowResponse } from "@/types";
+import { ApiError } from "@api/apiError";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import type { AvailabilityWindow } from "@tend/domain";
@@ -120,7 +121,11 @@ export function useAvailabilityWindows(api: TendApi) {
       setSavedWindows(editable);
       setSuccess(true);
     } catch (error) {
-      setSaveError(getErrorMessage(error, t("errors.availability.save")));
+      setSaveError(
+        isUnreachable(error)
+          ? t("availability.saveFailed.unreachable")
+          : getErrorMessage(error, t("errors.availability.save")),
+      );
     } finally {
       savePending.current = false;
       setSaving(false);
@@ -144,6 +149,11 @@ export function useAvailabilityWindows(api: TendApi) {
     success,
     updateWindow,
   };
+}
+
+// TendApi reports network failures and timeouts as status 0 with an English diagnostic message.
+function isUnreachable(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0;
 }
 
 function toEditableWindow(window: AvailabilityWindowResponse): EditableWindow {

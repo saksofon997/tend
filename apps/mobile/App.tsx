@@ -518,7 +518,7 @@ function AuthSplashScreen({
   );
 }
 
-function AuthedApp({
+export function AuthedApp({
   api,
   locale,
   onLocaleChange,
@@ -532,6 +532,7 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -576,6 +577,7 @@ function AuthedApp({
             <SettingsScreen
               api={api}
               locale={locale}
+              onAvailabilitySavingChange={setSavingAvailability}
               onLocaleChange={onLocaleChange}
               user={user}
               onSignedOut={onSignedOut}
@@ -583,7 +585,7 @@ function AuthedApp({
           );
         }}
       </AnimatedTabScreen>
-      <BottomBar activeTab={activeTab} onChange={setActiveTab} />
+      <BottomBar activeTab={activeTab} disabled={savingAvailability} onChange={setActiveTab} />
     </SafeAreaView>
   );
 }
@@ -689,8 +691,9 @@ function TabIconSlot({
 
 function BottomBar({
   activeTab,
+  disabled,
   onChange,
-}: { activeTab: AppScreenKey; onChange: (tab: TabKey) => void }) {
+}: { activeTab: AppScreenKey; disabled: boolean; onChange: (tab: TabKey) => void }) {
   const insets = useSafeAreaInsets();
   const items = tabItems();
   const activeKey: TabKey = activeTab === "activity" ? "checkIn" : activeTab;
@@ -826,11 +829,13 @@ function BottomBar({
                 key={key}
                 accessibilityRole="button"
                 accessibilityLabel={label}
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ disabled, selected: active }}
                 android_ripple={{ color: "rgba(89, 109, 85, 0.14)", borderless: false }}
+                disabled={disabled}
                 style={({ pressed }) => [
                   isAdd ? styles.addTabButton : styles.tabButton,
                   pressed ? styles.tabPressed : null,
+                  disabled ? styles.buttonDisabled : null,
                 ]}
                 onPress={() => onChange(key)}
                 onLayout={(event) => {
@@ -2661,12 +2666,14 @@ function EditItemScreen({
 function SettingsScreen({
   api,
   locale,
+  onAvailabilitySavingChange,
   onLocaleChange,
   user,
   onSignedOut,
 }: {
   api: TendApi;
   locale: Locale;
+  onAvailabilitySavingChange: (saving: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   user: UserResponse;
   onSignedOut: () => void;
@@ -2763,7 +2770,11 @@ function SettingsScreen({
   if (showAvailability) {
     return (
       <ScreenScroll keyboardShouldPersistTaps="handled">
-        <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />
+        <AvailabilityScreen
+          api={api}
+          onBack={() => setShowAvailability(false)}
+          onSavingChange={onAvailabilitySavingChange}
+        />
       </ScreenScroll>
     );
   }

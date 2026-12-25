@@ -3,7 +3,12 @@ import { StyleSheet, Text, View } from "react-native";
 
 export function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }) {
   return (
-    <View style={[styles.box, tone === "error" ? styles.error : styles.info]}>
+    <View
+      accessible
+      accessibilityLiveRegion="polite"
+      accessibilityRole={tone === "error" ? "alert" : undefined}
+      style={[styles.box, tone === "error" ? styles.error : styles.info]}
+    >
       <Text style={[styles.text, tone === "error" ? styles.errorText : styles.infoText]}>
         {message}
       </Text>

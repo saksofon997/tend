@@ -78,6 +78,8 @@ export const sr = {
   "availability.removeWindow": "Ukloni termin",
   "availability.startTime": "Početno vreme",
   "availability.save": "Sačuvaj dostupnost",
+  "availability.saveFailed.unreachable":
+    "Nismo uspeli da potvrdimo čuvanje. Tvoje izmene su i dalje ovde. Pokušaj ponovo.",
   "availability.saved": "Dostupnost je sačuvana.",
   "availability.saving": "Čuvanje…",
   "availability.subtitle":

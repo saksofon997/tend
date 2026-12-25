@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { AvailabilityWindowResponse } from "@/types";
-import type { TendApi } from "@api/tendApi";
+import { ApiError } from "@api/apiError";
+import { TendApi } from "@api/tendApi";
 import type { AvailabilityWindow } from "@tend/domain";
 import { type ReactTestInstance, type ReactTestRenderer, act, create } from "react-test-renderer";
 import { hardwareBackHandlers, windowDimensions } from "../helpers/nativeModuleMocks";
@@ -51,7 +52,9 @@ let screen: ReactTestRenderer;
 
 async function open(api: TendApi) {
   await act(async () => {
-    screen = create(<AvailabilityScreen api={api} onBack={() => undefined} />);
+    screen = create(
+      <AvailabilityScreen api={api} onBack={() => undefined} onSavingChange={() => undefined} />,
+    );
   });
 }
 
@@ -200,6 +203,48 @@ describe("AvailabilityScreen saving", () => {
     server.failSaves = false;
     await press("Save availability");
     expect(server.schedule).toHaveLength(3);
+  });
+});
+
+describe("AvailabilityScreen save errors", () => {
+  for (const locale of ["en", "sr"] as const) {
+    it(`announces localized recovery copy when the server is unreachable (${locale})`, async () => {
+      setLocale(locale);
+      const { api } = fakeServer(savedHours);
+      const realApi = await TendApi.load();
+      api.saveAvailability = (windows) => realApi.saveAvailability(windows);
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async () => {
+        throw new TypeError("Network request failed");
+      }) as unknown as typeof fetch;
+
+      try {
+        await open(api);
+        await press(`${t("availability.addWindow")}, ${t("availability.day.friday")}`);
+        await press(t("availability.save"));
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+
+      const [alert] = screen.root.findAll(
+        (node) => (node.type as unknown) === "View" && node.props.accessibilityRole === "alert",
+      );
+      expect(alert?.findByType("Text" as never).children.join("")).toBe(
+        t("availability.saveFailed.unreachable"),
+      );
+      expect(buttons(t("availability.removeWindow"))).toHaveLength(3);
+    });
+  }
+
+  it("shows the server's own message when it rejects the schedule", async () => {
+    const { api } = fakeServer(savedHours);
+    api.saveAvailability = async () => {
+      throw new ApiError("Windows overlap", 400);
+    };
+    await open(api);
+    await press("Add window, Friday");
+    await press("Save availability");
+    expect(texts()).toContain("Windows overlap");
   });
 });
 

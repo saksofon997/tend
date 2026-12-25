@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import "../helpers/nativeModuleMocks";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { useHomeItems } from "../../src/hooks/useHomeItems";
@@ -18,7 +19,11 @@ function item(id: string, lifeArea: string) {
 }
 
 function fakeApi(listItems: () => Promise<ItemResponse[]>) {
-  return { listItems: async () => ({ items: await listItems() }) } as unknown as TendApi;
+  return {
+    listItems: async () => ({ items: await listItems() }),
+    listReminders: async () => ({ surfaceNow: [] }),
+    getSettings: async () => ({ settings: { timezone: "UTC" } }),
+  } as unknown as TendApi;
 }
 
 async function mount<Result>(useHook: () => Result) {
@@ -40,12 +45,8 @@ const NEEDS_OPEN = { ...CLOSED, needsAttention: true };
 describe("Home items across tab switches", () => {
   async function visit(memory: HomeMemory) {
     const items = [item("walk", "health"), item("call", "home")];
-    const screen = await mount(() =>
-      useHomeItems(
-        fakeApi(async () => items),
-        memory,
-      ),
-    );
+    const api = fakeApi(async () => items);
+    const screen = await mount(() => useHomeItems(api, memory));
     await act(async () => screen.result.current.setLifeAreaFilter("health"));
     await screen.leave();
   }
@@ -57,7 +58,7 @@ describe("Home items across tab switches", () => {
 
     const screen = await mount(() => useHomeItems(api, memory));
 
-    expect(screen.result.current.loading).toBe(false);
+    expect(screen.result.current.loaded).toBe(true);
     expect(screen.result.current.lifeAreaFilter).toBe("health");
     expect(screen.result.current.items).toHaveLength(2);
   });

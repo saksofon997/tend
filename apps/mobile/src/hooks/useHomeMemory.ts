@@ -10,7 +10,7 @@ export interface HomeMemory {
   sections: Partial<Record<HomeSection, { open: boolean; whenDefault: boolean }>>;
   scrollY: number;
   items: ItemResponse[] | null;
-  highlight: ReminderResponse | null;
+  surfaceNow: ReminderResponse[];
   swipeHintVisible: boolean;
 }
 
@@ -20,7 +20,7 @@ export function createHomeMemory(): HomeMemory {
     sections: {},
     scrollY: 0,
     items: null,
-    highlight: null,
+    surfaceNow: [],
     swipeHintVisible: false,
   };
 }

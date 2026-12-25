@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +24,7 @@ interface UserMenuProps {
 export function UserMenu({ onOpenChange }: UserMenuProps) {
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
-  const { signOut, signingOut } = useSignOut();
+  const { signOut, signingOut, signOutFailed } = useSignOut();
 
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
@@ -54,9 +55,20 @@ export function UserMenu({ onOpenChange }: UserMenuProps) {
         <DropdownMenuItem onSelect={() => router.push("/settings")}>
           {t("settings.open")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={signingOut} onSelect={() => void signOut()}>
+        <DropdownMenuItem
+          disabled={signingOut}
+          onSelect={(event) => {
+            event.preventDefault();
+            void signOut();
+          }}
+        >
           {signingOut ? t("settings.signingOut") : t("settings.signOut")}
         </DropdownMenuItem>
+        {signOutFailed && (
+          <Alert variant="error" className="mt-1 w-56">
+            {t("settings.signOutFailed")}
+          </Alert>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

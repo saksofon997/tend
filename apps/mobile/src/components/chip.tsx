@@ -46,6 +46,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 44,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   chipSelected: {
     backgroundColor: colors.primaryMuted,
@@ -55,6 +56,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   label: {
+    flexShrink: 1,
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,

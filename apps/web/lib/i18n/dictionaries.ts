@@ -184,19 +184,13 @@ export const en = {
   "landing.howItWorks": "How Tend works",
   "landing.closing.title": "Start with one small thing, whenever it suits you.",
   "landing.createAccount": "Create an account",
-  "landing.feature.friend.body":
-    "Add a friend's email to coffee, walks, or check-ins. The Tend appears for both of you.",
-  "landing.feature.friend.title": "Tend with a friend",
-  "landing.feature.rhythm.body":
-    "Keep the same quiet rhythm and status language, whether a Tend belongs to you or is shared.",
-  "landing.feature.rhythm.title": "Shared without pressure",
-  "landing.feature.tended.body":
-    "Either person can mark a shared Tend as tended, so care counts when it happens.",
-  "landing.feature.tended.title": "One tended moment is enough",
-  "landing.features.subtitle":
-    "For the recurring care that naturally involves someone else, Tend can keep both people gently aware.",
   "landing.features.imageAlt":
     "Two people setting a dinner table for a shared recurring care moment",
+  "landing.features.story.shared":
+    "Maya adds Luka’s email, so this weekly Tend appears for both of them.",
+  "landing.features.story.tended":
+    "Either one can mark it tended. On Thursday they cook, Luka marks it once, and it’s tended for Maya too.",
+  "landing.features.story.title": "Dinner together",
   "landing.features.title": "Care can belong to two people",
   "landing.checkIn.point.days.body":
     "Weekday patterns help you notice when care naturally finds a moment.",
@@ -611,18 +605,11 @@ export const sr = {
   "landing.howItWorks": "Kako Tend radi",
   "landing.closing.title": "Počni od jedne male stvari, kad ti odgovara.",
   "landing.createAccount": "Napravi nalog",
-  "landing.feature.friend.body":
-    "Dodaj email prijatelja za kafu, šetnje ili javljanja. Tend će se pojaviti kod oboje.",
-  "landing.feature.friend.title": "Tend sa prijateljem",
-  "landing.feature.rhythm.body":
-    "Zadrži isti miran ritam i status, bilo da je Tend samo tvoj ili deljen.",
-  "landing.feature.rhythm.title": "Deljeno bez pritiska",
-  "landing.feature.tended.body":
-    "Bilo ko od vas može označiti deljeni Tend kao pobrinut, i to će se važiti za oboje.",
-  "landing.feature.tended.title": "Dovoljan je jedan trenutak brige",
-  "landing.features.subtitle":
-    "Za ponavljajuće stavke koje prirodno uključuju još nekog, Tend može nežno da obavesti obe osobe.",
   "landing.features.imageAlt": "Dve osobe postavljaju sto za deljeni ponavljajući trenutak brige",
+  "landing.features.story.shared": "Maja dodaje Lukin email, pa ovaj nedeljni Tend vide oboje.",
+  "landing.features.story.tended":
+    "Bilo ko od njih može da ga označi kao pobrinut. U četvrtak kuvaju zajedno, Luka ga označi jednom i pobrinut je i za Maju.",
+  "landing.features.story.title": "Zajednička večera",
   "landing.features.title": "Brigu je lakše podeliti sa drugom osobom",
 
   "landing.checkIn.point.days.body":

@@ -22,7 +22,7 @@ DigitalPlat (registrar)
 
 Vercel (apps/web)
     └── DATABASE_URL → Neon Postgres (pooled)
-    └── build runs db:migrate → Neon (unpooled)
+    └── production build runs db:migrate → Neon (unpooled)
 ```
 
 ---
@@ -101,7 +101,9 @@ Locally, the same names go in `.env` (gitignored). Forgot-password still returns
 
 ### Deploy
 
-Click **Deploy**. Each build runs `bun run db:migrate` then `next build`. Check the build log for `Migrations applied successfully`.
+Click **Deploy**. Each production build runs `bun run db:migrate` then `next build`. Check the build log for `Migrations applied successfully`.
+
+Preview builds skip migrations, because Preview uses the production database unless you give it its own `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. A preview that needs a new table or column will show errors until its migration reaches production.
 
 Smoke test:
 

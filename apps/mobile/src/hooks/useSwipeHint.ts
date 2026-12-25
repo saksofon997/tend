@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 const LEARNED_KEY = "tend.swipeLearned";
 
 /** Visible until the first successful swipe on this phone. */
-export function useSwipeHint() {
-  const [visible, setVisible] = useState(false);
+export function useSwipeHint(initiallyVisible = false) {
+  const [visible, setVisible] = useState(initiallyVisible);
 
   useEffect(() => {
     let mounted = true;

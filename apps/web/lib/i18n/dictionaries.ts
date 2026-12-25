@@ -153,6 +153,7 @@ export const en = {
   "errors.item.rhythmInteger": "Use a whole number of days",
   "errors.item.rhythmMax": "Rhythm must be 365 days or fewer",
   "errors.item.rhythmMin": "Rhythm must be at least 1 day",
+  "errors.item.saveRetry": "Could not save this item. Please try again.",
   "errors.item.update": "Unable to save changes",
   "errors.onboarding.finish": "Unable to finish setup",
   "errors.reflections.load": "Could not load reflections. Please try again.",
@@ -163,6 +164,7 @@ export const en = {
   "errors.signIn": "Unable to sign in",
   "footer.appInBeta": "App in beta",
   "footer.appVersion": "App {{appVersion}} · API {{apiVersion}}",
+  "footer.legal": "Legal and beta information",
   "footer.privacy": "Privacy",
   "footer.terms": "Terms",
   "filter.byArea.legend": "Filter by life area",
@@ -180,21 +182,15 @@ export const en = {
   "language.label": "Language",
   "language.serbian": "Serbian",
   "landing.howItWorks": "How Tend works",
+  "landing.closing.title": "Start with one small thing, whenever it suits you.",
   "landing.createAccount": "Create an account",
-  "landing.eyebrow": "Everyday care, without turning it into a chore.",
-  "landing.feature.friend.body":
-    "Add a friend's email to coffee, walks, or check-ins. The Tend appears for both of you.",
-  "landing.feature.friend.title": "Tend with a friend",
-  "landing.feature.rhythm.body":
-    "Keep the same quiet rhythm and status language, whether a Tend belongs to you or is shared.",
-  "landing.feature.rhythm.title": "Shared without pressure",
-  "landing.feature.tended.body":
-    "Either person can mark a shared Tend as tended, so care counts when it happens.",
-  "landing.feature.tended.title": "One tended moment is enough",
-  "landing.features.subtitle":
-    "For the recurring care that naturally involves someone else, Tend can keep both people gently aware.",
   "landing.features.imageAlt":
     "Two people setting a dinner table for a shared recurring care moment",
+  "landing.features.story.shared":
+    "Maya adds Luka’s email, so this weekly Tend appears for both of them.",
+  "landing.features.story.tended":
+    "Either one can mark it tended. On Thursday they cook, Luka marks it once, and it’s tended for Maya too.",
+  "landing.features.story.title": "Dinner together",
   "landing.features.title": "Care can belong to two people",
   "landing.checkIn.point.days.body":
     "Weekday patterns help you notice when care naturally finds a moment.",
@@ -217,18 +213,21 @@ export const en = {
   "landing.checkIn.subtitle":
     "Check In gathers the patterns that are actually useful: what you returned to, who shared care, and which days held those moments. Look at a week, a month, or longer.",
   "landing.checkIn.title": "Notice your tending rhythm",
-  "landing.point.awareness.body":
-    "Tend surfaces what could use attention with calm language. No red overdue badges, streaks, or guilt loops.",
-  "landing.point.awareness.title": "Awareness, not pressure",
-  "landing.point.life.body":
-    "Meditation, journaling, a walk, coffee with a friend, calling home — and the rest of life, if it still needs tending.",
-  "landing.point.life.title": "Built for the care that keeps you well",
-  "landing.point.scan.body":
-    "Open once or twice a week, see what drifted, mark something tended, and move on. No streaks, no overdue theater.",
-  "landing.point.scan.title": "Fast to scan",
+  "landing.ritual.intro":
+    "One everyday ritual from the preview above: calling your parents. No streaks, no overdue labels.",
+  "landing.ritual.name": "Call parents",
+  "landing.ritual.rhythm.body":
+    "Name it and say how often feels right. For a call home, that might be every 2 weeks.",
+  "landing.ritual.rhythm.title": "Choose a rhythm",
+  "landing.ritual.status.body":
+    "Eleven days after the last call, it shows as Getting stale. Once the 14 days have passed, it shows Needs attention.",
+  "landing.ritual.status.title": "See how it's doing",
+  "landing.ritual.tended.body":
+    "After the call, choose Mark tended, or swipe the item on a touchscreen. It is Fresh again and the rhythm starts over.",
+  "landing.ritual.tended.title": "Mark it tended",
   "landing.signIn": "Sign in",
   "landing.subtitle":
-    "Tend remembers the small recurring things that keep you well — rest, reflection, connection — without turning them into a to-do list. Shared Tends can appear for both people.",
+    "Tend remembers rest, reflection and connection, without turning them into a to-do list.",
   "landing.title": "A safe place to tend what keeps you well",
   "notFound.backHome": "Go back home",
   "notFound.title": "Page not found",
@@ -313,7 +312,10 @@ export const en = {
   "items.lastActivityPrefix": "Last tended",
   "items.markTended": "Mark tended",
   "items.markTendedConfirmed": "Tended",
+  "items.markTendedConfirmedFor": "Tended: {{name}}",
+  "items.markTendedFor": "Mark tended: {{name}}",
   "items.markTendedUpdating": "Updating…",
+  "items.markTendedUpdatingFor": "Updating…: {{name}}",
   "items.sharedWith": "With {{name}}",
   "nav.activity": "History",
   "nav.availability": "Availability",
@@ -370,6 +372,7 @@ export const en = {
   "settings.reset.working": "Resetting…",
   "settings.signOut": "Sign out",
   "settings.signingOut": "Signing out…",
+  "settings.signOutFailed": "Couldn’t sign out. Please try again.",
   "settings.subtitle": "Your account, language, and timezone.",
   "settings.timezone.label": "Timezone",
   "settings.timezone.save": "Save timezone",
@@ -387,8 +390,14 @@ export const en = {
   "common.showLess": "Show fewer",
   "common.showMore": "Show more",
   "items.add.moreOptions": "More options",
+  "errors.item.removeDay": "Could not remove this day. Please try again.",
   "items.detail.calendar.addDay": "Add this day",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
+  "items.detail.calendar.confirmRemoveDay.title": "Remove this day?",
   "items.detail.calendar.removeDay": "Remove",
+  "items.detail.calendar.refreshFailed": "Tending was saved, but the calendar couldn’t refresh.",
+  "items.detail.calendar.retryRefresh": "Refresh calendar",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",
   "items.detail.stats.usualGap": "Usually every",
@@ -565,6 +574,7 @@ export const sr = {
   "errors.item.rhythmInteger": "Koristi ceo broj dana",
   "errors.item.rhythmMax": "Ritam mora biti najviše 365 dana",
   "errors.item.rhythmMin": "Ritam mora biti najmanje 1 dan",
+  "errors.item.saveRetry": "Nije moguće sačuvati stavku. Pokušaj ponovo.",
   "errors.item.update": "Nije moguće sačuvati izmene",
   "errors.onboarding.finish": "Nije moguće završiti podešavanje",
   "errors.reflections.load": "Nije moguće učitati osvrte. Pokušaj ponovo.",
@@ -575,6 +585,7 @@ export const sr = {
   "errors.signIn": "Nije moguće prijaviti se",
   "footer.appInBeta": "Aplikacija u beti",
   "footer.appVersion": "Aplikacija {{appVersion}} · API {{apiVersion}}",
+  "footer.legal": "Pravne informacije i beta verzija",
   "footer.privacy": "Privatnost",
   "footer.terms": "Uslovi",
   "filter.byArea.legend": "Filtriranje po oblasti života",
@@ -592,20 +603,13 @@ export const sr = {
   "language.label": "Jezik",
   "language.serbian": "Srpski",
   "landing.howItWorks": "Kako Tend radi",
+  "landing.closing.title": "Počni od jedne male stvari, kad ti odgovara.",
   "landing.createAccount": "Napravi nalog",
-  "landing.eyebrow": "Svakodnevna briga, bez pretvaranja u obavezu.",
-  "landing.feature.friend.body":
-    "Dodaj email prijatelja za kafu, šetnje ili javljanja. Tend će se pojaviti kod oboje.",
-  "landing.feature.friend.title": "Tend sa prijateljem",
-  "landing.feature.rhythm.body":
-    "Zadrži isti miran ritam i status, bilo da je Tend samo tvoj ili deljen.",
-  "landing.feature.rhythm.title": "Deljeno bez pritiska",
-  "landing.feature.tended.body":
-    "Bilo ko od vas može označiti deljeni Tend kao pobrinut, i to će se važiti za oboje.",
-  "landing.feature.tended.title": "Dovoljan je jedan trenutak brige",
-  "landing.features.subtitle":
-    "Za ponavljajuće stavke koje prirodno uključuju još nekog, Tend može nežno da obavesti obe osobe.",
   "landing.features.imageAlt": "Dve osobe postavljaju sto za deljeni ponavljajući trenutak brige",
+  "landing.features.story.shared": "Maja dodaje Lukin email, pa ovaj nedeljni Tend vide oboje.",
+  "landing.features.story.tended":
+    "Bilo ko od njih može da ga označi kao pobrinut. U četvrtak kuvaju zajedno, Luka ga označi jednom i pobrinut je i za Maju.",
+  "landing.features.story.title": "Zajednička večera",
   "landing.features.title": "Brigu je lakše podeliti sa drugom osobom",
 
   "landing.checkIn.point.days.body":
@@ -629,18 +633,21 @@ export const sr = {
   "landing.checkIn.subtitle":
     "Pregled okuplja obrasce koji su zaista korisni: čemu si se vratio/la, ko je delio brigu i koji dani su držali te trenutke. Pogledaj nedelju, mesec ili duže.",
   "landing.checkIn.title": "Osvrti se na svoj ritam",
-  "landing.point.awareness.body":
-    "Tend prikazuje šta traži pažnju mirnim jezikom. Bez crvenih oznaka kašnjenja, dugih nizova ili krivice.",
-  "landing.point.awareness.title": "Svest, ne pritisak",
-  "landing.point.life.body":
-    "Meditacija, dnevnik, šetnja, kafa sa prijateljem, poziv kući — i ostali deo života, ako i dalje treba brigu.",
-  "landing.point.life.title": "Napravljen za brigu koja te drži na okupu",
-  "landing.point.scan.body":
-    "Otvori jednom ili dvaput nedeljno, vidi šta je zapostavljeno, označi da si se za nešto pobrinuo i nastavi. Bez nizova i bez kaznenog kašnjenja.",
-  "landing.point.scan.title": "Brz pregled",
+  "landing.ritual.intro":
+    "Jedan svakodnevni ritual iz prikaza iznad: poziv roditeljima. Bez nizova i oznaka kašnjenja.",
+  "landing.ritual.name": "Poziv roditeljima",
+  "landing.ritual.rhythm.body":
+    "Daj mu naziv i izaberi koliko često ti prija. Za poziv kući to može biti na svake 2 nedelje.",
+  "landing.ritual.rhythm.title": "Izaberi ritam",
+  "landing.ritual.status.body":
+    "Jedanaest dana posle poslednjeg poziva vidiš status „Zapostavljeno“. Kada prođe 14 dana, vidiš „Traži pažnju“.",
+  "landing.ritual.status.title": "Pogledaj kako stoji",
+  "landing.ritual.tended.body":
+    "Posle poziva izaberi „Označi kao pobrinuto“ ili prevuci stavku na ekranu na dodir. Ponovo je „Sveže“ i ritam kreće iz početka.",
+  "landing.ritual.tended.title": "Označi kao pobrinuto",
   "landing.signIn": "Prijavi se",
   "landing.subtitle":
-    "Tend pamti male ponavljajuće stvari koje te drže na okupu — odmor, osmišljavanje, povezanost — bez pretvaranja u listu zadataka. Deljeni Tendovi mogu da se pojave kod dve osobe.",
+    "Tend pamti odmor, osmišljavanje i povezanost, bez pretvaranja u listu zadataka.",
   "landing.title": "Sigurno mesto da se pobrineš za ono što te drži na okupu",
   "notFound.backHome": "Nazad na početnu",
   "notFound.title": "Stranica nije pronađena",
@@ -725,7 +732,10 @@ export const sr = {
   "items.lastActivityPrefix": "Poslednji put pobrinuto",
   "items.markTended": "Označi kao pobrinuto",
   "items.markTendedConfirmed": "Pobrinuto",
+  "items.markTendedConfirmedFor": "Pobrinuto: {{name}}",
+  "items.markTendedFor": "Označi kao pobrinuto: {{name}}",
   "items.markTendedUpdating": "Čuvanje…",
+  "items.markTendedUpdatingFor": "Čuvanje…: {{name}}",
   "items.sharedWith": "Sa {{name}}",
   "nav.activity": "Istorija",
   "nav.availability": "Dostupnost",
@@ -781,6 +791,7 @@ export const sr = {
   "settings.reset.working": "Resetovanje…",
   "settings.signOut": "Odjavi se",
   "settings.signingOut": "Odjavljivanje…",
+  "settings.signOutFailed": "Odjava nije uspela. Pokušaj ponovo.",
   "settings.subtitle": "Tvoj nalog, jezik i vremenska zona.",
   "settings.timezone.label": "Vremenska zona",
   "settings.timezone.save": "Sačuvaj vremensku zonu",
@@ -798,8 +809,15 @@ export const sr = {
   "common.showLess": "Prikaži manje",
   "common.showMore": "Prikaži više",
   "items.add.moreOptions": "Više opcija",
+  "errors.item.removeDay": "Nije moguće ukloniti ovaj dan. Pokušaj ponovo.",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
   "items.detail.calendar.removeDay": "Ukloni",
+  "items.detail.calendar.refreshFailed":
+    "Briga je zabeležena, ali kalendar nije mogao da se osveži.",
+  "items.detail.calendar.retryRefresh": "Osveži kalendar",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",
   "items.detail.stats.usualGap": "Obično na",

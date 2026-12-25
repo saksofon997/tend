@@ -1,5 +1,6 @@
 import { SceneBackground } from "@/components/scene-background";
 import {
+  FOCUS_RESTORE_DELAY_MS,
   LIFE_AREA_ORDER,
   WEEKDAYS,
   dateInputToIso,
@@ -33,6 +34,11 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import type { TendApi } from "@api/tendApi";
+import {
+  ActivityActionsMenu,
+  ActivityRowSummary,
+  activityEventSummary,
+} from "@components/activity-row";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -72,6 +78,7 @@ import type {
   TendItemType,
   TendPreset,
 } from "@tend/domain";
+import { confirmActivityRemoval } from "@utils/activityRemoval";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
 import { resolveEditDismissal } from "@utils/editDismissal";
@@ -112,7 +119,6 @@ import {
   LogOut,
   type LucideIcon,
   MoveHorizontal,
-  Pencil,
   Plus,
   RefreshCw,
   Settings,
@@ -2041,25 +2047,40 @@ function ActivityScreen({
     useActivityEvents(api, filters, canRequest);
   const { showEmpty, showSkeleton } = listView({ count: events.length, error, loaded });
 
-  function confirmDelete(eventId: string) {
-    Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.remove"),
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteActivity(eventId);
-            onHistoryChange();
-          } catch (deleteError) {
-            Alert.alert(
-              t("errors.activity.delete"),
-              getErrorMessage(deleteError, t("errors.retry")),
-            );
-          }
-        },
+  const actionButtons = useRef(new Map<string, View>());
+  const titleRef = useRef<Text>(null);
+
+  const registerActions = useCallback((eventId: string, node: View | null) => {
+    if (node) {
+      actionButtons.current.set(eventId, node);
+    } else {
+      actionButtons.current.delete(eventId);
+    }
+  }, []);
+
+  const restoreFocus = useCallback((eventId: string | null) => {
+    // Android drops a focus request made while a dialog or menu is still closing.
+    setTimeout(() => {
+      const target = (eventId && actionButtons.current.get(eventId)) || titleRef.current;
+      if (target) {
+        AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+      }
+    }, FOCUS_RESTORE_DELAY_MS);
+  }, []);
+
+  function confirmDelete(event: ActivityEntryResponse) {
+    confirmActivityRemoval({
+      eventId: event.id,
+      eventSummary: activityEventSummary(event),
+      eventIds: groups.flatMap((group) => group.events.map((entry) => entry.id)),
+      alert: Alert.alert,
+      remove: async (eventId) => {
+        await deleteActivity(eventId);
+        onHistoryChange();
       },
-    ]);
+      describeError: (deleteError) => getErrorMessage(deleteError, t("errors.retry")),
+      restoreFocus,
+    });
   }
 
   async function changeEventDate(eventId: string, tendedAt: string) {
@@ -2071,7 +2092,9 @@ function ActivityScreen({
     <ScreenScroll>
       <View style={styles.pageHeader}>
         <BackLink label={t("activity.back")} onPress={onBack} />
-        <Text style={styles.pageTitle}>{t("activity.title")}</Text>
+        <Text ref={titleRef} accessibilityRole="header" style={styles.pageTitle}>
+          {t("activity.title")}
+        </Text>
         <Text style={styles.pageSubtitle}>{t("activity.subtitle")}</Text>
       </View>
 
@@ -2183,8 +2206,10 @@ function ActivityScreen({
                   <ActivityEventRow
                     key={event.id}
                     event={event}
-                    onDelete={() => confirmDelete(event.id)}
+                    onDelete={() => confirmDelete(event)}
                     onUpdate={changeEventDate}
+                    registerActions={registerActions}
+                    restoreFocus={restoreFocus}
                   />
                 ))}
               </View>
@@ -2433,11 +2458,20 @@ function ActivityEventRow({
   event,
   onDelete,
   onUpdate,
+  registerActions,
+  restoreFocus,
 }: {
   event: ActivityEntryResponse;
   onDelete: () => void;
   onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  registerActions: (eventId: string, node: View | null) => void;
+  restoreFocus: (eventId: string) => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const actionsRef = useCallback(
+    (node: View | null) => registerActions(event.id, node),
+    [event.id, registerActions],
+  );
   const [editing, setEditing] = useState(false);
   const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt));
   const [saving, setSaving] = useState(false);
@@ -2454,6 +2488,7 @@ function ActivityEventRow({
     try {
       await onUpdate(event.id, dateInputToIso(dateValue));
       setEditing(false);
+      restoreFocus(event.id);
     } catch (updateError) {
       Alert.alert(t("errors.activity.update"), getErrorMessage(updateError, t("errors.retry")));
     } finally {
@@ -2464,11 +2499,17 @@ function ActivityEventRow({
   function handleCancel() {
     setDateValue(isoToDateInputValue(event.tendedAt));
     setEditing(false);
+    restoreFocus(event.id);
+  }
+
+  function closeMenu() {
+    setMenuOpen(false);
+    restoreFocus(event.id);
   }
 
   if (editing) {
     return (
-      <View style={[styles.activityRow, styles.activityEditRow]}>
+      <View style={styles.activityRow}>
         <View style={styles.activityEditHeader}>
           <Text style={styles.cardTitle}>{event.itemName}</Text>
           <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
@@ -2484,13 +2525,19 @@ function ActivityEventRow({
         <View style={styles.activityEditActions}>
           <TouchableOpacity
             disabled={saving}
-            style={[styles.secondaryButtonSmall, saving ? styles.buttonDisabled : null]}
+            accessibilityRole="button"
+            style={[
+              styles.secondaryButtonSmall,
+              styles.activityEditButton,
+              saving ? styles.buttonDisabled : null,
+            ]}
             onPress={handleCancel}
           >
             <Text style={styles.secondaryButtonText}>{t("common.cancel")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             disabled={saving}
+            accessibilityRole="button"
             style={[styles.activitySaveButton, saving ? styles.buttonDisabled : null]}
             onPress={handleSave}
           >
@@ -2505,23 +2552,27 @@ function ActivityEventRow({
   }
 
   return (
-    <View style={styles.activityRow}>
-      <View style={styles.activityText}>
-        <Text style={styles.cardTitle}>{event.itemName}</Text>
-        <Text style={styles.metaText}>
-          {t(event.itemType === "must" ? "type.must" : "type.want")}
-        </Text>
-        <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
-      </View>
-      <View style={styles.activityActions}>
-        <IconButton label={t("activity.editEvent")} onPress={() => setEditing(true)}>
-          <Pencil size={18} color={colors.textMuted} />
-        </IconButton>
-        <IconButton label={t("activity.removeEvent")} onPress={onDelete}>
-          <Trash2 size={18} color={colors.textMuted} />
-        </IconButton>
-      </View>
-    </View>
+    <>
+      <ActivityRowSummary
+        event={event}
+        actionsRef={actionsRef}
+        menuOpen={menuOpen}
+        onOpenActions={() => setMenuOpen(true)}
+      />
+      <ActivityActionsMenu
+        event={event}
+        visible={menuOpen}
+        onClose={closeMenu}
+        onEdit={() => {
+          setMenuOpen(false);
+          setEditing(true);
+        }}
+        onRemove={() => {
+          setMenuOpen(false);
+          onDelete();
+        }}
+      />
+    </>
   );
 }
 
@@ -3724,27 +3775,15 @@ const styles = StyleSheet.create({
     marginTop: -spacing.sm,
   },
   activityRow: {
-    alignItems: "center",
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderRadius: radius.lg,
     borderWidth: 1,
-    flexDirection: "row",
     gap: spacing.md,
-    justifyContent: "space-between",
     padding: spacing.lg,
   },
   activityText: {
     flex: 1,
-  },
-  activityActions: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  activityEditRow: {
-    alignItems: "stretch",
-    flexDirection: "column",
   },
   activityEditHeader: {
     marginBottom: spacing.sm,
@@ -3752,8 +3791,12 @@ const styles = StyleSheet.create({
   activityEditActions: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
     justifyContent: "flex-end",
+  },
+  activityEditButton: {
+    minHeight: 48,
   },
   activitySaveButton: {
     alignItems: "center",
@@ -3761,7 +3804,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     flexDirection: "row",
     gap: spacing.xs,
-    minHeight: 36,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
   },
   activitySaveButtonText: {

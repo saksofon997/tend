@@ -64,7 +64,7 @@ mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
 
 mock.module("lucide-react-native", () =>
   Object.fromEntries(
-    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet"
+    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot EllipsisVertical Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Pencil Sprout Trash2 TreePine Users Wallet"
       .split(" ")
       .map((name) => [name, name]),
   ),
@@ -80,4 +80,8 @@ mock.module("@utils/storage", () => ({
       storageCalls.push({ action: "set", key, value });
     },
   },
+}));
+
+mock.module("react-native-safe-area-context", () => ({
+  SafeAreaView: "SafeAreaView",
 }));

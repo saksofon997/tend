@@ -108,7 +108,7 @@ function ActivityRowSkeleton() {
         <SkeletonBone height={16} width="72%" rounded={radius.sm} />
         <SkeletonBone height={14} width="40%" rounded={radius.sm} style={styles.activityMeta} />
       </View>
-      <SkeletonBone height={42} width={42} rounded={radius.md} />
+      <SkeletonBone height={48} width={48} rounded={radius.md} />
     </View>
   );
 }

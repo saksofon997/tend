@@ -117,6 +117,7 @@ import { getErrorMessage } from "@utils/networkError";
 import { onboardingPreviousStep, onboardingStepNumber } from "@utils/onboardingSteps";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { presetFormValues } from "@utils/presets";
+import type { LeaveGuard } from "@utils/requestLeave";
 import { formatRhythm } from "@utils/rhythm";
 import { createSingleFlight } from "@utils/singleFlight";
 import { storage } from "@utils/storage";
@@ -146,6 +147,7 @@ import {
   Trash2,
 } from "lucide-react-native";
 import {
+  type MutableRefObject,
   type ReactNode,
   type Ref,
   memo,
@@ -558,6 +560,18 @@ export function AuthedApp({
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
   const [savingAvailability, setSavingAvailability] = useState(false);
+  const availabilityLeaveGuard = useRef<LeaveGuard | null>(null);
+  const changeTab = useCallback(
+    (tab: TabKey) => {
+      const guard = availabilityLeaveGuard.current;
+      if (guard && tab !== activeTab) {
+        guard(() => setActiveTab(tab));
+      } else {
+        setActiveTab(tab);
+      }
+    },
+    [activeTab, setActiveTab],
+  );
 
   useEffect(() => {
     void syncStoredPushToken(api, user.id);
@@ -613,6 +627,7 @@ export function AuthedApp({
       <SettingsScreen
         api={api}
         locale={locale}
+        availabilityLeaveGuard={availabilityLeaveGuard}
         onAvailabilitySavingChange={setSavingAvailability}
         onLocaleChange={onLocaleChange}
         user={user}
@@ -631,7 +646,7 @@ export function AuthedApp({
         <BottomBar
           activeTab={activeTab}
           disabled={savingAvailability}
-          onChange={setActiveTab}
+          onChange={changeTab}
           reducedMotion={reducedMotion}
         />
       </SafeAreaView>
@@ -2656,6 +2671,7 @@ function EditItemScreen({
 function SettingsScreen({
   api,
   locale,
+  availabilityLeaveGuard,
   onAvailabilitySavingChange,
   onLocaleChange,
   user,
@@ -2663,6 +2679,7 @@ function SettingsScreen({
 }: {
   api: TendApi;
   locale: Locale;
+  availabilityLeaveGuard: MutableRefObject<LeaveGuard | null>;
   onAvailabilitySavingChange: (saving: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   user: UserResponse;
@@ -2684,6 +2701,8 @@ function SettingsScreen({
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const { disable, disconnect, pushToken, register, registering, statusMessage } =
     usePushNotifications(api, user.id);
+
+  const closeAvailability = useCallback(() => setShowAvailability(false), []);
 
   useEffect(() => {
     let mounted = true;
@@ -2789,7 +2808,8 @@ function SettingsScreen({
     return (
       <AvailabilityScreen
         api={api}
-        onBack={() => setShowAvailability(false)}
+        leaveGuard={availabilityLeaveGuard}
+        onBack={closeAvailability}
         onSavingChange={onAvailabilitySavingChange}
       />
     );

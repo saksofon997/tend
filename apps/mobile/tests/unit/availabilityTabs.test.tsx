@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { AvailabilityWindowResponse, UserResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
-import { constantsState } from "../helpers/nativeModuleMocks";
+import { alertButtons, constantsState } from "../helpers/nativeModuleMocks";
 
 import { setLocale } from "@i18n";
 import { type ReactTestInstance, type ReactTestRenderer, act, create } from "react-test-renderer";
@@ -103,6 +103,8 @@ describe("bottom tabs during an availability save", () => {
     );
 
     await tap("Home");
+    expect(button("Save availability")).toBeDefined();
+    await act(async () => alertButtons.find(({ text }) => text === "Discard changes")?.onPress?.());
     expect(button("Save availability")).toBeUndefined();
   });
 });

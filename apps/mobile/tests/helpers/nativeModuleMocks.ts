@@ -48,6 +48,7 @@ export const motionState = {
 export const hardwareBackHandlers = new Set<() => boolean>();
 
 export const windowState = { width: 360, height: 640, fontScale: 1 };
+export const alertButtons: Array<{ text: string; onPress?: () => void }> = [];
 export const focusEvents: Array<[unknown, string]> = [];
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
@@ -100,7 +101,11 @@ mock.module("react-native", () => ({
     sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
   },
   ActivityIndicator: "ActivityIndicator",
-  Alert: { alert: () => undefined },
+  Alert: {
+    alert: (_title: string, _message?: string, buttons: typeof alertButtons = []) => {
+      alertButtons.splice(0, alertButtons.length, ...buttons);
+    },
+  },
   Animated: {
     Value: class {
       constructor(readonly value: number) {}

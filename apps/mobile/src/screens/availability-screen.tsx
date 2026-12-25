@@ -14,10 +14,12 @@ import {
   saveBarState,
   summarizeDayHours,
 } from "@utils/availabilityDays";
+import { type LeaveGuard, requestLeave } from "@utils/requestLeave";
 import { endTimeForStart } from "@utils/timeOptions";
 import { ChevronDown, Plus, Trash2 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   BackHandler,
   ScrollView,
   StyleSheet,
@@ -28,16 +30,30 @@ import {
 } from "react-native";
 
 const STACKED_FONT_SCALE = 1.15;
+
+function confirmDiscard(discard: () => void) {
+  Alert.alert(
+    t("availability.discard.title"),
+    t("availability.discard.message"),
+    [
+      { text: t("availability.discard.keep"), style: "cancel" },
+      { text: t("availability.discard.confirm"), style: "destructive", onPress: discard },
+    ],
+    { cancelable: true },
+  );
+}
 const WEEKDAY_INDEXES = WEEKDAYS.map((_, dayOfWeek) => dayOfWeek);
 
 export function AvailabilityScreen({
   api,
   onBack,
   onSavingChange,
+  leaveGuard,
 }: {
   api: TendApi;
   onBack?: () => void;
   onSavingChange?: (saving: boolean) => void;
+  leaveGuard?: MutableRefObject<LeaveGuard | null>;
 }) {
   const {
     addWindow,
@@ -64,16 +80,41 @@ export function AvailabilityScreen({
   });
   const orderedDays = weekOrder(WEEKDAY_INDEXES, getLocale());
 
+  const leave = useCallback<LeaveGuard>(
+    (proceed) =>
+      requestLeave({ dirty: hasChanges, saving, leave: proceed, confirm: confirmDiscard }),
+    [hasChanges, saving],
+  );
+
+  useEffect(() => {
+    if (!leaveGuard) {
+      return;
+    }
+    leaveGuard.current = leave;
+    return () => {
+      leaveGuard.current = null;
+    };
+  }, [leave, leaveGuard]);
+
+  useEffect(() => {
+    if (!saving && !onBack) {
+      return;
+    }
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (onBack) {
+        leave(onBack);
+      }
+      return true;
+    });
+    return () => subscription.remove();
+  }, [leave, onBack, saving]);
+
   useEffect(() => {
     if (!saving) {
       return;
     }
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => true);
     onSavingChange?.(true);
-    return () => {
-      subscription.remove();
-      onSavingChange?.(false);
-    };
+    return () => onSavingChange?.(false);
   }, [onSavingChange, saving]);
 
   return (
@@ -81,7 +122,11 @@ export function AvailabilityScreen({
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View style={styles.header}>
           {onBack ? (
-            <BackLink label={t("onboarding.back")} disabled={saving} onPress={onBack} />
+            <BackLink
+              label={t("onboarding.back")}
+              disabled={saving}
+              onPress={() => leave(onBack)}
+            />
           ) : null}
           <Text style={styles.title}>{t("availability.title")}</Text>
           <Text style={styles.subtitle}>{t("availability.subtitle")}</Text>

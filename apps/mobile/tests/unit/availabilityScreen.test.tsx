@@ -203,7 +203,7 @@ describe("AvailabilityScreen saving", () => {
     expect(buttons("Remove window")).toHaveLength(1);
     expect(texts()).toContain("Availability saved.");
     expect(button("Add window, Friday").props.disabled).toBe(false);
-    expect(hardwareBackHandlers.size).toBe(0);
+    expect(hardwareBackHandlers.size).toBe(1);
   });
 
   it("keeps edits and allows another try when a save fails", async () => {

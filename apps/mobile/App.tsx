@@ -58,6 +58,12 @@ import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
 import { useHardwareBack } from "@hooks/useHardwareBack";
 import { useHomeItems } from "@hooks/useHomeItems";
+import {
+  type HomeMemory,
+  createHomeMemory,
+  useHomeScroll,
+  useHomeSections,
+} from "@hooks/useHomeMemory";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
@@ -631,6 +637,7 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const homeMemory = useRef(createHomeMemory()).current;
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
 
@@ -652,7 +659,7 @@ function AuthedApp({
       <AnimatedTabScreen activeTab={activeTab}>
         {(tab) => {
           if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
+            return <HomeScreen api={api} memory={homeMemory} user={user} />;
           }
 
           if (tab === "reflections") {
@@ -1828,9 +1835,17 @@ function PromoPager({
   );
 }
 
-function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
+function HomeScreen({
+  api,
+  memory,
+  user,
+}: {
+  api: TendApi;
+  memory: HomeMemory;
+  user: UserResponse;
+}) {
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
-  const swipeHint = useSwipeHint();
+  const swipeHint = useSwipeHint(memory.swipeHintVisible);
   const [{ detailItem, editingItem }, dispatchItemModal] = useReducer(
     itemModalReducer,
     closedItemModals,
@@ -1848,12 +1863,18 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     refreshing,
     setLifeAreaFilter,
     undoTend,
-  } = useHomeItems(api);
+  } = useHomeItems(api, memory);
+  const { scrollRef, scrollHandlers } = useHomeScroll(memory, loaded && items.length > 0);
 
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
     [groups.needsAttention.length, groups.gettingStale.length],
   );
+  const sections = useHomeSections(memory, sectionDefaults);
+
+  useEffect(() => {
+    memory.swipeHintVisible = swipeHint.visible;
+  }, [memory, swipeHint.visible]);
 
   const { showEmpty, showSkeleton } = listView({ count: items.length, error, loaded });
 
@@ -1894,7 +1915,12 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
 
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={() => void loadItems(true)}>
+      <ScreenScroll
+        refreshing={refreshing}
+        onRefresh={() => void loadItems(true)}
+        scrollRef={scrollRef}
+        scrollHandlers={scrollHandlers}
+      >
         <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
@@ -1923,28 +1949,28 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               </View>
             ) : null}
             <AttentionSection
-              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
               title={t("sections.needsAttention")}
               count={groups.needsAttention.length}
-              defaultOpen={sectionDefaults.needsAttention}
+              open={sections.isOpen("needsAttention")}
+              onToggle={() => sections.toggle("needsAttention")}
               items={groups.needsAttention}
               onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
               title={t("sections.gettingStale")}
               count={groups.gettingStale.length}
-              defaultOpen={sectionDefaults.gettingStale}
+              open={sections.isOpen("gettingStale")}
+              onToggle={() => sections.toggle("gettingStale")}
               items={groups.gettingStale}
               onOpen={openItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
               title={t("sections.lookingGood")}
               count={groups.lookingGood.length}
-              defaultOpen={sectionDefaults.lookingGood}
+              open={sections.isOpen("lookingGood")}
+              onToggle={() => sections.toggle("lookingGood")}
               items={groups.lookingGood}
               onOpen={openItem}
               onTend={handleMarkTended}
@@ -3101,20 +3127,20 @@ function SettingsScreen({
 function AttentionSection({
   title,
   count,
-  defaultOpen = true,
+  open,
+  onToggle,
   items,
   onOpen,
   onTend,
 }: {
   title: string;
   count: number;
-  defaultOpen?: boolean;
+  open: boolean;
+  onToggle: () => void;
   items: ItemResponse[];
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-
   if (count === 0) {
     return null;
   }
@@ -3125,7 +3151,7 @@ function AttentionSection({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={styles.sectionHeaderButton}
-        onPress={() => setOpen((current) => !current)}
+        onPress={onToggle}
       >
         <Text style={styles.sectionTitle}>{title}</Text>
         <Text style={styles.sectionCount}>{count}</Text>

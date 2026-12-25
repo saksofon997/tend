@@ -1,6 +1,7 @@
 import { REMINDER_POLL_MS } from "@/constants";
 import type { ItemResponse, ReminderResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
+import type { HomeMemory } from "@hooks/useHomeMemory";
 import { t } from "@i18n";
 import {
   HOME_DAY_CHECK_MS,
@@ -15,14 +16,18 @@ import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-export function useHomeItems(api: TendApi) {
-  const [items, setItems] = useState<ItemResponse[]>([]);
-  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
-  const [loaded, setLoaded] = useState(false);
+export function useHomeItems(api: TendApi, memory: HomeMemory) {
+  const [items, setItems] = useState<ItemResponse[]>(memory.items ?? []);
+  const [surfaceNow, setSurfaceNow] = useState(memory.surfaceNow);
+  const [loaded, setLoaded] = useState(Boolean(memory.items?.length));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
+  const [lifeAreaFilter, setLifeAreaFilter] = useState(memory.lifeAreaFilter);
   const timeZone = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    memory.lifeAreaFilter = lifeAreaFilter;
+  }, [lifeAreaFilter, memory]);
 
   const sync = useMemo(
     () =>
@@ -37,8 +42,10 @@ export function useHomeItems(api: TendApi) {
             api.getSettings().catch(() => null),
           ]),
         apply: ([itemsBody, reminders, settingsBody]) => {
+          memory.items = itemsBody.items;
           setItems(itemsBody.items);
           if (reminders) {
+            memory.surfaceNow = reminders.surfaceNow;
             setSurfaceNow(reminders.surfaceNow);
           }
           timeZone.current = settingsBody?.settings.timezone ?? timeZone.current;
@@ -50,7 +57,7 @@ export function useHomeItems(api: TendApi) {
           setError(getErrorMessage(loadError, t("errors.item.load")));
         },
       }),
-    [api],
+    [api, memory],
   );
 
   const loadItems = useCallback(
@@ -91,10 +98,12 @@ export function useHomeItems(api: TendApi) {
     (itemId: string) =>
       sync.mutate(async () => {
         const body = await api.tendItem(itemId);
-        setItems((current) => current.map((item) => (item.id === itemId ? body.item : item)));
+        const replace = (item: ItemResponse) => (item.id === itemId ? body.item : item);
+        memory.items = memory.items?.map(replace) ?? null;
+        setItems((current) => current.map(replace));
         return body;
       }),
-    [api, sync],
+    [api, memory, sync],
   );
 
   const undoTend = useCallback(

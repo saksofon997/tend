@@ -36,6 +36,7 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
   Platform: platformState,
   Pressable: "Pressable",
   StyleSheet: {

@@ -392,7 +392,11 @@ export const en = {
   "common.showLess": "Show fewer",
   "common.showMore": "Show more",
   "items.add.moreOptions": "More options",
+  "errors.item.removeDay": "Could not remove this day. Please try again.",
   "items.detail.calendar.addDay": "Add this day",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
+  "items.detail.calendar.confirmRemoveDay.title": "Remove this day?",
   "items.detail.calendar.removeDay": "Remove",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",
@@ -808,7 +812,11 @@ export const sr = {
   "common.showLess": "Prikaži manje",
   "common.showMore": "Prikaži više",
   "items.add.moreOptions": "Više opcija",
+  "errors.item.removeDay": "Nije moguće ukloniti ovaj dan. Pokušaj ponovo.",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
   "items.detail.calendar.removeDay": "Ukloni",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",

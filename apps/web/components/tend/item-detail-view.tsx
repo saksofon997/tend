@@ -189,9 +189,6 @@ export function ItemDetailView({
     router.refresh();
   }
 
-  const eventsOnSelectedDay = events.filter(
-    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
-  );
   const selectedDayTended = tendedDates.has(selectedDate);
 
   async function handleAddSelectedDay() {
@@ -209,11 +206,17 @@ export function ItemDetailView({
     setDayPending(true);
     setError(null);
     try {
-      for (const event of eventsOnSelectedDay) {
-        await handleEventDelete(event.id);
+      const response = await fetch(`/api/v1/items/${item.id}/days/${selectedDate}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(t("errors.item.removeDay"));
       }
+
+      await refreshDetail();
+      router.refresh();
     } catch {
-      setError(t("errors.activity.delete"));
+      setError(t("errors.item.removeDay"));
     } finally {
       setDayPending(false);
       setRemoveDayOpen(false);
@@ -404,7 +407,7 @@ export function ItemDetailView({
                   <CalendarPlus className="size-4" strokeWidth={1.5} aria-hidden />
                   {t("items.detail.calendar.addDay")}
                 </Button>
-              ) : eventsOnSelectedDay.length > 0 ? (
+              ) : selectedDayTended ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -458,8 +461,10 @@ export function ItemDetailView({
 
       <ConfirmDialog
         open={removeDayOpen}
-        title={t("activity.event.confirmRemove.title")}
-        description={t("activity.event.confirmRemove.message")}
+        title={t("items.detail.calendar.confirmRemoveDay.title")}
+        description={t("items.detail.calendar.confirmRemoveDay.message", {
+          date: sentenceDate,
+        })}
         confirmLabel={t("items.detail.calendar.removeDay")}
         cancelLabel={t("common.cancel")}
         variant="destructive"

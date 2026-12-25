@@ -356,6 +356,8 @@ export const sr = {
   "home.startWith": "Kad imaš trenutak, počni od ovoga: „{{name}}”.",
   "home.swipeHint": "Prevuci karticu levo ili desno da označiš kao pobrinuto.",
   "items.add.moreOptions": "Više opcija",
+  "items.add.moreOptions.dateSummary": "Poslednja briga {{date}}",
+  "items.add.moreOptions.emailSummary": "Unet je imejl prijatelja",
   "items.tendedNamed": "Pobrinuto: {{name}}",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
   "items.detail.calendar.removeDay": "Ukloni",

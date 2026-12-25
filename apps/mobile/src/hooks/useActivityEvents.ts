@@ -6,12 +6,13 @@ import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}) {
+export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadActivity = useCallback(async () => {
+    setLoading(true);
     setError(null);
     try {
       const body = await api.listActivity(filters);
@@ -24,6 +25,13 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
   }, [api, filters]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      setError(null);
+      setEvents((current) => (current.length > 0 ? [] : current));
+      return;
+    }
+
     let mounted = true;
 
     async function loadInitialActivity() {
@@ -37,7 +45,7 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     return () => {
       mounted = false;
     };
-  }, [loadActivity]);
+  }, [enabled, loadActivity]);
 
   const deleteActivity = useCallback(
     async (eventId: string) => {
@@ -63,12 +71,13 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     [api],
   );
 
-  const groups = useMemo(() => groupEventsByWeek(events), [events]);
+  const visibleEvents = enabled ? events : [];
+  const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
 
   return {
     deleteActivity,
     error,
-    events,
+    events: visibleEvents,
     groups,
     loadActivity,
     loading,

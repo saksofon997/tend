@@ -336,6 +336,7 @@ export const sr = {
   "activity.search.from": "Od",
   "activity.search.name": "Ime tenda",
   "activity.search.namePlaceholder": "Pretraži tend",
+  "activity.search.reversedDates": "Opseg datuma je obrnut. Podesi Od na ili pre Do.",
   "activity.search.title": "Pronađi tend",
   "activity.search.to": "Do",
   "activity.search.type": "Tip",

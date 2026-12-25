@@ -20,6 +20,7 @@ import {
 } from "@/utils/dewDrop";
 import { findSuggestedItem, pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults, getLeadingSection } from "@/utils/homeGroups";
+import { isHomeEmpty } from "@/utils/homeItemsLoad";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import {
@@ -1833,7 +1834,7 @@ function HomeScreen({
         {error ? <AlertBox message={error} tone="error" /> : null}
         {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
 
-        {!loading && !error && items.length === 0 ? (
+        {isHomeEmpty({ error, items, loading }) ? (
           <EmptyState
             title={t("home.empty.title")}
             body={t("home.empty.body")}

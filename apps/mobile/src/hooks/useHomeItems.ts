@@ -2,6 +2,7 @@ import type { ItemResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import { type LifeArea, compareForHome } from "@tend/domain";
+import { loadHomeItems } from "@utils/homeItemsLoad";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -18,16 +19,13 @@ export function useHomeItems(api: TendApi) {
         setRefreshing(true);
       }
 
-      setError(null);
-      try {
-        const body = await api.listItems();
-        setItems(body.items);
-      } catch (loadError) {
-        setError(getErrorMessage(loadError, t("errors.item.load")));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
+      await loadHomeItems(
+        () => api.listItems(),
+        (loadError) => getErrorMessage(loadError, t("errors.item.load")),
+        { setError, setItems },
+      );
+      setLoading(false);
+      setRefreshing(false);
     },
     [api],
   );

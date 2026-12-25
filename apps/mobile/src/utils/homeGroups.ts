@@ -15,7 +15,6 @@ const SECTION_ORDER = ["needsAttention", "gettingStale", "lookingGood"] as const
 
 export type AttentionSectionKey = (typeof SECTION_ORDER)[number];
 
-/** The section whose first card leads the list. */
 export function getLeadingSection(
   groups: Record<AttentionSectionKey, readonly unknown[]>,
 ): AttentionSectionKey | null {

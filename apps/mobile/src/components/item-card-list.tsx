@@ -7,7 +7,6 @@ import { StyleSheet, View } from "react-native";
 
 interface ItemCardListProps {
   items: ItemResponse[];
-  /** Explains the swipe under the first card. */
   showSwipeHint: boolean;
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;

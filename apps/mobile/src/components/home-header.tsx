@@ -12,7 +12,7 @@ interface HomeHeaderProps {
   onOpenSuggestion: () => void;
 }
 
-/** Kept short so the first card stays on a small screen; the item detail shows clipped names in full. */
+/** Kept short so the first card stays on a small screen with large text. */
 export function HomeHeader({
   displayName,
   suggestion,

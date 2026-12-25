@@ -37,6 +37,7 @@ import {
 import { AlertBox } from "@components/alert-box";
 import { AttentionSection } from "@components/attention-section";
 import { BackLink } from "@components/back-link";
+import { CheckInResult } from "@components/check-in-result";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
 import { IconButton } from "@components/icon-button";
@@ -47,7 +48,7 @@ import { OnboardingHeader } from "@components/onboarding-header";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
-import { ActivitySkeleton, CheckInSkeleton, HomeItemsSkeleton } from "@components/skeleton";
+import { ActivitySkeleton, HomeItemsSkeleton } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
 import { TabScreen } from "@components/tab-screen";
 import { TimeZonePicker } from "@components/time-zone-picker";
@@ -2221,9 +2222,9 @@ function CheckInScreen({
 
       {error ? <AlertBox message={error} tone="error" /> : null}
 
-      {loading ? <CheckInSkeleton label={t("common.loadingCheckIn")} /> : null}
-
-      {!loading && summary ? <CheckInSummaryContent summary={summary} /> : null}
+      <CheckInResult loading={loading} loadingLabel={t("common.loadingCheckIn")}>
+        {!loading && summary ? <CheckInSummaryContent summary={summary} /> : null}
+      </CheckInResult>
     </ScreenScroll>
   );
 }

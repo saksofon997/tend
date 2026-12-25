@@ -4,7 +4,14 @@ import { t } from "@i18n";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 export function createActivityLoader({
   setError,
@@ -12,34 +19,59 @@ export function createActivityLoader({
   setLoading,
 }: {
   setError: (error: string | null) => void;
-  setEvents: (events: ActivityEntryResponse[]) => void;
+  setEvents: Dispatch<SetStateAction<ActivityEntryResponse[]>>;
   setLoading: (loading: boolean) => void;
 }) {
   let latestRequest = 0;
+  let reload = async () => {};
+
+  async function fetchLatest(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+    latestRequest += 1;
+    const request = latestRequest;
+    setError(null);
+    try {
+      const body = await api.listActivity(filters);
+      if (request === latestRequest) {
+        setEvents(body.events);
+      }
+    } catch (loadError) {
+      if (request === latestRequest) {
+        setError(getErrorMessage(loadError, t("errors.activity.load")));
+      }
+    } finally {
+      if (request === latestRequest) {
+        setLoading(false);
+      }
+    }
+  }
 
   return {
     cancel() {
       latestRequest += 1;
+      reload = async () => {};
     },
-    async load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
-      latestRequest += 1;
-      const request = latestRequest;
+    load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+      reload = () => fetchLatest(api, filters);
       setLoading(true);
-      setError(null);
-      try {
-        const body = await api.listActivity(filters);
-        if (request === latestRequest) {
-          setEvents(body.events);
-        }
-      } catch (loadError) {
-        if (request === latestRequest) {
-          setError(getErrorMessage(loadError, t("errors.activity.load")));
-        }
-      } finally {
-        if (request === latestRequest) {
-          setLoading(false);
-        }
-      }
+      return reload();
+    },
+    async deleteEvent(api: Pick<TendApi, "deleteActivity">, eventId: string) {
+      await api.deleteActivity(eventId);
+      setEvents((current) => current.filter((event) => event.id !== eventId));
+      await reload();
+    },
+    async updateEvent(api: Pick<TendApi, "updateActivity">, eventId: string, tendedAt: string) {
+      const body = await api.updateActivity(eventId, tendedAt);
+      const updatedEvent: ActivityEntryResponse = {
+        id: body.event.id,
+        itemId: body.event.itemId,
+        itemName: body.item.name,
+        itemType: body.item.type,
+        tendedAt: body.event.tendedAt,
+        createdAt: body.event.createdAt,
+      };
+      setEvents((current) => replaceActivityEvent(current, updatedEvent));
+      await reload();
     },
   };
 }
@@ -66,27 +98,13 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
   }, [enabled, loader, loadActivity]);
 
   const deleteActivity = useCallback(
-    async (eventId: string) => {
-      await api.deleteActivity(eventId);
-      setEvents((current) => current.filter((event) => event.id !== eventId));
-    },
-    [api],
+    (eventId: string) => loader.deleteEvent(api, eventId),
+    [loader, api],
   );
 
   const updateActivity = useCallback(
-    async (eventId: string, tendedAt: string) => {
-      const body = await api.updateActivity(eventId, tendedAt);
-      const updatedEvent: ActivityEntryResponse = {
-        id: body.event.id,
-        itemId: body.event.itemId,
-        itemName: body.item.name,
-        itemType: body.item.type,
-        tendedAt: body.event.tendedAt,
-        createdAt: body.event.createdAt,
-      };
-      setEvents((current) => replaceActivityEvent(current, updatedEvent));
-    },
-    [api],
+    (eventId: string, tendedAt: string) => loader.updateEvent(api, eventId, tendedAt),
+    [loader, api],
   );
 
   const visibleEvents = enabled ? events : [];

@@ -80,3 +80,4 @@ export function isoToDateInputValue(iso: string | null | undefined) {
 
   return todayDateInputValue(new Date(iso));
 }
+export const FOCUS_RESTORE_DELAY_MS = 300;

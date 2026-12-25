@@ -36,6 +36,7 @@ import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
+import { PageHeading } from "@components/page-heading";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { KeyboardAwareScreen, ScreenScroll } from "@components/screen-scroll";
@@ -2659,7 +2660,7 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
     <ScreenScroll keyboardShouldPersistTaps="handled">
       <View style={styles.pageHeader}>
         {onBack ? <BackLink label={t("nav.settings")} onPress={onBack} /> : null}
-        <Text style={styles.pageTitle}>{t("availability.title")}</Text>
+        <PageHeading title={t("availability.title")} />
         <Text style={styles.pageSubtitle}>{t("availability.subtitle")}</Text>
       </View>
 

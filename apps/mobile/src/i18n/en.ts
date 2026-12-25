@@ -271,7 +271,6 @@ export const en = {
   "sections.lookingGood": "Looking good",
   "sections.needsAttention": "Needs attention",
   "settings.account.title": "Settings",
-  "settings.availability.button": "Set availability",
   "settings.availability.subtitle":
     "Choose when Tend can send reminders, without keeping availability in the main tab bar.",
   "settings.availability.title": "Availability",

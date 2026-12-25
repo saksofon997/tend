@@ -5,6 +5,7 @@ import { AlertBox } from "@components/alert-box";
 import { BackLink } from "@components/back-link";
 import { FormField, formInputStyles } from "@components/form-field";
 import { LanguageSwitch } from "@components/language-switch";
+import { PageHeading } from "@components/page-heading";
 import { PrimaryButton } from "@components/primary-button";
 import { ScreenScroll } from "@components/screen-scroll";
 import { type SettingsFeedback, SettingsGroup, SettingsRow } from "@components/settings-menu";
@@ -115,15 +116,18 @@ export function SettingsScreen({
     };
   }, [api]);
 
-  // Clears feedback already read on the page. A result that lands after leaving
-  // still shows, under its row in the menu.
+  // Clears only feedback the page being left has shown. Any other result has not been
+  // read yet and still shows in the menu.
   const closePage = useCallback(() => {
-    setTimezoneDraft(null);
-    setTimezoneFeedback(null);
-    setResetFeedback(null);
-    clearStatusMessage();
+    if (page === "timezone") {
+      setTimezoneDraft(null);
+      setTimezoneFeedback(null);
+    }
+    if (page === "notifications") {
+      clearStatusMessage();
+    }
     setPage(null);
-  }, [clearStatusMessage]);
+  }, [clearStatusMessage, page]);
 
   useEffect(() => {
     if (page) {
@@ -424,16 +428,10 @@ function SettingsPageLayout({
   onBack: () => void;
   children: ReactNode;
 }) {
-  const heading = useRef<Text>(null);
-
-  useEffect(() => focusAfterContentChange(() => heading.current), []);
-
   return (
     <ScreenScroll>
       <BackLink label={t("nav.settings")} onPress={onBack} />
-      <Text ref={heading} accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
+      <PageHeading title={title} />
       <Text style={styles.subtitle}>{subtitle}</Text>
       {children}
     </ScreenScroll>

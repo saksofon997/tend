@@ -197,6 +197,19 @@ describe("Settings pages", () => {
     });
   }
 
+  it("moves focus to the heading when a page opens", async () => {
+    await open(fakeApi().api);
+    await press("Notifications, Off");
+    settledFocusLabel();
+
+    expect(accessibilityFocusCalls).toEqual([
+      expect.objectContaining({
+        accessibilityRole: "header",
+        children: t("settings.notifications.title"),
+      }),
+    ]);
+  });
+
   it("returns to the Availability row after closing Availability", async () => {
     await open(fakeApi().api);
     await press("Availability");
@@ -320,6 +333,60 @@ describe("Notifications page", () => {
     await press("Settings");
     expect(button("Notifications, Off")).toBeDefined();
     expect(texts().some((text) => text.includes("Push notifications"))).toBe(false);
+  });
+});
+
+describe("A result that lands while another page is open", () => {
+  function deferredFailure() {
+    let fail: () => void = () => undefined;
+    const request = () =>
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error("Network request failed"));
+      });
+    return { request, fail: () => act(async () => fail()) };
+  }
+
+  it("keeps a failed reset for the menu", async () => {
+    const { request, fail } = deferredFailure();
+    await open(fakeApi({ resetTend: request }).api);
+    await press("Reset Tend");
+    await act(async () => alertCalls[0]?.buttons[1]?.onPress?.());
+
+    await press("Language, English");
+    await fail();
+    await press("Settings");
+
+    expect(texts()).toContain(t("settings.reset.error"));
+  });
+
+  it("keeps a failed timezone save for the menu", async () => {
+    const { request, fail } = deferredFailure();
+    await open(fakeApi({ saveSettings: request }).api);
+    await press("Timezone, Europe/Paris");
+    await press("Save timezone");
+    await press("Settings");
+
+    await press("Language, English");
+    await fail();
+    await press("Settings");
+
+    expect(texts()).toContain(t("errors.settings.save"));
+  });
+
+  it("keeps a failed notification registration for the menu", async () => {
+    const { request, fail } = deferredFailure();
+    await open(fakeApi({ savePushSubscription: request }).api);
+    await press("Notifications, Off");
+    await act(async () => {
+      screen.root.findAll((node) => node.props.accessibilityRole === "radio")[0]?.props.onPress();
+    });
+    await press("Settings");
+
+    await press("Language, English");
+    await fail();
+    await press("Settings");
+
+    expect(texts()).toContain(t("errors.notifications.enable"));
   });
 });
 

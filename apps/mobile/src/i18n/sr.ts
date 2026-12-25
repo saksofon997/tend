@@ -276,7 +276,6 @@ export const sr = {
   "sections.lookingGood": "Izgleda dobro",
   "sections.needsAttention": "Traži pažnju",
   "settings.account.title": "Podešavanja",
-  "settings.availability.button": "Podesi dostupnost",
   "settings.availability.subtitle":
     "Izaberi kada Tend može da šalje podsetnike, bez držanja dostupnosti u glavnom meniju.",
   "settings.availability.title": "Dostupnost",

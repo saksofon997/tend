@@ -41,7 +41,7 @@ describe("mobile i18n", () => {
     expect(t("settings.notifications.disabled")).toBe("Reminders are off on this phone.");
     expect(t("settings.notifications.on")).toBe("On");
     expect(t("settings.notifications.off")).toBe("Off");
-    expect(t("settings.availability.button")).toBe("Set availability");
+    expect(t("settings.availability.title")).toBe("Availability");
   });
 
   it("uses web-aligned onboarding copy", () => {

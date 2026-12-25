@@ -13,6 +13,8 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const windowState = { width: 360, height: 640, fontScale: 1 };
+
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
 mock.module("expo-constants", () => ({
@@ -38,7 +40,9 @@ mock.module("react-native", () => ({
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
   View: "View",
+  useWindowDimensions: () => windowState,
 }));
 
 mock.module("@utils/storage", () => ({

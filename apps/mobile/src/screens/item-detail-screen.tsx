@@ -19,6 +19,7 @@ import {
   weekOrder,
   zonedCalendarDayNoon,
 } from "@tend/domain";
+import { LARGE_TEXT_SCALE } from "@utils/adaptiveLayout";
 import { dateLocale, formatDateInSentence, formatDisplayDate } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
@@ -33,6 +34,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -57,6 +59,7 @@ function daysInMonth(year: number, month: number) {
 }
 
 export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: ItemDetailScreenProps) {
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const [detail, setDetail] = useState<ItemDetailResponse | null>(null);
   const [timeZone, setTimeZone] = useState("UTC");
   const [loading, setLoading] = useState(true);
@@ -279,7 +282,7 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
 
           <View style={styles.weekRow}>
             {weekOrder(WEEKDAYS, getLocale()).map((key) => (
-              <Text key={key} style={styles.weekday}>
+              <Text key={key} accessibilityLabel={t(key)} style={styles.weekday}>
                 {t(key).slice(0, 2)}
               </Text>
             ))}
@@ -317,8 +320,11 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
               ),
             )}
           </View>
-          <View style={styles.selectedDay}>
-            <Text accessibilityLiveRegion="polite" style={[styles.metaText, styles.selectedText]}>
+          <View style={[styles.selectedDay, largeText ? styles.selectedDayStacked : null]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.metaText, largeText ? null : styles.selectedText]}
+            >
               {t(
                 selectedDate > today
                   ? "items.detail.calendar.selectedFuture"
@@ -432,6 +438,10 @@ const styles = StyleSheet.create({
     minHeight: 60,
     paddingTop: spacing.md,
   },
+  selectedDayStacked: {
+    alignItems: "flex-start",
+    flexDirection: "column",
+  },
   selectedText: {
     flex: 1,
   },
@@ -520,6 +530,8 @@ const styles = StyleSheet.create({
     width: 44,
   },
   monthLabel: {
+    flex: 1,
+    textAlign: "center",
     color: colors.text,
     fontFamily: fonts.display,
     fontSize: 18,

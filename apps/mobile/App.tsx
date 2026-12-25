@@ -55,6 +55,7 @@ import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
+import { useHardwareBack } from "@hooks/useHardwareBack";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
@@ -72,6 +73,14 @@ import type {
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
 import { resolveEditDismissal } from "@utils/editDismissal";
+import {
+  type AuthMode,
+  type ItemFormOrigin,
+  type OnboardingStepKey,
+  type RegisterOrigin,
+  resolveAuthBack,
+  resolveOnboardingBack,
+} from "@utils/flowBack";
 import { hasItemFormChanges, itemFormValuesFromItem } from "@utils/itemFormValues";
 import { closedItemModals, itemModalReducer } from "@utils/itemModalFlow";
 import { loadStartup } from "@utils/loadStartup";
@@ -121,7 +130,6 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
-  BackHandler,
   Easing,
   Image,
   KeyboardAvoidingView,
@@ -210,8 +218,6 @@ const TIMEZONE_OPTIONS = [
   "Australia/Sydney",
 ] as const;
 
-type AuthMode = "splash" | "signIn" | "register" | "forgotPassword" | "resetPassword";
-
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -281,6 +287,7 @@ function AppBootstrap() {
   const [user, setUser] = useState<UserResponse | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("splash");
+  const [registerOrigin, setRegisterOrigin] = useState<RegisterOrigin>("splash");
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [checkingSession, setCheckingSession] = useState(false);
@@ -390,6 +397,28 @@ function AppBootstrap() {
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
   }
 
+  const showingBootLoader = booting || !api || !fontsReady || checkingSession;
+
+  useHardwareBack(
+    useCallback(() => {
+      if (showingBootLoader || user) {
+        return false;
+      }
+
+      const action = resolveAuthBack(authMode, registerOrigin);
+      if (action.next) {
+        setAuthMode(action.next);
+      }
+
+      return action.consume;
+    }, [authMode, registerOrigin, showingBootLoader, user]),
+  );
+
+  function openRegister(origin: RegisterOrigin) {
+    setRegisterOrigin(origin);
+    setAuthMode("register");
+  }
+
   if (booting || !fontsReady || checkingSession) {
     return <BootScreen />;
   }
@@ -404,7 +433,7 @@ function AppBootstrap() {
         <LoginScreen
           api={api}
           locale={locale}
-          onCreateAccount={() => setAuthMode("register")}
+          onCreateAccount={() => openRegister("signIn")}
           onForgotPassword={() => setAuthMode("forgotPassword")}
           onLocaleChange={handleLocaleChange}
           onSignedIn={handleSignedIn}
@@ -463,7 +492,7 @@ function AppBootstrap() {
     return (
       <AuthSplashScreen
         locale={locale}
-        onCreateAccount={() => setAuthMode("register")}
+        onCreateAccount={() => openRegister("splash")}
         onLocaleChange={handleLocaleChange}
         onSignIn={() => setAuthMode("signIn")}
       />
@@ -601,8 +630,8 @@ function AuthedApp({
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+  useHardwareBack(
+    useCallback(() => {
       const action = resolveHardwareBackAction(activeTab);
 
       if (action.nextTab) {
@@ -610,10 +639,8 @@ function AuthedApp({
       }
 
       return action.consume;
-    });
-
-    return () => subscription.remove();
-  }, [activeTab]);
+    }, [activeTab]),
+  );
 
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
@@ -1458,9 +1485,6 @@ function ResetPasswordScreen({
   );
 }
 
-type OnboardingStepKey = "welcome" | "choose" | "preset" | "itemForm";
-type ItemFormOrigin = "choose" | "preset";
-
 interface ItemDraft {
   name: string;
   type: TendItemType;
@@ -1499,6 +1523,18 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft(todayDate));
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const goBack = useCallback(() => {
+    const action = resolveOnboardingBack(step, itemFormOrigin, submitting);
+    if (action.next) {
+      setError(null);
+      setStep(action.next);
+    }
+
+    return action.consume;
+  }, [itemFormOrigin, step, submitting]);
+
+  useHardwareBack(goBack);
 
   async function finishOnboarding() {
     setSubmitting(true);
@@ -1611,13 +1647,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
                 {submitting ? t("onboarding.skipping") : t("onboarding.skipForNow")}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.onboardingGhostButton}
-              onPress={() => {
-                setError(null);
-                setStep("welcome");
-              }}
-            >
+            <TouchableOpacity style={styles.onboardingGhostButton} onPress={goBack}>
               <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
             </TouchableOpacity>
           </>
@@ -1635,13 +1665,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
         title={t("onboarding.preset.title")}
         description={t("onboarding.preset.description")}
         footer={
-          <TouchableOpacity
-            style={styles.onboardingGhostButton}
-            onPress={() => {
-              setError(null);
-              setStep("choose");
-            }}
-          >
+          <TouchableOpacity style={styles.onboardingGhostButton} onPress={goBack}>
             <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
           </TouchableOpacity>
         }
@@ -1686,10 +1710,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
         <TouchableOpacity
           disabled={submitting}
           style={[styles.onboardingGhostButton, submitting ? styles.buttonDisabled : null]}
-          onPress={() => {
-            setError(null);
-            setStep(itemFormOrigin === "preset" ? "preset" : "choose");
-          }}
+          onPress={goBack}
         >
           <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
         </TouchableOpacity>

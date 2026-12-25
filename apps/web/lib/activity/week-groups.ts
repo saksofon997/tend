@@ -1,8 +1,6 @@
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import type { Locale } from "@/lib/i18n/dictionaries";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 const DATE_LOCALES: Record<Locale, string> = {
   en: "en-US",
   sr: "sr-Latn-RS",
@@ -18,10 +16,13 @@ function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function addCalendarDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
 function startOfWeek(date: Date): Date {
   const day = startOfDay(date);
-  day.setDate(day.getDate() - day.getDay());
-  return day;
+  return addCalendarDays(day, -day.getDay());
 }
 
 function toDateKey(date: Date): string {
@@ -50,7 +51,8 @@ export function formatActivityWeekLabel(
   locale: Locale = "en",
 ): string {
   const currentWeekStart = startOfWeek(now);
-  const previousWeekStart = new Date(currentWeekStart.getTime() - 7 * MS_PER_DAY);
+  // Use calendar days instead of 7 * 24h so DST transitions (23h/25h days) do not shift the date.
+  const previousWeekStart = addCalendarDays(currentWeekStart, -7);
 
   if (sameCalendarDay(weekStart, currentWeekStart)) {
     return locale === "sr" ? "Ove nedelje" : "This week";

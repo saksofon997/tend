@@ -36,6 +36,7 @@ export default async function HomePage() {
   return (
     <HomeView
       user={{ displayName: user.displayName }}
+      timeZone={timeZone}
       initialItems={items.map((item) =>
         serializeItem(
           item,

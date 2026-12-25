@@ -6,6 +6,7 @@ export interface ItemRegularityEvent {
 
 export interface ItemRegularity {
   tendedDates: string[];
+  tendedDayEventCounts: Record<string, number>;
   tendedDayCount: number;
   tendedDaysThisMonth: number;
   typicalGapDays: number | null;
@@ -42,14 +43,15 @@ export function buildItemRegularity(
   timeZone?: string,
 ): ItemRegularity {
   const zone = timeZone ?? "UTC";
-  const tendedDates = [
-    ...new Set(
-      events.flatMap((event) => {
-        const instant = eventInstant(event.tendedAt);
-        return instant ? [calendarDateString(instant, zone)] : [];
-      }),
-    ),
-  ].sort();
+  const tendedDayEventCounts: Record<string, number> = {};
+  for (const event of events) {
+    const instant = eventInstant(event.tendedAt);
+    if (instant) {
+      const date = calendarDateString(instant, zone);
+      tendedDayEventCounts[date] = (tendedDayEventCounts[date] ?? 0) + 1;
+    }
+  }
+  const tendedDates = Object.keys(tendedDayEventCounts).sort();
 
   const monthPrefix = calendarDateString(now, zone).slice(0, 7);
   const gaps: number[] = [];
@@ -71,6 +73,7 @@ export function buildItemRegularity(
 
   return {
     tendedDates,
+    tendedDayEventCounts,
     tendedDayCount: tendedDates.length,
     tendedDaysThisMonth: tendedDates.filter((date) => date.startsWith(monthPrefix)).length,
     typicalGapDays: median(gaps),

@@ -22,6 +22,21 @@ describe("weekly support", () => {
     expect(copy.body.toLowerCase()).not.toContain("overdue");
   });
 
+  it("does not claim nothing needed tending or infer care from missing logs in en or sr", () => {
+    const enCopy = weeklySupportCopy(0, "en");
+    expect(enCopy.body.toLowerCase()).not.toContain("nothing needed");
+    expect(enCopy.body.toLowerCase()).not.toContain("nothing was tended");
+    expect(enCopy.body.toLowerCase()).not.toContain("no care");
+
+    const srCopy = weeklySupportCopy(0, "sr");
+    expect(srCopy.title.length).toBeGreaterThan(0);
+    expect(srCopy.body.toLowerCase()).not.toContain("ništa nije");
+    expect(srCopy.body.toLowerCase()).not.toContain("propust");
+    expect(srCopy.body.toLowerCase()).not.toContain("kasni");
+    expect(weeklySupportCopy(1, "sr").title.length).toBeGreaterThan(0);
+    expect(weeklySupportCopy(4, "sr").title.length).toBeGreaterThan(0);
+  });
+
   it("looks back seven days when counting tends", () => {
     const now = new Date("2026-08-17T15:00:00.000Z");
     expect(weeklySupportLookbackStart(now).toISOString()).toBe("2026-08-10T15:00:00.000Z");

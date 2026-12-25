@@ -181,7 +181,6 @@ export const en = {
   "language.serbian": "Serbian",
   "landing.howItWorks": "How Tend works",
   "landing.createAccount": "Create an account",
-  "landing.eyebrow": "Everyday care, without turning it into a chore.",
   "landing.feature.friend.body":
     "Add a friend's email to coffee, walks, or check-ins. The Tend appears for both of you.",
   "landing.feature.friend.title": "Tend with a friend",
@@ -228,7 +227,7 @@ export const en = {
   "landing.point.scan.title": "Fast to scan",
   "landing.signIn": "Sign in",
   "landing.subtitle":
-    "Tend remembers the small recurring things that keep you well — rest, reflection, connection — without turning them into a to-do list. Shared Tends can appear for both people.",
+    "Tend remembers rest, reflection and connection, without turning them into a to-do list.",
   "landing.title": "A safe place to tend what keeps you well",
   "notFound.backHome": "Go back home",
   "notFound.title": "Page not found",
@@ -593,7 +592,6 @@ export const sr = {
   "language.serbian": "Srpski",
   "landing.howItWorks": "Kako Tend radi",
   "landing.createAccount": "Napravi nalog",
-  "landing.eyebrow": "Svakodnevna briga, bez pretvaranja u obavezu.",
   "landing.feature.friend.body":
     "Dodaj email prijatelja za kafu, šetnje ili javljanja. Tend će se pojaviti kod oboje.",
   "landing.feature.friend.title": "Tend sa prijateljem",
@@ -640,7 +638,7 @@ export const sr = {
   "landing.point.scan.title": "Brz pregled",
   "landing.signIn": "Prijavi se",
   "landing.subtitle":
-    "Tend pamti male ponavljajuće stvari koje te drže na okupu — odmor, osmišljavanje, povezanost — bez pretvaranja u listu zadataka. Deljeni Tendovi mogu da se pojave kod dve osobe.",
+    "Tend pamti odmor, osmišljavanje i povezanost, bez pretvaranja u listu zadataka.",
   "landing.title": "Sigurno mesto da se pobrineš za ono što te drži na okupu",
   "notFound.backHome": "Nazad na početnu",
   "notFound.title": "Stranica nije pronađena",

@@ -29,10 +29,10 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { AttentionSection } from "@components/attention-section";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
-import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
@@ -52,6 +52,7 @@ import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
@@ -1743,6 +1744,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
+  const reduceMotion = useReducedMotion();
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
   const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
   const {
@@ -1846,29 +1848,29 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               </View>
             ) : null}
             <AttentionSection
-              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
               title={t("sections.needsAttention")}
-              count={groups.needsAttention.length}
               defaultOpen={sectionDefaults.needsAttention}
               items={groups.needsAttention}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
               title={t("sections.gettingStale")}
-              count={groups.gettingStale.length}
               defaultOpen={sectionDefaults.gettingStale}
               items={groups.gettingStale}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
               title={t("sections.lookingGood")}
-              count={groups.lookingGood.length}
               defaultOpen={sectionDefaults.lookingGood}
               items={groups.lookingGood}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
@@ -3011,57 +3013,6 @@ function SettingsScreen({
   );
 }
 
-function AttentionSection({
-  title,
-  count,
-  defaultOpen = true,
-  items,
-  onOpen,
-  onTend,
-}: {
-  title: string;
-  count: number;
-  defaultOpen?: boolean;
-  items: ItemResponse[];
-  onOpen: (item: ItemResponse) => void;
-  onTend: (id: string) => Promise<boolean>;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-
-  if (count === 0) {
-    return null;
-  }
-
-  return (
-    <View style={styles.section}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.sectionHeaderButton}
-        onPress={() => setOpen((current) => !current)}
-      >
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionCount}>{count}</Text>
-        <View style={[styles.sectionChevronWrap, open ? styles.sectionChevronOpen : null]}>
-          <ChevronDown size={16} color={colors.textMuted} />
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.listStack}>
-          {items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onOpen={() => onOpen(item)}
-              onTend={() => onTend(item.id)}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function TimezoneDropdown({
   value,
   onChange,
@@ -3512,13 +3463,6 @@ const styles = StyleSheet.create({
   section: {
     marginTop: spacing.lg,
   },
-  sectionHeaderButton: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-    minHeight: 44,
-  },
   sectionHeader: {
     alignItems: "center",
     flexDirection: "row",
@@ -3541,9 +3485,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
-  },
-  sectionChevronWrap: {
-    marginLeft: "auto",
   },
   sectionChevronOpen: {
     transform: [{ rotate: "180deg" }],

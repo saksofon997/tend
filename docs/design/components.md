@@ -132,6 +132,8 @@ Decorative parchment painting: aged paper, distant hills, and plants with dew in
 
 **Used in:** `AppShell`, `AuthLayout`, `LandingPage`, `LegalPage`.
 
+**Props:** `variant?: "default" | "landing"`. `landing` shows only the privacy, terms and beta links, small and wrapping, with 44px targets. Only `LandingPage` uses it, below a closing invitation with a primary registration `Button`.
+
 ---
 
 ### TendLogoLink
@@ -398,11 +400,23 @@ Footer row                    — if counter and/or error
 
 **File:** `components/marketing/landing-page.tsx`
 
-**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy, Register + Sign in CTAs.
+**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy. The compact header holds logo, language and the only Sign in; the hero has a single Create an account button.
 
-**Layout:** Hero stays copy-left + preview-right. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
+**Layout:** Hero is copy-left + preview-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the preview in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`). How-it-works and Check In open with a centered `h2` intro (`max-w-2xl`); how-it-works follows it with [`LandingRitualWalkthrough`](#landingritualwalkthrough). Shared care is a single `Card` spread: the uncropped photograph beside the heading and one two-person ritual story from `lg`; below `lg` it stacks heading, photo, story.
 
 **Routes:** `/` (when no session)
+
+---
+
+### LandingRitualWalkthrough
+
+**File:** `components/marketing/landing-ritual-walkthrough.tsx`
+
+**Purpose:** "How Tend works" as one ritual (Call parents, every 2 weeks) in three numbered steps: choose a rhythm, see its status, mark it tended. The example matches the first hero preview image and the onboarding preset. Illustrations are static, built from `StatusBadge`, button and chip styles, and the app's relative-time copy.
+
+**Layout:** One card with light dividers; three columns from `md`, a vertical sequence below it.
+
+**Used in:** `LandingPage`
 
 ---
 
@@ -533,11 +547,12 @@ export function formatRelativeTended(date: Date | null, now: Date): string;
 
 **File:** `components/tend/tend-item-card.tsx` (mobile: `src/components/item-card.tsx`)
 
-One tend on home. A `LifeAreaTile` tinted by status, the full name, then type, last tended and rhythm on one quiet line. Names wrap; they are never cut off.
+One tend on home. A `LifeAreaTile` tinted by status and the full name. Names wrap; they are never cut off. Web follows with type, last tended and rhythm on one quiet line. The app follows with last tended, then rhythm, then type and sharing as quieter plain text.
 
-- **Touch:** no visible button. The card sits in `SwipeToTend`; swipe left or right to mark it tended.
+- **Touch:** the card sits in `SwipeToTend`; swipe left or right to mark it tended. Web shows no button. The app shows a quiet `MarkTendedButton` below the details, outside the target that opens them.
+- **Saving (app):** one write per item at a time across button, swipe and accessibility action.
 - **Mouse:** `MarkTendedButton` on the right.
-- **Not swiping:** on web the button stays in the page for screen readers. In the app the card exposes a "Mark tended" accessibility action. Item detail always has the button.
+- **Not swiping:** on web the button stays in the page for screen readers. In the app the details also expose a "Mark tended" accessibility action, and their spoken label includes the status. Item detail always has the button.
 - **Must + needs attention:** whole card tinted `--tend-type-must-bg`, normal border. No side stripe.
 - The whole card opens `/items/[id]`.
 
@@ -562,6 +577,7 @@ Collapsible group on home: display title, count pill, cards. Renders nothing whe
 ```tsx
 interface MarkTendedButtonProps {
   itemId: string;
+  itemName?: string;
   onTend: (id: string) => Promise<boolean | undefined>; // false: it did not save
   size?: "sm" | "default" | "lg";
   className?: string;
@@ -624,6 +640,14 @@ interface LifeAreaChipProps {
 ```
 
 Small pill: `text-xs`, `padding 6px 12px`, `radius-full`. Selected: `--tend-primary-muted` bg, `--tend-primary` text.
+
+---
+
+### LifeAreaPicker (mobile)
+
+**File:** `apps/mobile/src/components/life-area-picker.tsx`
+
+The optional life area on the mobile item form. One row with the current icon and label (or **None**) opens a single-choice dialog: **None** first, then every area, with the selection marked. Picking a row, Cancel, a tap outside, or Android Back closes it, and screen reader focus returns to the row.
 
 ---
 
@@ -771,6 +795,8 @@ Mobile: Embla vertical carousel of full leaves
 
 Lined paper (`tend-paper-leaf`) with a faint grain. Rules sit on the writing baseline and scroll with the text. Copy stays invitational — never overdue, streaks, or missed-day language. Max 1000 characters.
 
+Each page saves on its own after a pause in writing. Saving and saved feedback belong to the selected page; a page that failed to save keeps its error, named by day, until it saves.
+
 ### ReflectionLeaf
 
 **File:** `components/tend/reflection-leaf.tsx`
@@ -808,9 +834,10 @@ Quiet look-up bar on `/history`: tend name, must/want type, and an inclusive dat
 
 ```tsx
 interface ActivityListItemProps {
-  itemName: string;
-  tendedAt: Date | string;
-  onEdit?: () => void;
+  timeZone: string; // account time zone, used to show the day
+  entry: ActivityEntryResponse;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
+  onDelete: (eventId: string) => Promise<void>;
 }
 ```
 
@@ -878,6 +905,7 @@ Calendar-styled date control. Shows a formatted date (or placeholder) with a cal
 
 ```tsx
 interface ItemFormProps {
+  timeZone: string; // account time zone, used for today's date
   initial?: Partial<ItemFormValues>;
   onSubmit: (values: ItemFormValues) => Promise<void>;
   onCancel?: () => void;
@@ -890,6 +918,7 @@ interface ItemFormValues {
   rhythmDays: number;
   lifeArea: LifeArea | null;
   lastTendedDate: string; // YYYY-MM-DD input value
+  chosenTendedDate?: string; // only set when a day was picked
   sharedWithEmail: string;
 }
 ```
@@ -938,8 +967,9 @@ Month grid for one tend. Marks days that were tended. The week starts on Sunday 
 
 ```tsx
 interface TendEventRowProps {
+  timeZone: string; // account time zone, used to show the day
   event: TendEventResponse;
-  onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
+  onUpdate: (eventId: string, tendedOn: string) => Promise<void>;
   onDelete: (eventId: string) => Promise<void>;
 }
 ```

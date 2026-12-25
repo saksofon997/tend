@@ -795,6 +795,8 @@ Mobile: Embla vertical carousel of full leaves
 
 Lined paper (`tend-paper-leaf`) with a faint grain. Rules sit on the writing baseline and scroll with the text. Copy stays invitational — never overdue, streaks, or missed-day language. Max 1000 characters.
 
+Each page saves on its own after a pause in writing. Saving and saved feedback belong to the selected page; a page that failed to save keeps its error, named by day, until it saves.
+
 ### ReflectionLeaf
 
 **File:** `components/tend/reflection-leaf.tsx`

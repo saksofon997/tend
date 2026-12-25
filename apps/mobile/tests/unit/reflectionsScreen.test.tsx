@@ -18,7 +18,7 @@ it("keeps a saved reflection out of reach of autosave until retry loads its text
   const listReflections = spyOn(api, "listReflections")
     .mockRejectedValueOnce(new Error("Network request failed"))
     .mockReturnValueOnce(retry.promise);
-  const saveReflection = spyOn(api, "saveReflection").mockResolvedValue({ entry });
+  const saveReflection = spyOn(api.reflectionWriter, "write").mockResolvedValue({ entry });
 
   const actEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;

@@ -6,9 +6,14 @@ import { DatePickerField } from "@components/date-picker-field";
 import { SecondaryButton } from "@components/secondary-button";
 import { useKeyboardInset } from "@hooks/useKeyboardInset";
 import { t } from "@i18n";
-import { REFLECTION_BODY_MAX_LENGTH, notebookDates, shiftCalendarDate } from "@tend/domain";
+import {
+  REFLECTION_BODY_MAX_LENGTH,
+  type ReflectionSaveState,
+  createReflectionAutosave,
+  notebookDates,
+  shiftCalendarDate,
+} from "@tend/domain";
 import { formatDisplayDate } from "@utils/dates";
-import { createDraftSaver } from "@utils/draftSaver";
 import { getErrorMessage } from "@utils/networkError";
 import { paperLineCount, paperMetrics, paperRuleOffset } from "@utils/paperLines";
 import { replaceReflectionEntry } from "@utils/reflections";
@@ -48,8 +53,18 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   const [selectedDate, setSelectedDate] = useState(today);
   const [loadState, setLoadState] = useState<"loading" | "failed" | "ready">("loading");
   const loadRequest = useRef(0);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveStates, setSaveStates] = useState<Record<string, ReflectionSaveState>>({});
+  const [autosave] = useState(() =>
+    createReflectionAutosave({
+      writer: api.reflectionWriter,
+      onSaved: (entryDate, { entry }) => {
+        setEntries((current) => replaceReflectionEntry(current, entry, entryDate));
+      },
+      onStateChange: (entryDate, state) => {
+        setSaveStates((current) => ({ ...current, [entryDate]: state }));
+      },
+    }),
+  );
 
   const bodies = useMemo(() => {
     const map = new Map<string, string>();
@@ -116,36 +131,18 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     };
   }, [loadReflections]);
 
-  const persistLeaf = useCallback(
-    async (entryDate: string, body: string) => {
-      setSaveState("saving");
-      try {
-        const payload = await api.saveReflection(entryDate, body);
-        setEntries((current) => replaceReflectionEntry(current, payload.entry, entryDate));
-        setSaveError(null);
-        setSaveState("saved");
-      } catch (error) {
-        setSaveError(getErrorMessage(error, t("errors.reflections.save")));
-        setSaveState("idle");
-      }
-    },
-    [api],
-  );
-
-  const draftSaver = useMemo(
-    () => createDraftSaver((date, body) => void persistLeaf(date, body), 600),
-    [persistLeaf],
-  );
-
-  useEffect(() => () => draftSaver.flush(), [draftSaver]);
+  useEffect(() => {
+    const unsaved = autosave.resume();
+    setDrafts((current) => ({ ...unsaved, ...current }));
+    return () => autosave.flush();
+  }, [autosave]);
 
   function handleBodyChange(entryDate: string, body: string) {
     if (loadState !== "ready" || body.length > REFLECTION_BODY_MAX_LENGTH) {
       return;
     }
     setDrafts((current) => ({ ...current, [entryDate]: body }));
-    setSaveState("idle");
-    draftSaver.schedule(entryDate, body);
+    autosave.edit(entryDate, body);
   }
 
   function jumpToDate(nextDate: string) {
@@ -166,12 +163,16 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     return formatDisplayDate(date);
   }
 
-  const errorSpace = saveError ? errorHeight : 0;
+  const saveErrors = Object.entries(saveStates)
+    .flatMap(([date, state]) => (state.status === "error" ? [{ date, error: state.error }] : []))
+    .sort((left, right) => left.date.localeCompare(right.date));
+  const errorSpace = saveErrors.length > 0 ? errorHeight : 0;
   const pageTop = (writing ? spacing.sm : headerHeight) + errorSpace;
+  const selectedSaveStatus = saveStates[selectedDate]?.status;
   const saveStatus =
-    saveState === "saving"
+    selectedSaveStatus === "saving"
       ? t("reflections.saving")
-      : saveState === "saved"
+      : selectedSaveStatus === "saved"
         ? t("reflections.saved")
         : " ";
 
@@ -269,13 +270,15 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
             </Text>
           </View>
         )}
-        {saveError ? (
-          <Text
-            style={styles.error}
-            onLayout={(event) => setErrorHeight(event.nativeEvent.layout.height)}
-          >
-            {saveError}
-          </Text>
+        {saveErrors.length > 0 ? (
+          <View onLayout={(event) => setErrorHeight(event.nativeEvent.layout.height)}>
+            {saveErrors.map(({ date, error }) => (
+              <Text key={date} style={styles.error}>
+                {date === selectedDate ? null : `${labelFor(date)}: `}
+                {getErrorMessage(error, t("errors.reflections.save"))}
+              </Text>
+            ))}
+          </View>
         ) : null}
       </View>
     </View>

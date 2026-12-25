@@ -3,6 +3,7 @@ import "../helpers/nativeModuleMocks";
 import { todayDateInputValue } from "@/constants";
 import type { TendApi } from "@api/tendApi";
 import { shiftCalendarDate } from "@tend/domain";
+import { createReflectionWriter } from "@tend/domain";
 import { formatDisplayDate } from "@utils/dates";
 import { Children, type ReactNode, type Ref, useImperativeHandle, useState } from "react";
 import { TextInput } from "react-native";
@@ -75,7 +76,10 @@ it("opens and saves an unwritten page 45 days ago and returns to Today", async (
       entry: { id: entryDate, entryDate, body, createdAt: timestamp, updatedAt: timestamp },
     };
   });
-  const api = { listReflections: async () => ({ entries: [] }), saveReflection };
+  const api = {
+    listReflections: async () => ({ entries: [] }),
+    reflectionWriter: createReflectionWriter(saveReflection),
+  };
   let screen: ReactTestRenderer | undefined;
   try {
     await act(async () => {
@@ -100,7 +104,11 @@ it("opens and saves an unwritten page 45 days ago and returns to Today", async (
       visiblePage.props.onChangeText("A note for the older date");
       await saved.promise;
     });
-    expect(saveReflection).toHaveBeenCalledWith(olderDate, "A note for the older date");
+    expect(saveReflection).toHaveBeenCalledWith(
+      olderDate,
+      "A note for the older date",
+      expect.anything(),
+    );
 
     await act(() => root.findByProps({ children: "Today's page" }).parent?.props.onPress());
     await act(flushFrame);

@@ -23,6 +23,9 @@ export default async function ReflectionsPage() {
   const initialEntries = rows.map(serializeReflection);
 
   return (
-    <ReflectionsView user={{ displayName: user.displayName }} initialEntries={initialEntries} />
+    <ReflectionsView
+      user={{ id: user.id, displayName: user.displayName }}
+      initialEntries={initialEntries}
+    />
   );
 }

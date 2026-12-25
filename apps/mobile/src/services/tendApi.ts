@@ -12,7 +12,12 @@ import type {
   UserSettingsResponse,
 } from "@/types";
 import { ApiError } from "@api/apiError";
-import type { AvailabilityWindow, CheckInPeriod, CheckInSummary } from "@tend/domain";
+import {
+  type AvailabilityWindow,
+  type CheckInPeriod,
+  type CheckInSummary,
+  createReflectionWriter,
+} from "@tend/domain";
 import { type ActivityListParams, buildActivityListQuery } from "@utils/activitySearch";
 import { resolveStoredApiBaseUrl } from "@utils/apiBaseUrl";
 import { isDevMode } from "@utils/devMode";
@@ -72,6 +77,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 export class TendApi {
   baseUrl: string;
+  reflectionWriter = this.createReflectionWriter();
   private sessionCookie: string | null;
 
   private constructor(baseUrl: string, sessionCookie: string | null) {
@@ -103,7 +109,7 @@ export class TendApi {
   }
 
   async clearSession() {
-    this.sessionCookie = null;
+    this.changeSession(null);
     await storage.remove(SESSION_COOKIE_STORAGE_KEY);
   }
 
@@ -209,13 +215,6 @@ export class TendApi {
     );
   }
 
-  async saveReflection(entryDate: string, body: string) {
-    return this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
-      method: "PUT",
-      body: { body },
-    });
-  }
-
   async listActivity(limitOrOptions?: number | ActivityListParams) {
     return this.request<{ events: ActivityEntryResponse[] }>(
       `/api/v1/activity${buildActivityListQuery(limitOrOptions)}`,
@@ -283,6 +282,23 @@ export class TendApi {
     });
   }
 
+  private createReflectionWriter() {
+    return createReflectionWriter((entryDate, body, order) =>
+      this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
+        method: "PUT",
+        body: { body, order },
+      }),
+    );
+  }
+
+  private changeSession(sessionCookie: string | null) {
+    if (sessionCookie !== this.sessionCookie) {
+      this.reflectionWriter.close();
+      this.reflectionWriter = this.createReflectionWriter();
+    }
+    this.sessionCookie = sessionCookie;
+  }
+
   private async request<T>(
     path: string,
     options: { method?: string; body?: JsonRecord } = {},
@@ -332,7 +348,7 @@ export class TendApi {
     }
 
     const sessionCookie = rawCookie.split(";")[0];
-    this.sessionCookie = sessionCookie;
+    this.changeSession(sessionCookie);
     await storage.setString(SESSION_COOKIE_STORAGE_KEY, sessionCookie);
   }
 }

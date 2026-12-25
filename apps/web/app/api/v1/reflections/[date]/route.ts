@@ -7,7 +7,12 @@ import {
   formatZodError,
   upsertReflectionSchema,
 } from "@/lib/reflections/validation";
-import { deleteReflectionForUser, getReflectionForUser, upsertReflectionForUser } from "@tend/db";
+import {
+  deleteReflectionForUser,
+  getReflectionForUser,
+  saveOrderedReflectionForUser,
+  upsertReflectionForUser,
+} from "@tend/db";
 import { normalizeReflectionBody } from "@tend/domain";
 
 type RouteContext = {
@@ -59,8 +64,22 @@ export async function PUT(request: Request, context: RouteContext) {
     return jsonError(formatZodError(parsed.error), 400);
   }
 
+  const { order, userId } = parsed.data;
+  if (userId !== undefined && userId !== userOrError.id) {
+    return jsonError("This page belongs to a different account", 409);
+  }
+
   const normalized = normalizeReflectionBody(parsed.data.body);
   const database = getDb();
+
+  if (order) {
+    const entry = await saveOrderedReflectionForUser(database, userOrError.id, {
+      entryDate: parsedDate.data,
+      body: normalized,
+      order,
+    });
+    return jsonData({ entry: entry ? serializeReflection(entry) : null });
+  }
 
   if (normalized.trim().length === 0) {
     await deleteReflectionForUser(database, userOrError.id, parsedDate.data);

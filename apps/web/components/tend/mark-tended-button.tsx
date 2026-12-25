@@ -9,11 +9,13 @@ import { useEffect, useRef, useState } from "react";
 
 interface MarkTendedButtonProps {
   itemId: string;
+  itemName?: string;
   /** Resolving to `false` means it did not save. */
   onTend: (id: string) => Promise<boolean | undefined>;
   size?: "sm" | "default" | "lg";
   variant?: "default" | "secondary";
   className?: string;
+  disabled?: boolean;
 }
 
 export const MARK_TENDED_CONFIRMATION_MS = 900;
@@ -38,12 +40,46 @@ export function markTendedButtonLabel({
   return confirmed ? confirmedLabel : idleLabel;
 }
 
+/**
+ * Formats an item-specific accessible name while keeping the visible button text
+ * at the start of the label so screen readers and voice control stay aligned.
+ */
+export function markTendedButtonAccessibleLabel({
+  itemName,
+  loading,
+  confirmed,
+  idleLabelForItem,
+  loadingLabelForItem,
+  confirmedLabelForItem,
+}: {
+  itemName?: string;
+  loading: boolean;
+  confirmed: boolean;
+  idleLabelForItem: string;
+  loadingLabelForItem: string;
+  confirmedLabelForItem: string;
+}) {
+  if (!itemName?.trim()) {
+    return undefined;
+  }
+
+  return markTendedButtonLabel({
+    loading,
+    confirmed,
+    idleLabel: idleLabelForItem,
+    loadingLabel: loadingLabelForItem,
+    confirmedLabel: confirmedLabelForItem,
+  });
+}
+
 export function MarkTendedButton({
   itemId,
+  itemName,
   onTend,
   size = "default",
   variant = "default",
   className,
+  disabled = false,
 }: MarkTendedButtonProps) {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
@@ -77,6 +113,20 @@ export function MarkTendedButton({
     }
   }
 
+  const trimmedItemName = itemName?.trim();
+  const accessibleLabel = markTendedButtonAccessibleLabel({
+    itemName: trimmedItemName,
+    loading,
+    confirmed,
+    idleLabelForItem: trimmedItemName ? t("items.markTendedFor", { name: trimmedItemName }) : "",
+    loadingLabelForItem: trimmedItemName
+      ? t("items.markTendedUpdatingFor", { name: trimmedItemName })
+      : "",
+    confirmedLabelForItem: trimmedItemName
+      ? t("items.markTendedConfirmedFor", { name: trimmedItemName })
+      : "",
+  });
+
   return (
     <Button
       type="button"
@@ -89,7 +139,8 @@ export function MarkTendedButton({
         className,
       )}
       onClick={handleClick}
-      disabled={loading}
+      disabled={loading || disabled}
+      aria-label={accessibleLabel}
       aria-live="polite"
     >
       {loading ? (

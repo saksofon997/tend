@@ -132,6 +132,8 @@ Decorative parchment painting: aged paper, distant hills, and plants with dew in
 
 **Used in:** `AppShell`, `AuthLayout`, `LandingPage`, `LegalPage`.
 
+**Props:** `variant?: "default" | "landing"`. `landing` shows only the privacy, terms and beta links, small and wrapping, with 44px targets. Only `LandingPage` uses it, below a closing invitation with a primary registration `Button`.
+
 ---
 
 ### TendLogoLink
@@ -398,9 +400,9 @@ Footer row                    — if counter and/or error
 
 **File:** `components/marketing/landing-page.tsx`
 
-**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy, Register + Sign in CTAs.
+**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy. The compact header holds logo, language and the only Sign in; the hero has a single Create an account button.
 
-**Layout:** Hero stays copy-left + preview-right. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
+**Layout:** Hero is copy-left + preview-right from `lg`, centered on each other; stacked below, with the headline, registration and top of the preview in a phone's opening screen. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
 
 **Routes:** `/` (when no session)
 
@@ -562,6 +564,7 @@ Collapsible group on home: display title, count pill, cards. Renders nothing whe
 ```tsx
 interface MarkTendedButtonProps {
   itemId: string;
+  itemName?: string;
   onTend: (id: string) => Promise<boolean | undefined>; // false: it did not save
   size?: "sm" | "default" | "lg";
   className?: string;

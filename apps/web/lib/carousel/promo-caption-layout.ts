@@ -1,3 +1,3 @@
-/** Fixed caption block heights for onboarding welcome + landing promo previews. */
+/** Fixed caption block heights for the onboarding welcome carousel. */
 export const PROMO_CAPTION_TITLE_CLASS = "h-[4.5rem] line-clamp-2";
 export const PROMO_CAPTION_DESCRIPTION_CLASS = "h-[4.5rem] line-clamp-3";

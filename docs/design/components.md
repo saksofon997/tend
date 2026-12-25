@@ -398,19 +398,19 @@ Footer row                    — if counter and/or error
 
 **File:** `components/marketing/landing-page.tsx`
 
-**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy, Register + Sign in CTAs.
+**Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, one readable Home example (`LandingHomeExample`), differentiation copy, Register + Sign in CTAs.
 
-**Layout:** Hero stays copy-left + preview-right. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
+**Layout:** Hero stays copy-left + example-right. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
 
 **Routes:** `/` (when no session)
 
 ---
 
-### LandingPromoPreview
+### LandingHomeExample
 
-**File:** `components/marketing/landing-promo-preview.tsx`
+**File:** `components/marketing/landing-home-example.tsx`
 
-**Purpose:** Client wrapper for the landing hero product preview. Manages carousel state and shows slide title + description beneath `PromoCarousel`.
+**Purpose:** One native-size sample of Home on parchment: the "Needs attention" group, a card with `LifeAreaTile` and `TendItemMeta`, and a plain sentence saying why it surfaced. It is real text in a labelled `figure`, with no links or buttons.
 
 **Used in:** `LandingPage`
 
@@ -540,6 +540,7 @@ One tend on home. A `LifeAreaTile` tinted by status, the full name, then type, l
 - **Not swiping:** on web the button stays in the page for screen readers. In the app the card exposes a "Mark tended" accessibility action. Item detail always has the button.
 - **Must + needs attention:** whole card tinted `--tend-type-must-bg`, normal border. No side stripe.
 - The whole card opens `/items/[id]`.
+- The quiet line is `TendItemMeta` (`components/tend/tend-item-meta.tsx`), shared with `LandingHomeExample`.
 
 **Stories:** 5, 7, 11
 

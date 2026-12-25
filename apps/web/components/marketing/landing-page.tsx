@@ -4,7 +4,7 @@ import { LanguageSelect } from "@/components/layout/language-select";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { TendLogoLink } from "@/components/layout/tend-logo-link";
 import { TendSceneBackground } from "@/components/layout/tend-scene-background";
-import { LandingPromoPreview } from "@/components/marketing/landing-promo-preview";
+import { LandingHomeExample } from "@/components/marketing/landing-home-example";
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/ui/stat-row";
 import { appUrl } from "@/lib/canonical-host";
@@ -113,7 +113,7 @@ export function LandingPage() {
           </div>
 
           <div className="w-full min-w-0">
-            <LandingPromoPreview />
+            <LandingHomeExample />
           </div>
         </section>
 

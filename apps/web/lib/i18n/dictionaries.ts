@@ -182,6 +182,10 @@ export const en = {
   "landing.howItWorks": "How Tend works",
   "landing.createAccount": "Create an account",
   "landing.eyebrow": "Everyday care, without turning it into a chore.",
+  "landing.example.item": "Long walk",
+  "landing.example.label": "An example from Home",
+  "landing.example.reason.body": "{{lastTended}}, a little longer than its usual rhythm.",
+  "landing.example.reason.title": "Why it's here",
   "landing.feature.friend.body":
     "Add a friend's email to coffee, walks, or check-ins. The Tend appears for both of you.",
   "landing.feature.friend.title": "Tend with a friend",
@@ -594,6 +598,10 @@ export const sr = {
   "landing.howItWorks": "Kako Tend radi",
   "landing.createAccount": "Napravi nalog",
   "landing.eyebrow": "Svakodnevna briga, bez pretvaranja u obavezu.",
+  "landing.example.item": "Duga šetnja",
+  "landing.example.label": "Primer sa početne strane",
+  "landing.example.reason.body": "{{lastTended}}, malo duže od uobičajenog ritma.",
+  "landing.example.reason.title": "Zašto je ovde",
   "landing.feature.friend.body":
     "Dodaj email prijatelja za kafu, šetnje ili javljanja. Tend će se pojaviti kod oboje.",
   "landing.feature.friend.title": "Tend sa prijateljem",

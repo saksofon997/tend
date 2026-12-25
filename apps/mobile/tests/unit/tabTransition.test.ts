@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  getTabEntranceStart,
   getTabSwitchDirection,
   getTabTransition,
-  getTabTransitionTarget,
   resolveHardwareBackAction,
 } from "@utils/tabTransition";
 
@@ -24,58 +24,51 @@ describe("getTabSwitchDirection", () => {
 
 describe("getTabTransition", () => {
   it("keeps ordinary tab switches horizontal", () => {
-    expect(getTabTransition("home", "reflections")).toEqual({
-      axis: "x",
-      enterOffset: 18,
-      exitOffset: -18,
-    });
+    expect(getTabTransition("home", "reflections")).toEqual({ axis: "x", enterOffset: 18 });
   });
 
   it("slides the add screen up from the bottom", () => {
-    expect(getTabTransition("home", "add")).toEqual({
-      axis: "y",
-      enterOffset: 36,
-      exitOffset: -12,
-    });
+    expect(getTabTransition("home", "add")).toEqual({ axis: "y", enterOffset: 36 });
   });
 
-  it("slides the add screen down when leaving it", () => {
-    expect(getTabTransition("add", "home")).toEqual({
-      axis: "y",
-      enterOffset: 12,
-      exitOffset: 36,
-    });
+  it("moves downward when leaving the add screen", () => {
+    expect(getTabTransition("add", "home")).toEqual({ axis: "y", enterOffset: -12 });
+  });
+
+  it("reverses direction on the way back from Activity", () => {
+    expect(getTabTransition("checkIn", "activity").enterOffset).toBe(18);
+    expect(getTabTransition("activity", "checkIn").enterOffset).toBe(-18);
+  });
+
+  it("reverses direction on Back to Home", () => {
+    expect(getTabTransition("settings", "home").enterOffset).toBe(-18);
   });
 });
 
-describe("getTabTransitionTarget", () => {
-  it("renders the next tab immediately while animating it in", () => {
-    expect(getTabTransitionTarget("home", "checkIn")).toEqual({
-      axis: "x",
-      enterOffset: 18,
-      exitOffset: -18,
-      renderedTab: "checkIn",
-    });
+describe("getTabEntranceStart", () => {
+  it("mounts a new screen hidden so it cannot flash before fading in", () => {
+    expect(getTabEntranceStart("home", "checkIn", false)).toBe(0);
   });
 
-  it("keeps the current tab rendered when the tab does not change", () => {
-    expect(getTabTransitionTarget("checkIn", "checkIn")).toEqual({
-      axis: "x",
-      enterOffset: 0,
-      exitOffset: 0,
-      renderedTab: "checkIn",
-    });
+  it("mounts in its final state with reduced motion or without a switch", () => {
+    expect(getTabEntranceStart("home", "checkIn", true)).toBe(1);
+    expect(getTabEntranceStart("home", "home", false)).toBe(1);
   });
 });
 
 describe("resolveHardwareBackAction", () => {
-  it("keeps the app open on the home tab", () => {
-    expect(resolveHardwareBackAction("home")).toEqual({ consume: true });
+  it("leaves Back to Android at the home root", () => {
+    expect(resolveHardwareBackAction("home")).toEqual({ consume: false });
   });
 
-  it("returns to home from secondary tabs instead of letting Android quit the app", () => {
+  it("returns to home from secondary tabs instead of letting Android leave the app", () => {
     expect(resolveHardwareBackAction("add")).toEqual({ consume: true, nextTab: "home" });
     expect(resolveHardwareBackAction("settings")).toEqual({ consume: true, nextTab: "home" });
+  });
+
+  it("returns to home from reflections and check in", () => {
+    expect(resolveHardwareBackAction("reflections")).toEqual({ consume: true, nextTab: "home" });
+    expect(resolveHardwareBackAction("checkIn")).toEqual({ consume: true, nextTab: "home" });
   });
 
   it("returns to Check In from the activity screen", () => {

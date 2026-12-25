@@ -1,4 +1,6 @@
 import { colors, fonts, spacing } from "@/theme";
+import { useCardContentWidth } from "@hooks/useCardContentWidth";
+import { statsFitInColumns } from "@utils/adaptiveLayout";
 import { StyleSheet, Text, View } from "react-native";
 
 export interface Stat {
@@ -7,21 +9,28 @@ export interface Stat {
   unit?: string;
 }
 
-/** Up to three plain figures side by side. Never a score, target, or trend. */
+/** Up to three plain figures, stacked when they would crowd each other. Never a score, target, or trend. */
 export function StatRow({ stats }: { stats: Stat[] }) {
+  const { width, fontScale } = useCardContentWidth();
+  const columns = statsFitInColumns(stats, width, fontScale);
+
   return (
-    <View style={styles.row}>
+    <View style={columns ? styles.row : null}>
       {stats.map((stat, index) => (
         <View
           key={stat.label}
           accessible
           accessibilityLabel={`${stat.label}: ${stat.value} ${stat.unit ?? ""}`.trim()}
-          style={[styles.cell, index > 0 ? styles.divided : null]}
+          style={[
+            styles.cell,
+            columns ? styles.column : styles.stacked,
+            index > 0 ? (columns ? styles.dividedColumn : styles.dividedStacked) : null,
+          ]}
         >
           <Text style={styles.label}>{stat.label}</Text>
           <Text style={styles.value}>
             {stat.value}
-            {stat.unit ? <Text style={styles.unit}> {stat.unit}</Text> : null}
+            {stat.unit ? <Text style={styles.unit}>{`\u00a0${stat.unit}`}</Text> : null}
           </Text>
         </View>
       ))}
@@ -35,13 +44,22 @@ const styles = StyleSheet.create({
   },
   cell: {
     alignItems: "center",
-    flex: 1,
-    justifyContent: "space-between",
     paddingHorizontal: spacing.xs,
   },
-  divided: {
+  column: {
+    flex: 1,
+    justifyContent: "space-between",
+  },
+  stacked: {
+    paddingVertical: spacing.sm,
+  },
+  dividedColumn: {
     borderLeftColor: colors.borderSubtle,
     borderLeftWidth: 1,
+  },
+  dividedStacked: {
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
   },
   label: {
     color: colors.textMuted,

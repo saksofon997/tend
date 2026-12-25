@@ -56,6 +56,12 @@ export function shiftCalendarDate(value: string, days: number): string {
   );
 }
 
+/** The Sunday that starts the week of a calendar day. */
+export function calendarWeekStart(value: string): string {
+  const { year, month, day } = calendarDateParts(value);
+  return shiftCalendarDate(value, -new Date(Date.UTC(year, month - 1, day)).getUTCDay());
+}
+
 export function calendarDatesInclusive(from: string, to: string): string[] {
   if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) {
     return [];
@@ -98,28 +104,6 @@ export function calendarDaysBetween(earlier: Date, later: Date, timeZone?: strin
   const [ly, lm, ld] = laterKey.split("-").map(Number);
 
   return Math.floor((Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / MS_PER_DAY);
-}
-
-const WEEKDAY_INDEX: Record<string, number> = {
-  Sun: 0,
-  Mon: 1,
-  Tue: 2,
-  Wed: 3,
-  Thu: 4,
-  Fri: 5,
-  Sat: 6,
-};
-
-export function weekdayInTimeZone(date: Date, zone?: string): number {
-  if (!zone) {
-    return date.getDay();
-  }
-
-  // Not `{ timeZone }` shorthand: Next's minifier inlines this function and leaves the name undefined.
-  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(
-    date,
-  );
-  return WEEKDAY_INDEX[weekday] ?? date.getUTCDay();
 }
 
 /** Serbian calendars start on Monday, English ones on Sunday. */
@@ -227,24 +211,31 @@ function timeZoneOffsetMs(date: Date, timeZone: string): number {
   return zonedAsUtc - date.getTime();
 }
 
-export function zonedCalendarDayStart(date: string, timeZone: string): Date {
+function calendarDayAsUtc(date: string): number {
   const { year, month, day } = calendarDateParts(date);
-  return zonedLocalDateToInstant(new Date(year, month - 1, day, 0, 0, 0, 0), timeZone);
+  return Date.UTC(year, month - 1, day);
+}
+
+export function zonedCalendarDayStart(date: string, timeZone: string): Date {
+  return wallTimeToInstant(calendarDayAsUtc(date), timeZone);
 }
 
 export function zonedCalendarDayEnd(date: string, timeZone: string): Date {
-  const { year, month, day } = calendarDateParts(date);
-  return zonedLocalDateToInstant(new Date(year, month - 1, day, 23, 59, 59, 999), timeZone);
+  return wallTimeToInstant(calendarDayAsUtc(date) + MS_PER_DAY - 1, timeZone);
 }
 
 /** Midday on a calendar day in `timeZone`, so the instant reads as that day there. */
 export function zonedCalendarDayNoon(date: string, timeZone: string): Date {
-  const { year, month, day } = calendarDateParts(date);
-  return zonedLocalDateToInstant(new Date(year, month - 1, day, 12, 0, 0, 0), timeZone);
+  return wallTimeToInstant(calendarDayAsUtc(date) + MS_PER_DAY / 2, timeZone);
+}
+
+/** Instant to store for a day chosen in `timeZone`. Today is stored as now so it is never in the future. */
+export function instantForCalendarDay(date: string, timeZone: string, now = new Date()): Date {
+  return date === calendarDateString(now, timeZone) ? now : zonedCalendarDayNoon(date, timeZone);
 }
 
 export function zonedLocalDateToInstant(date: Date, timeZone: string): Date {
-  const utcGuess = Date.UTC(
+  const wallTime = Date.UTC(
     date.getFullYear(),
     date.getMonth(),
     date.getDate(),
@@ -253,8 +244,13 @@ export function zonedLocalDateToInstant(date: Date, timeZone: string): Date {
     date.getSeconds(),
     date.getMilliseconds(),
   );
-  const firstPass = utcGuess - timeZoneOffsetMs(new Date(utcGuess), timeZone);
-  const secondPass = utcGuess - timeZoneOffsetMs(new Date(firstPass), timeZone);
+  return wallTimeToInstant(wallTime, timeZone);
+}
+
+/** Wall time is held as UTC milliseconds so the device's own calendar never takes part. */
+function wallTimeToInstant(wallTime: number, timeZone: string): Date {
+  const firstPass = wallTime - timeZoneOffsetMs(new Date(wallTime), timeZone);
+  const secondPass = wallTime - timeZoneOffsetMs(new Date(firstPass), timeZone);
 
   return new Date(secondPass);
 }

@@ -3,6 +3,7 @@ import { isErrorResponse, requireUser } from "@/lib/auth/require-user";
 import { getDb } from "@/lib/db";
 import { serializeItem, serializeTendEvent, statusForItem } from "@/lib/items/serialize";
 import { getSharedUserMapForItems, sharedUserForItem } from "@/lib/items/sharing";
+import { tendedInstant } from "@/lib/items/tended-day";
 import { formatZodError, tendItemSchema } from "@/lib/items/validation";
 import { timezoneForUser } from "@/lib/users/timezone";
 import { getItemForUser, tendItemForUser } from "@tend/db";
@@ -42,8 +43,8 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const now = new Date();
-  const tendedAt = parsed.data.tendedAt ?? now;
   const timeZone = await timezoneForUser(database, userOrError.id);
+  const tendedAt = tendedInstant(parsed.data.tendedOn, parsed.data.tendedAt ?? now, timeZone, now);
   const lastTendedAt =
     existing.lastTendedAt && existing.lastTendedAt.getTime() > tendedAt.getTime()
       ? existing.lastTendedAt

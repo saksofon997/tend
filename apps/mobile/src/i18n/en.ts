@@ -323,6 +323,7 @@ export const en = {
   "settings.timezone.subtitle":
     "Tend uses this timezone for calendar days, status, history filters, and availability.",
   "settings.timezone.title": "Timezone",
+  "activity.back": "Back to Check In",
   "activity.deleteConfirm.message": "The item status will update from remaining history.",
   "activity.deleteConfirm.title": "Remove this tended event?",
   "activity.empty.body": "Mark items as tended and they'll show up here.",

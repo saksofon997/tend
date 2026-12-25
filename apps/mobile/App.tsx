@@ -54,7 +54,7 @@ import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
-import { useCheckIn } from "@hooks/useCheckIn";
+import { type CheckInMemory, createCheckInMemory, useCheckIn } from "@hooks/useCheckIn";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
@@ -128,6 +128,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   TextInput,
@@ -594,6 +595,8 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const checkInMemory = useRef(createCheckInMemory()).current;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -623,7 +626,13 @@ function AuthedApp({
           }
 
           if (tab === "activity") {
-            return <ActivityScreen api={api} onBack={() => setActiveTab("checkIn")} />;
+            return (
+              <ActivityScreen
+                api={api}
+                onBack={() => setActiveTab("checkIn")}
+                onHistoryChange={() => setHistoryRevision((revision) => revision + 1)}
+              />
+            );
           }
 
           if (tab === "add") {
@@ -631,7 +640,14 @@ function AuthedApp({
           }
 
           if (tab === "checkIn") {
-            return <CheckInScreen api={api} onOpenActivity={() => setActiveTab("activity")} />;
+            return (
+              <CheckInScreen
+                api={api}
+                historyRevision={historyRevision}
+                memory={checkInMemory}
+                onOpenActivity={() => setActiveTab("activity")}
+              />
+            );
           }
 
           return (
@@ -1990,7 +2006,15 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   );
 }
 
-function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
+function ActivityScreen({
+  api,
+  onBack,
+  onHistoryChange,
+}: {
+  api: TendApi;
+  onBack: () => void;
+  onHistoryChange: () => void;
+}) {
   const [name, setName] = useState("");
   const [debouncedName, setDebouncedName] = useState("");
   const [type, setType] = useState<"" | "must" | "want">("");
@@ -2019,6 +2043,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
         onPress: async () => {
           try {
             await deleteActivity(eventId);
+            onHistoryChange();
           } catch (deleteError) {
             Alert.alert(
               t("errors.activity.delete"),
@@ -2030,14 +2055,15 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     ]);
   }
 
+  async function changeEventDate(eventId: string, tendedAt: string) {
+    await updateActivity(eventId, tendedAt);
+    onHistoryChange();
+  }
+
   return (
     <ScreenScroll>
       <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
+        <BackLink label={t("activity.back")} onPress={onBack} />
         <Text style={styles.pageTitle}>{t("activity.title")}</Text>
         <Text style={styles.pageSubtitle}>{t("activity.subtitle")}</Text>
       </View>
@@ -2151,7 +2177,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
                     key={event.id}
                     event={event}
                     onDelete={() => confirmDelete(event.id)}
-                    onUpdate={updateActivity}
+                    onUpdate={changeEventDate}
                   />
                 ))}
               </View>
@@ -2169,12 +2195,36 @@ const CHECK_IN_PERIOD_LABELS = {
   all: "checkIn.period.all",
 } as const;
 
-function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: () => void }) {
-  const [period, setPeriod] = useState<CheckInPeriod>("week");
-  const { summary, error, loading, refreshing, refresh } = useCheckIn(api, period);
+function CheckInScreen({
+  api,
+  historyRevision,
+  memory,
+  onOpenActivity,
+}: {
+  api: TendApi;
+  historyRevision: number;
+  memory: CheckInMemory;
+  onOpenActivity: () => void;
+}) {
+  const {
+    error,
+    loading,
+    period,
+    refresh,
+    refreshing,
+    scrollRef,
+    scrollHandlers,
+    selectPeriod,
+    summary,
+  } = useCheckIn(api, memory, historyRevision);
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
+    <ScreenScroll
+      refreshing={refreshing}
+      onRefresh={refresh}
+      scrollRef={scrollRef}
+      scrollHandlers={scrollHandlers}
+    >
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2201,7 +2251,7 @@ function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: 
               key={entry}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onPress={() => setPeriod(entry)}
+              onPress={() => selectPeriod(entry)}
               style={[styles.periodChip, selected ? styles.periodChipSelected : null]}
             >
               <Text
@@ -3301,18 +3351,22 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollHandlers,
   scrollRef,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollHandlers?: Pick<ScrollViewProps, "onContentSizeChange" | "onScroll" | "onScrollBeginDrag">;
   scrollRef?: Ref<ScrollView>;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        {...scrollHandlers}
         ref={scrollRef}
+        scrollEventThrottle={16}
         style={styles.screen}
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}

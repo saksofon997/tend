@@ -18,7 +18,7 @@ List recent tending events across all items for the signed-in user. The web and 
 
 | Status | Body | Description |
 |--------|------|-------------|
-| 200 | `{ events: ActivityEntry[] }` | Recent events, newest first |
+| 200 | `{ events: ActivityEntry[], timezone: string }` | Recent events, newest first, and the IANA timezone used for `from`/`to` |
 | 400 | `{ error: string }` | Invalid query |
 | 401 | `{ error: string }` | Not signed in |
 
@@ -32,6 +32,8 @@ List recent tending events across all items for the signed-in user. The web and 
 | itemType | `"must"` \| `"want"` | Parent item type |
 | tendedAt | ISO datetime | When the item was tended |
 | createdAt | ISO datetime | When the event was logged |
+
+Use `timezone` to turn `tendedAt` into a calendar day, so displayed dates match the filter bounds.
 
 Omitted filters are ignored. `from` must be on or before `to` when both are set. Extra query fields are ignored so older clients that only send `limit` keep working.
 

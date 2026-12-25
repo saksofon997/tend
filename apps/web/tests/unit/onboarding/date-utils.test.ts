@@ -24,6 +24,12 @@ describe("dateInputToIso", () => {
   it("stores calendar dates at UTC noon", () => {
     expect(dateInputToIso("2026-06-16")).toBe("2026-06-16T12:00:00.000Z");
   });
+
+  it("stores noon in the account timezone so far-ahead zones keep the picked day", () => {
+    const stored = dateInputToIso("2026-01-11", "Pacific/Auckland");
+    expect(stored).toBe("2026-01-10T23:00:00.000Z");
+    expect(isoToDateInputValue(stored, "Pacific/Auckland")).toBe("2026-01-11");
+  });
 });
 
 describe("isoToDateInputValue", () => {
@@ -40,5 +46,9 @@ describe("isoToDateInputValue", () => {
   it("does not shift a stored calendar date backward on edit", () => {
     const stored = dateInputToIso("2026-06-16");
     expect(isoToDateInputValue(stored)).toBe("2026-06-16");
+  });
+
+  it("defaults to the account day rather than the device day", () => {
+    expect(isoToDateInputValue("2026-01-10T23:30:00.000Z", "Europe/Belgrade")).toBe("2026-01-11");
   });
 });

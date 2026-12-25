@@ -168,22 +168,26 @@ describe("activity list integration", () => {
       const tendResponse = await tendItem(
         authedRequest(`http://localhost/api/v1/items/${item.id}/tend`, sessionId, {
           method: "POST",
-          body: JSON.stringify({ tendedAt: "2026-08-01T22:30:00.000Z" }),
+          body: JSON.stringify({ tendedAt: "2026-01-10T23:30:00.000Z" }),
         }),
         { params: Promise.resolve({ id: item.id }) },
       );
       expect(tendResponse.status).toBe(200);
 
       const localDayResponse = await getActivity(
-        authedRequest("http://localhost/api/v1/activity?from=2026-08-02&to=2026-08-02", sessionId),
+        authedRequest("http://localhost/api/v1/activity?from=2026-01-11&to=2026-01-11", sessionId),
       );
       expect(localDayResponse.status).toBe(200);
-      const localDay = (await localDayResponse.json()) as { events: Array<{ itemId: string }> };
+      const localDay = (await localDayResponse.json()) as {
+        events: Array<{ itemId: string }>;
+        timezone: string;
+      };
+      expect(localDay.timezone).toBe("Europe/Belgrade");
       expect(localDay.events).toHaveLength(1);
       expect(localDay.events[0]?.itemId).toBe(item.id);
 
       const utcDayResponse = await getActivity(
-        authedRequest("http://localhost/api/v1/activity?from=2026-08-01&to=2026-08-01", sessionId),
+        authedRequest("http://localhost/api/v1/activity?from=2026-01-10&to=2026-01-10", sessionId),
       );
       expect(utcDayResponse.status).toBe(200);
       const utcDay = (await utcDayResponse.json()) as { events: unknown[] };

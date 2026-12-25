@@ -59,6 +59,7 @@ import { ReflectionsScreen } from "@screens/reflections-screen";
 import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
+  calendarDateString,
   parseTimeToMinutes,
   weekOrder,
   weeklySupportTone,
@@ -1952,11 +1953,8 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     () => resolveActivitySearch({ q: debouncedName, type, from, to }),
     [debouncedName, type, from, to],
   );
-  const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
-    api,
-    filters,
-    canRequest,
-  );
+  const { deleteActivity, error, events, groups, loading, timeZone, updateActivity } =
+    useActivityEvents(api, filters, canRequest);
 
   function confirmDelete(eventId: string) {
     Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
@@ -2094,6 +2092,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
                   <ActivityEventRow
                     key={event.id}
                     event={event}
+                    timeZone={timeZone}
                     onDelete={() => confirmDelete(event.id)}
                     onUpdate={updateActivity}
                   />
@@ -2363,28 +2362,31 @@ function CheckInPatternRow({
 
 function ActivityEventRow({
   event,
+  timeZone,
   onDelete,
   onUpdate,
 }: {
   event: ActivityEntryResponse;
+  timeZone: string;
   onDelete: () => void;
   onUpdate: (eventId: string, tendedAt: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [dateValue, setDateValue] = useState(isoToDateInputValue(event.tendedAt));
+  const eventDate = isoToDateInputValue(event.tendedAt, timeZone);
+  const [dateValue, setDateValue] = useState(eventDate);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!editing) {
-      setDateValue(isoToDateInputValue(event.tendedAt));
+      setDateValue(eventDate);
     }
-  }, [editing, event.tendedAt]);
+  }, [editing, eventDate]);
 
   async function handleSave() {
     setSaving(true);
 
     try {
-      await onUpdate(event.id, dateInputToIso(dateValue));
+      await onUpdate(event.id, dateInputToIso(dateValue, timeZone));
       setEditing(false);
     } catch (updateError) {
       Alert.alert(t("errors.activity.update"), getErrorMessage(updateError, t("errors.retry")));
@@ -2394,7 +2396,7 @@ function ActivityEventRow({
   }
 
   function handleCancel() {
-    setDateValue(isoToDateInputValue(event.tendedAt));
+    setDateValue(eventDate);
     setEditing(false);
   }
 
@@ -2403,13 +2405,13 @@ function ActivityEventRow({
       <View style={[styles.activityRow, styles.activityEditRow]}>
         <View style={styles.activityEditHeader}>
           <Text style={styles.cardTitle}>{event.itemName}</Text>
-          <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
+          <Text style={styles.metaText}>{formatDisplayDate(eventDate)}</Text>
         </View>
         <Field label={t("activity.tendedOn")}>
           <DatePickerField
             value={dateValue}
             onChange={setDateValue}
-            maxDate={todayDateInputValue()}
+            maxDate={calendarDateString(new Date(), timeZone)}
             accessibilityLabel={t("activity.tendedOn")}
           />
         </Field>
@@ -2443,7 +2445,7 @@ function ActivityEventRow({
         <Text style={styles.metaText}>
           {t(event.itemType === "must" ? "type.must" : "type.want")}
         </Text>
-        <Text style={styles.metaText}>{formatDisplayDate(event.tendedAt)}</Text>
+        <Text style={styles.metaText}>{formatDisplayDate(eventDate)}</Text>
       </View>
       <View style={styles.activityActions}>
         <IconButton label={t("activity.editEvent")} onPress={() => setEditing(true)}>

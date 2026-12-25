@@ -56,6 +56,12 @@ export function shiftCalendarDate(value: string, days: number): string {
   );
 }
 
+/** Sunday on or before a calendar day. */
+export function calendarWeekStart(value: string): string {
+  const { year, month, day } = calendarDateParts(value);
+  return shiftCalendarDate(value, -new Date(Date.UTC(year, month - 1, day)).getUTCDay());
+}
+
 export function calendarDatesInclusive(from: string, to: string): string[] {
   if (!isCalendarDate(from) || !isCalendarDate(to) || from > to) {
     return [];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   calendarDaysBetween,
+  calendarWeekStart,
   isCalendarDate,
   isValidTimeZone,
   localDateInTimeZone,
@@ -82,5 +83,16 @@ describe("timezone helpers", () => {
     expect(zonedCalendarDayEnd("2026-08-01", "Europe/Belgrade").toISOString()).toBe(
       "2026-08-01T21:59:59.999Z",
     );
+  });
+});
+
+describe("calendarWeekStart", () => {
+  it("returns the Sunday on or before a calendar day", () => {
+    expect(calendarWeekStart("2026-01-11")).toBe("2026-01-11");
+    expect(calendarWeekStart("2026-01-10")).toBe("2026-01-04");
+  });
+
+  it("crosses month and year boundaries", () => {
+    expect(calendarWeekStart("2026-01-02")).toBe("2025-12-28");
   });
 });

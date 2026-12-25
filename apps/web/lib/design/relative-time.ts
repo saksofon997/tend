@@ -130,10 +130,15 @@ export function formatRhythm(days: number, locale: Locale = "en"): string {
   return `Every ${days} days`;
 }
 
-export function formatEventDate(date: Date | string, locale: Locale = "en"): string {
+export function formatEventDate(
+  date: Date | string,
+  locale: Locale = "en",
+  timeZone?: string,
+): string {
   const value = typeof date === "string" ? new Date(date) : date;
 
   return value.toLocaleDateString(DATE_LOCALES[locale], {
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",

@@ -14,35 +14,25 @@ function event(overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryRes
 }
 
 describe("formatActivityWeekLabel", () => {
-  const now = new Date("2026-06-17T12:00:00.000Z");
+  const currentWeekStart = "2026-06-14";
 
   it("labels the current calendar week", () => {
-    expect(formatActivityWeekLabel(new Date("2026-06-14T12:00:00.000Z"), now)).toBe("This week");
+    expect(formatActivityWeekLabel("2026-06-14", currentWeekStart)).toBe("This week");
   });
 
   it("labels the previous calendar week", () => {
-    expect(formatActivityWeekLabel(new Date("2026-06-07T12:00:00.000Z"), now)).toBe("Last week");
+    expect(formatActivityWeekLabel("2026-06-07", currentWeekStart)).toBe("Last week");
   });
 
   it("formats older weeks by their starting date", () => {
-    expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now)).toBe(
-      "Week of May 31, 2026",
-    );
+    expect(formatActivityWeekLabel("2026-05-31", currentWeekStart)).toBe("Week of May 31, 2026");
   });
 
   it("formats Serbian week labels", () => {
-    expect(formatActivityWeekLabel(new Date("2026-06-14T12:00:00.000Z"), now, "sr")).toBe(
-      "Ove nedelje",
-    );
-    expect(formatActivityWeekLabel(new Date("2026-06-07T12:00:00.000Z"), now, "sr")).toBe(
-      "Prošle nedelje",
-    );
-    expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now, "sr")).toContain(
-      "Nedelja od",
-    );
-    expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now, "sr")).not.toMatch(
-      /мај|нед/i,
-    );
+    expect(formatActivityWeekLabel("2026-06-14", currentWeekStart, "sr")).toBe("Ove nedelje");
+    expect(formatActivityWeekLabel("2026-06-07", currentWeekStart, "sr")).toBe("Prošle nedelje");
+    expect(formatActivityWeekLabel("2026-05-31", currentWeekStart, "sr")).toContain("Nedelja od");
+    expect(formatActivityWeekLabel("2026-05-31", currentWeekStart, "sr")).not.toMatch(/мај|нед/i);
   });
 });
 
@@ -56,6 +46,7 @@ describe("groupActivityEntriesByWeek", () => {
         event({ id: "current", tendedAt: "2026-06-16T12:00:00.000Z" }),
         event({ id: "previous", tendedAt: "2026-06-10T12:00:00.000Z" }),
       ],
+      "UTC",
       now,
     );
 
@@ -78,10 +69,40 @@ describe("groupActivityEntriesByWeek", () => {
         event({ id: "wednesday", tendedAt: "2026-06-17T12:00:00.000Z" }),
         event({ id: "sunday", tendedAt: "2026-06-14T12:00:00.000Z" }),
       ],
+      "UTC",
       now,
     );
 
     expect(groups).toHaveLength(1);
     expect(groups[0]?.entries.map((entry) => entry.id)).toEqual(["wednesday", "monday", "sunday"]);
+  });
+
+  describe("with a Belgrade account on a UTC device", () => {
+    const saturdayNightUtc = event({ id: "late", tendedAt: "2026-01-10T23:30:00.000Z" });
+
+    it("puts a Saturday 23:30 UTC event in the week starting that Belgrade Sunday", () => {
+      const groups = groupActivityEntriesByWeek(
+        [saturdayNightUtc, event({ id: "saturday", tendedAt: "2026-01-10T22:30:00.000Z" })],
+        "Europe/Belgrade",
+        new Date("2026-02-04T12:00:00.000Z"),
+      );
+
+      expect(groups.map(({ key, label }) => ({ key, label }))).toEqual([
+        { key: "2026-01-11", label: "Week of Jan 11, 2026" },
+        { key: "2026-01-04", label: "Week of Jan 4, 2026" },
+      ]);
+    });
+
+    it("decides the current week from the account day", () => {
+      const groups = groupActivityEntriesByWeek(
+        [saturdayNightUtc],
+        "Europe/Belgrade",
+        new Date("2026-01-10T23:45:00.000Z"),
+      );
+
+      expect(groups.map(({ key, label }) => ({ key, label }))).toEqual([
+        { key: "2026-01-11", label: "This week" },
+      ]);
+    });
   });
 });

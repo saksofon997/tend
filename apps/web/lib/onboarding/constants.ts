@@ -1,4 +1,4 @@
-import type { LifeArea } from "@tend/domain";
+import { type LifeArea, calendarDateString, zonedCalendarDayNoon } from "@tend/domain";
 
 export const LIFE_AREA_ORDER: Array<Exclude<LifeArea, "personal">> = [
   "self_care",
@@ -61,15 +61,18 @@ export function todayDateInputValue(from: Date = new Date()): string {
   return toLocalDateString(from);
 }
 
-/** Store calendar dates at UTC noon so the date portion is stable across timezones. */
-export function dateInputToIso(dateValue: string): string {
+/**
+ * Noon in `timeZone` keeps the picked day in that account. Without one, UTC noon
+ * is stable for most timezones.
+ */
+export function dateInputToIso(dateValue: string, timeZone?: string): string {
+  if (timeZone) {
+    return zonedCalendarDayNoon(dateValue, timeZone).toISOString();
+  }
+
   return `${dateValue}T12:00:00.000Z`;
 }
 
-export function isoToDateInputValue(iso: string | null | undefined, fallback?: string): string {
-  if (iso) {
-    return toLocalDateString(new Date(iso));
-  }
-
-  return fallback ?? todayDateInputValue();
+export function isoToDateInputValue(iso: string, timeZone?: string): string {
+  return calendarDateString(new Date(iso), timeZone);
 }

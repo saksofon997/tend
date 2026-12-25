@@ -2,6 +2,8 @@
 
 One journal leaf per calendar day for the signed-in user. A day with no writing has no stored row.
 
+The Tend apps send `X-Tend-User-Id` when listing and saving leaves, so a draft kept after signing out cannot land in the next person's journal. A mismatch returns `409` with `{ error: string }`.
+
 ### `GET /api/v1/reflections`
 
 List written reflection leaves, newest day first.

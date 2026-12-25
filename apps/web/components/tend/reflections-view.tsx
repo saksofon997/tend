@@ -16,17 +16,20 @@ import {
 import { Label } from "@/components/ui/label";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
+import {
+  listReflections,
+  reflectionAutosaveFor,
+  saveReflectionsOnLeave,
+} from "@/lib/reflections/autosave";
 import { entriesByDate, reflectionDayKind, todayCalendarDate } from "@/lib/reflections/dates";
 import type { ReflectionResponse } from "@/lib/reflections/serialize";
 import { REFLECTION_BODY_MAX_LENGTH, notebookDates, reflectionMonthLabelParts } from "@tend/domain";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 interface ReflectionsViewProps {
-  user: { displayName: string };
+  user: { id: string; displayName: string };
   initialEntries: ReflectionResponse[];
 }
-
-type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) {
   const { locale, t } = useI18n();
@@ -34,11 +37,13 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
   const [entries, setEntries] = useState(initialEntries);
   const [selectedDate, setSelectedDate] = useState(today);
   const [visibleMonth, setVisibleMonth] = useState(() => reflectionMonthLabelParts(today));
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const autosave = useMemo(() => reflectionAutosaveFor(user.id), [user.id]);
+  const { bodies: drafts, saveState } = useSyncExternalStore(
+    autosave.subscribe,
+    autosave.getSnapshot,
+    autosave.getSnapshot,
+  );
   const [notebookApi, setNotebookApi] = useState<CarouselApi>();
-  const saveTimers = useRef<Record<string, number>>({});
   const selectedDateRef = useRef(selectedDate);
   selectedDateRef.current = selectedDate;
 
@@ -68,50 +73,6 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
     [selectedDate, storedBodies, today],
   );
 
-  const persistLeaf = useCallback(
-    async (entryDate: string, body: string) => {
-      setSaveState("saving");
-      setError(null);
-
-      try {
-        const response = await fetch(`/api/v1/reflections/${entryDate}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body }),
-        });
-
-        if (!response.ok) {
-          throw new Error("save-failed");
-        }
-
-        const payload = (await response.json()) as { entry: ReflectionResponse | null };
-        setEntries((current) => {
-          const without = current.filter((entry) => entry.entryDate !== entryDate);
-          return payload.entry ? [payload.entry, ...without] : without;
-        });
-        setSaveState("saved");
-      } catch {
-        setSaveState("error");
-        setError(t("errors.reflections.save"));
-      }
-    },
-    [t],
-  );
-
-  function queueSave(entryDate: string, body: string) {
-    const timers = saveTimers.current;
-    window.clearTimeout(timers[entryDate]);
-    timers[entryDate] = window.setTimeout(() => {
-      void persistLeaf(entryDate, body);
-    }, 600);
-  }
-
-  function handleBodyChange(entryDate: string, body: string) {
-    setDrafts((current) => ({ ...current, [entryDate]: body }));
-    setSaveState("idle");
-    queueSave(entryDate, body);
-  }
-
   function selectDate(nextDate: string) {
     setSelectedDate(nextDate);
     setVisibleMonth(reflectionMonthLabelParts(nextDate));
@@ -122,12 +83,27 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
   }
 
   useEffect(() => {
+    let mounted = true;
+    const stopListening = saveReflectionsOnLeave(autosave, document, window);
+    autosave.resume();
+
+    // The router can show a cached page from before these edits were saved.
+    if (autosave.hasEdits) {
+      autosave
+        .reload(() => listReflections(user.id))
+        .then((latest) => {
+          if (mounted) {
+            setEntries(latest);
+          }
+        })
+        .catch(() => undefined);
+    }
+
     return () => {
-      for (const timer of Object.values(saveTimers.current)) {
-        window.clearTimeout(timer);
-      }
+      mounted = false;
+      stopListening();
     };
-  }, []);
+  }, [autosave, user.id]);
 
   useEffect(() => {
     if (!notebookApi) {
@@ -207,9 +183,9 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
           </p>
         </div>
 
-        {error ? (
+        {saveState === "error" ? (
           <Alert variant="error">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{t("errors.reflections.save")}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -219,7 +195,7 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
             dateLabel={dayLabel(selectedDate)}
             body={selectedBody}
             placeholder={t("reflections.placeholder")}
-            onChange={(body) => handleBodyChange(selectedDate, body)}
+            onChange={(body) => autosave.edit(selectedDate, body)}
             characterCountLabel={characterCountLabel(selectedBody)}
           />
         </div>
@@ -260,7 +236,7 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
                     placeholder={t("reflections.placeholder")}
                     onChange={(next) => {
                       selectDate(date);
-                      handleBodyChange(date, next);
+                      autosave.edit(date, next);
                     }}
                     characterCountLabel={characterCountLabel(body)}
                   />

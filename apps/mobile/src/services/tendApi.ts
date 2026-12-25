@@ -13,6 +13,7 @@ import type {
 } from "@/types";
 import { ApiError } from "@api/apiError";
 import type { AvailabilityWindow, CheckInPeriod, CheckInSummary } from "@tend/domain";
+import { EXPECTED_USER_HEADER } from "@tend/domain";
 import { type ActivityListParams, buildActivityListQuery } from "@utils/activitySearch";
 import { resolveStoredApiBaseUrl } from "@utils/apiBaseUrl";
 import { isDevMode } from "@utils/devMode";
@@ -196,16 +197,18 @@ export class TendApi {
     );
   }
 
-  async listReflections(from?: string, to?: string) {
+  async listReflections(userId: string, from?: string, to?: string) {
     return this.request<{ entries: ReflectionResponse[] }>(
       `/api/v1/reflections${buildReflectionsQuery(from, to)}`,
+      { expectedUserId: userId },
     );
   }
 
-  async saveReflection(entryDate: string, body: string) {
+  async saveReflection(userId: string, entryDate: string, body: string) {
     return this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
       method: "PUT",
       body: { body },
+      expectedUserId: userId,
     });
   }
 
@@ -278,7 +281,7 @@ export class TendApi {
 
   private async request<T>(
     path: string,
-    options: { method?: string; body?: JsonRecord } = {},
+    options: { method?: string; body?: JsonRecord; expectedUserId?: string } = {},
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -286,6 +289,10 @@ export class TendApi {
 
     if (options.body) {
       headers["Content-Type"] = "application/json";
+    }
+
+    if (options.expectedUserId) {
+      headers[EXPECTED_USER_HEADER] = options.expectedUserId;
     }
 
     if (this.sessionCookie) {

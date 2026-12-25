@@ -13,11 +13,12 @@ import {
   paperLineCount,
   paperRuleOffset,
 } from "@utils/paperLines";
-import { replaceReflectionEntry } from "@utils/reflections";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { reflectionAutosaveFor, saveReflectionsOnLeave } from "@utils/reflectionAutosave";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Pressable,
   StyleSheet,
   Text,
@@ -36,16 +37,19 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
   return "other";
 }
 
-export function ReflectionsScreen({ api }: { api: TendApi }) {
+export function ReflectionsScreen({ api, userId }: { api: TendApi; userId: string }) {
   const today = todayDateInputValue();
   const pagerRef = useRef<PagerView>(null);
-  const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const autosave = useMemo(() => reflectionAutosaveFor(userId, api), [api, userId]);
+  const {
+    bodies: drafts,
+    saveState,
+    error: saveError,
+  } = useSyncExternalStore(autosave.subscribe, autosave.getSnapshot);
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedDate, setSelectedDate] = useState(today);
   const [loading, setLoading] = useState(true);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const bodies = useMemo(() => {
     const map = new Map<string, string>();
@@ -71,54 +75,28 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   );
 
   const loadReflections = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
-      const body = await api.listReflections();
-      setEntries(body.entries);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.reflections.load")));
+      setEntries(await autosave.reload(async () => (await api.listReflections(userId)).entries));
+    } catch (error) {
+      setLoadError(getErrorMessage(error, t("errors.reflections.load")));
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, autosave, userId]);
 
   useEffect(() => {
+    const stopListening = saveReflectionsOnLeave(autosave, AppState);
+    autosave.resume();
     void loadReflections();
-  }, [loadReflections]);
-
-  useEffect(() => {
-    return () => {
-      for (const timer of Object.values(saveTimers.current)) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-
-  const persistLeaf = useCallback(
-    async (entryDate: string, body: string) => {
-      setSaveState("saving");
-      try {
-        const payload = await api.saveReflection(entryDate, body);
-        setEntries((current) => replaceReflectionEntry(current, payload.entry, entryDate));
-        setSaveState("saved");
-      } catch (saveError) {
-        setError(getErrorMessage(saveError, t("errors.reflections.save")));
-        setSaveState("idle");
-      }
-    },
-    [api],
-  );
+    return stopListening;
+  }, [autosave, loadReflections]);
 
   function handleBodyChange(entryDate: string, body: string) {
     if (body.length > REFLECTION_BODY_MAX_LENGTH) {
       return;
     }
-    setDrafts((current) => ({ ...current, [entryDate]: body }));
-    setSaveState("idle");
-    clearTimeout(saveTimers.current[entryDate]);
-    saveTimers.current[entryDate] = setTimeout(() => {
-      void persistLeaf(entryDate, body);
-    }, 600);
+    autosave.edit(entryDate, body);
   }
 
   function jumpToDate(nextDate: string) {
@@ -140,6 +118,8 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     return formatDisplayDate(date);
   }
 
+  const error =
+    saveState === "error" ? getErrorMessage(saveError, t("errors.reflections.save")) : loadError;
   const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
 
   return (

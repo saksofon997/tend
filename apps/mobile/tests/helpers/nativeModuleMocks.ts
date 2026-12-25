@@ -25,19 +25,28 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
+  ActivityIndicator: "ActivityIndicator",
   Animated: {
     Value: class {
       constructor(readonly value: number) {}
     },
     View: "Animated.View",
+    multiply: () => 0,
     loop: () => ({ start: () => undefined, stop: () => undefined }),
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  AppState: {
+    addEventListener: () => ({ remove: () => undefined }),
+  },
   Platform: platformState,
+  Pressable: "Pressable",
   StyleSheet: {
+    absoluteFillObject: {},
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
+  TextInput: "TextInput",
   View: "View",
 }));
 

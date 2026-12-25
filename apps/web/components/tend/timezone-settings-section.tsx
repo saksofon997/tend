@@ -8,9 +8,11 @@ import { Select } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n/client";
 import { TIMEZONE_AUTOSYNC_KEY, browserTimeZone } from "@/lib/users/browser-timezone";
 import { listTimeZones } from "@/lib/users/timezones";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 export function TimezoneSettingsSection() {
+  const router = useRouter();
   const { t } = useI18n();
   const deviceTimeZone = useMemo(() => browserTimeZone(), []);
   const [timezone, setTimezone] = useState(deviceTimeZone);
@@ -85,6 +87,7 @@ export function TimezoneSettingsSection() {
       setSavedTimezone(body.settings.timezone);
       window.localStorage.setItem(TIMEZONE_AUTOSYNC_KEY, "1");
       setMessage(t("settings.timezone.saved"));
+      router.refresh();
     } catch {
       setError(t("errors.settings.save"));
     } finally {

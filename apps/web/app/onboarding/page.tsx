@@ -23,5 +23,5 @@ export default async function OnboardingPage() {
     redirect("/");
   }
 
-  return <OnboardingFlow />;
+  return <OnboardingFlow savedTimeZone={settings?.timezone ?? "UTC"} />;
 }

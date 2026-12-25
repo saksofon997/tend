@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildCheckInSummary, eventsInCheckInPeriod } from "../src/check-in";
+import { buildCheckInSummary, summarizeCheckInTallies } from "../src/check-in";
 import type { CheckInEventInput, CheckInItemInput } from "../src/check-in";
 
 const items: CheckInItemInput[] = [
@@ -91,19 +91,6 @@ describe("buildCheckInSummary", () => {
     expect(summary.weekdayCounts.every((entry) => entry.count === 0)).toBe(true);
   });
 
-  it("keeps only events inside the selected check-in period", () => {
-    const now = new Date("2026-07-14T12:00:00.000Z");
-    const filtered = eventsInCheckInPeriod(events, "week", now);
-
-    expect(filtered.map((event) => event.id)).toEqual(["event-3", "event-4"]);
-    expect(buildCheckInSummary(items, filtered).totalTends).toBe(2);
-  });
-
-  it("leaves all events in place for the all-time period", () => {
-    const now = new Date("2026-07-14T12:00:00.000Z");
-    expect(eventsInCheckInPeriod(events, "all", now)).toEqual(events);
-  });
-
   it("counts care days in the user's timezone", () => {
     const summary = buildCheckInSummary(
       items,
@@ -120,5 +107,57 @@ describe("buildCheckInSummary", () => {
 
     expect(summary.careDays).toBe(1);
     expect(summary.mostActiveWeekday).toEqual({ weekday: 2, count: 1 });
+  });
+});
+
+describe("summarizeCheckInTallies", () => {
+  it("adds item tallies into area and shared totals, and time tallies into weekdays", () => {
+    const summary = summarizeCheckInTallies(
+      [
+        ...items,
+        {
+          id: "call",
+          name: "Call Maya",
+          type: "want",
+          status: "fresh",
+          lifeArea: "relationships",
+          sharedWith: { id: "maya", displayName: "Maya" },
+        },
+      ],
+      [
+        { itemId: "plants", itemName: "Water plants", count: 300 },
+        { itemId: "dinner", itemName: "Dinner with Maya", count: 200 },
+        { itemId: "call", itemName: "Call Maya", count: 150 },
+        { itemId: "archived", itemName: "Archived tend", count: 1 },
+      ],
+      [
+        { tendedAt: "2026-07-06T08:00:00.000Z", count: 390 },
+        { tendedAt: "2026-07-06T20:15:00.000Z", count: 10 },
+        { tendedAt: "2026-07-13T08:00:00.000Z", count: 250 },
+        { tendedAt: "2025-01-05T08:00:00.000Z", count: 1 },
+      ],
+    );
+
+    expect(summary.totalTends).toBe(651);
+    expect(summary.tendedItemCount).toBe(4);
+    expect(summary.careDays).toBe(3);
+    expect(summary.mostTendedItem).toEqual({ itemId: "plants", name: "Water plants", count: 300 });
+    expect(summary.mostTendedWith).toEqual({ displayName: "Maya", count: 350 });
+    expect(summary.mostTendedLifeArea).toEqual({ lifeArea: "relationships", count: 350 });
+    expect(summary.weekdayCounts.map((entry) => entry.count)).toEqual([1, 650, 0, 0, 0, 0, 0]);
+  });
+
+  it("gives a tie to the most recently tended item", () => {
+    const summary = summarizeCheckInTallies(
+      items,
+      [
+        { itemId: "meds", itemName: "Refill medication", count: 2 },
+        { itemId: "plants", itemName: "Water plants", count: 2 },
+      ],
+      [],
+    );
+
+    expect(summary.mostTendedItem?.itemId).toBe("meds");
+    expect(summary.mostTendedLifeArea?.lifeArea).toBe("health");
   });
 });

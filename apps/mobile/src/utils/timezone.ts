@@ -30,15 +30,15 @@ export async function loadAccountTimeZone(api: TendApi) {
 }
 
 export async function syncDefaultTimezone(api: TendApi) {
-  const alreadySynced = await storage.getString(TIMEZONE_AUTOSYNC_KEY);
-  if (alreadySynced) {
-    return;
-  }
-
   try {
+    const alreadySynced = await storage.getString(TIMEZONE_AUTOSYNC_KEY);
+    if (alreadySynced) {
+      return;
+    }
+
     await adoptDefaultTimeZone(api);
     await markTimezoneChosen();
   } catch {
-    // Retry on the next signed-in launch if settings are unreachable.
+    // Retry on the next signed-in launch if storage or settings are unavailable.
   }
 }

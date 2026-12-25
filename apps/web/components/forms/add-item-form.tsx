@@ -7,6 +7,7 @@ import { PresetSuggestions } from "@/components/tend/preset-suggestions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/client";
+import { submitItem } from "@/lib/items/submit-item";
 import { cn } from "@/lib/utils";
 import type { TendPreset } from "@tend/domain";
 import { Lightbulb } from "lucide-react";
@@ -35,28 +36,12 @@ export function AddItemForm({ user, timeZone }: AddItemFormProps) {
       return;
     }
 
-    setSubmitting(true);
-    setError(null);
-
-    const response = await fetch("/api/v1/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: values.name.trim(),
-        type: values.type,
-        rhythmDays: values.rhythmDays,
-        lifeArea: values.lifeArea,
-        lastTendedOn: values.chosenTendedDate,
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
-      }),
+    const saved = await submitItem("/api/v1/items", "POST", values, {
+      setSubmitting,
+      setError,
+      recoveryMessage: t("errors.item.saveRetry"),
     });
-
-    if (!response.ok) {
-      const body = (await response.json()) as { error?: string };
-      setError(body.error ?? t("errors.item.create"));
-      setSubmitting(false);
-      return;
-    }
+    if (!saved) return;
 
     router.push("/");
     router.refresh();

@@ -50,3 +50,27 @@ export function timeOptionsAfter(afterTime: string, baseOptions = TIME_OPTIONS):
 
   return baseOptions.filter((time) => parseTimeToMinutes(time) > afterMinutes);
 }
+
+export function startTimeOptions(value: string): string[] {
+  return timeOptionsIncluding(
+    value,
+    TIME_OPTIONS.filter((time) => timeOptionsAfter(time).length > 0),
+  );
+}
+
+export function endTimeOptions(value: string, startTime: string): string[] {
+  const options = timeOptionsAfter(startTime);
+  const current = normalizeTimeValue(value, "");
+
+  return current > normalizeTimeValue(startTime, "")
+    ? timeOptionsIncluding(current, options)
+    : options;
+}
+
+export function endTimeForStart(startTime: string, endTime: string): string {
+  if (parseTimeToMinutes(endTime) > parseTimeToMinutes(startTime)) {
+    return endTime;
+  }
+
+  return timeOptionsAfter(startTime)[0] ?? endTime;
+}

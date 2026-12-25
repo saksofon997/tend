@@ -73,3 +73,4 @@ export function todayDateInputValue(from = new Date()) {
 export function isoToDateInputValue(iso: string | null | undefined, timeZone: string) {
   return calendarDateString(iso ? new Date(iso) : new Date(), timeZone);
 }
+export const FOCUS_RESTORE_DELAY_MS = 300;

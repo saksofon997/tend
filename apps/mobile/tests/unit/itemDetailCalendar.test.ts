@@ -9,9 +9,8 @@ const screenSource = readFileSync(
 
 describe("ItemDetailScreen calendar", () => {
   it("follows the account's today until a day or month is chosen", () => {
-    expect(screenSource).toContain("useState<string | null>(null);");
-    expect(screenSource).toContain("const selectedDate = chosenDate ?? today;");
-    expect(screenSource).toContain("const visibleMonth = chosenMonth ?? monthOfToday;");
-    expect(screenSource).toContain("setToday(calendarDateString(new Date(), nextTimeZone));");
+    expect(screenSource).toContain("setToday(nextToday);");
+    expect(screenSource).toContain("(current === previousToday ? nextToday : current)");
+    expect(screenSource).toContain("isDateInMonth(previousToday, current)");
   });
 });

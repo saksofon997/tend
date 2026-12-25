@@ -20,8 +20,11 @@ describe("landing page account actions", () => {
     expect(markup.split("</header>")[0]).toContain(`href="${appUrl("/login")}"`);
   });
 
-  it("offers registration once, in the hero", () => {
-    expect(linksTo("/register")).toBe(1);
-    expect(markup.split("</header>")[1]).toContain(`href="${appUrl("/register")}"`);
+  it("offers registration in the hero and again only in the closing invitation", () => {
+    const [hero, closing] = markup.split('aria-labelledby="landing-closing-title"');
+
+    expect(linksTo("/register")).toBe(2);
+    expect(hero.split("</header>")[1]).toContain(`href="${appUrl("/register")}"`);
+    expect(closing).toContain(`href="${appUrl("/register")}"`);
   });
 });

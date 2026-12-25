@@ -166,9 +166,17 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-function zonedParts(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+// Building a formatter costs far more than using one, and item history converts every event.
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function zonedFormatter(zone: string): Intl.DateTimeFormat {
+  const existing = zonedFormatters.get(zone);
+  if (existing) {
+    return existing;
+  }
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -176,7 +184,13 @@ function zonedParts(date: Date, timeZone: string) {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
-  }).formatToParts(date);
+  });
+  zonedFormatters.set(zone, formatter);
+  return formatter;
+}
+
+function zonedParts(date: Date, timeZone: string) {
+  const parts = zonedFormatter(timeZone).formatToParts(date);
 
   const values = new Map(parts.map((part) => [part.type, Number(part.value)]));
   const hour = values.get("hour") ?? 0;

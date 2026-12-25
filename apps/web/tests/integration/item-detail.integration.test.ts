@@ -7,7 +7,14 @@ import { POST as createItem } from "@/app/api/v1/items/route";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/constants";
 import { validateSessionFromId } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { deleteItemsForUser, deleteUserByEmail, isDatabaseAvailable } from "@tend/db";
+import {
+  deleteItemsForUser,
+  deleteUserByEmail,
+  isDatabaseAvailable,
+  tendEvents,
+  updateUserTimezone,
+} from "@tend/db";
+import { shiftCalendarDate } from "@tend/domain";
 import { unsetEnv } from "../env";
 
 function uniqueEmail(): string {
@@ -213,6 +220,75 @@ describe("item detail and activity integration", () => {
       const earlier = await editLastTended("2026-06-12T12:00:00.000Z");
       expect(earlier.item.lastTendedAt).toBe("2026-06-12T12:00:00.000Z");
       expect(earlier.regularity.tendedDates).toEqual(["2026-06-10", "2026-06-12"]);
+    } finally {
+      await deleteItemsForUser(getDb(), userId);
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
+  it("keeps the earliest marks and the total when history passes 2,000 events", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+
+    try {
+      const database = getDb();
+      await updateUserTimezone(database, userId, "Europe/Belgrade");
+
+      const firstDay = "2020-01-10";
+      const days = Array.from({ length: 2001 }, (_, index) => shiftCalendarDate(firstDay, index));
+      const lastDay = days[days.length - 1];
+
+      const createResponse = await createItem(
+        authedRequest("http://localhost/api/v1/items", sessionId, {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Morning walk",
+            type: "want",
+            rhythmDays: 1,
+            lastTendedAt: `${lastDay}T12:00:00.000Z`,
+          }),
+        }),
+      );
+      const { item } = (await createResponse.json()) as { item: { id: string } };
+
+      const repeatsOnLastDay = Array.from({ length: 30 }, (_, minute) => ({
+        itemId: item.id,
+        tendedAt: new Date(`${lastDay}T10:${String(minute).padStart(2, "0")}:00.000Z`),
+      }));
+      await database.insert(tendEvents).values([
+        ...days.slice(0, -1).map((day) => ({
+          itemId: item.id,
+          tendedAt: new Date(`${day}T12:00:00.000Z`),
+        })),
+        ...repeatsOnLastDay,
+        // 00:30 on the first day in Belgrade, still the day before in UTC.
+        { itemId: item.id, tendedAt: new Date("2020-01-09T23:30:00.000Z") },
+      ]);
+
+      const response = await getItem(
+        authedRequest(`http://localhost/api/v1/items/${item.id}`, sessionId),
+        { params: Promise.resolve({ id: item.id }) },
+      );
+      expect(response.status).toBe(200);
+      const detail = (await response.json()) as {
+        recentEvents: Array<{ tendedAt: string }>;
+        regularity: { tendedDayCount: number; tendedDates: string[]; typicalGapDays: number };
+      };
+
+      expect(detail.regularity.tendedDayCount).toBe(2001);
+      expect(detail.regularity.typicalGapDays).toBe(1);
+      expect(detail.regularity.tendedDates.filter((date) => date.startsWith("2020-01"))).toEqual(
+        days.slice(0, 22),
+      );
+      expect(detail.regularity.tendedDates).toEqual(days);
+
+      expect(detail.recentEvents).toHaveLength(20);
+      expect(detail.recentEvents[0]?.tendedAt).toBe(`${lastDay}T12:00:00.000Z`);
+      expect(detail.recentEvents[19]?.tendedAt).toBe(`${lastDay}T10:11:00.000Z`);
     } finally {
       await deleteItemsForUser(getDb(), userId);
       await deleteUserByEmail(getDb(), email);

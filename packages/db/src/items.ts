@@ -255,7 +255,6 @@ export async function listRecentEventsForUser(
 }
 
 export const ITEM_EVENT_LIST_LIMIT = 20;
-export const ITEM_EVENT_HISTORY_LIMIT = 2000;
 
 export async function getRecentEventsForItem(
   database: Database,
@@ -276,13 +275,20 @@ export async function getRecentEventsForItem(
     .limit(limit);
 }
 
-export async function getEventsForItem(
+/**
+ * Every distinct tended instant, uncapped: item totals and calendar marks are wrong if any are missing.
+ * Grouping into days stays in `buildItemRegularity`, so the timezone rules match the rest of the app.
+ */
+export async function getTendedInstantsForItem(
   database: Database,
   userId: string,
   itemId: string,
-  limit = ITEM_EVENT_HISTORY_LIMIT,
-): Promise<TendEventRow[]> {
-  return getRecentEventsForItem(database, userId, itemId, limit);
+): Promise<Pick<TendEventRow, "tendedAt">[]> {
+  return database
+    .selectDistinct({ tendedAt: tendEvents.tendedAt })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(itemAccessFilter(userId, itemId));
 }
 
 export async function getEventForUser(

@@ -272,7 +272,7 @@ export const sr = {
   "onboarding.skipForNow": "Preskoči za sada",
   "onboarding.skipToApp": "Preskoči u aplikaciju",
   "onboarding.skipping": "Preskakanje…",
-  "onboarding.step": "Korak {{step}} od {{total}}",
+  "onboarding.step": "Korak {{step}}",
   "onboarding.welcome.title": "Dobro došli u Tend",
   "reflections.characterCount": "{{count}} / {{max}}",
   "reflections.chooseDate": "Izaberi dan",

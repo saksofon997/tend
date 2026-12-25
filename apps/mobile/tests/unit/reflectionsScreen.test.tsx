@@ -1,130 +1,64 @@
-import { expect, it, mock } from "bun:test";
-import "../helpers/nativeModuleMocks";
+import { expect, it, mock, spyOn } from "bun:test";
 import { todayDateInputValue } from "@/constants";
-import type { TendApi } from "@api/tendApi";
-import { shiftCalendarDate } from "@tend/domain";
-import { formatDisplayDate } from "@utils/dates";
-import { Children, type ReactNode, type Ref, useImperativeHandle, useState } from "react";
-import { Pressable, TextInput } from "react-native";
+import { TendApi } from "@api/tendApi";
+import { t } from "@i18n";
 import { type ReactTestRenderer, act, create } from "react-test-renderer";
 
-mock.module("@react-native-community/datetimepicker", () => ({
-  default: () => null,
-}));
-mock.module("lucide-react-native", () => ({
-  Calendar: () => null,
-}));
-mock.module("react-native-pager-view", () => ({
-  default: function NativePager({
-    children,
-    initialPage,
-    onPageSelected,
-    ref,
-  }: {
-    children: ReactNode;
-    initialPage: number;
-    onPageSelected: (event: { nativeEvent: { position: number } }) => void;
-    ref: Ref<{
-      setPage: (index: number) => void;
-      setPageWithoutAnimation: (index: number) => void;
-    }>;
-  }) {
-    const [position, setPosition] = useState(initialPage);
-    const pages = Children.toArray(children);
-    useImperativeHandle(ref, () => {
-      function selectPage(index: number) {
-        expect(pages[index]).toBeDefined();
-        setPosition(index);
-        onPageSelected({ nativeEvent: { position: index } });
-      }
-      return { setPage: selectPage, setPageWithoutAnimation: selectPage };
-    });
-    return pages[position];
-  },
-}));
+mock.module("@components/date-picker-field", () => ({ DatePickerField: "DatePickerField" }));
+mock.module("react-native-pager-view", () => ({ default: "PagerView" }));
 
-it("opens and saves an unwritten page 45 days ago and returns to Today", async () => {
-  const { default: DateTimePicker } = await import("@react-native-community/datetimepicker");
-  const { ReflectionsScreen } = await import("@screens/reflections-screen");
+const { ReflectionsScreen } = await import("@screens/reflections-screen");
+
+it("keeps a saved reflection out of reach of autosave until retry loads its text", async () => {
   const today = todayDateInputValue();
-  const olderDate = shiftCalendarDate(today, -45);
-  const olderDay = new Date(`${olderDate}T12:00:00`);
-  const previousGlobals = {
-    IS_REACT_ACT_ENVIRONMENT: Object.getOwnPropertyDescriptor(
-      globalThis,
-      "IS_REACT_ACT_ENVIRONMENT",
-    ),
-    requestAnimationFrame: Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame"),
-    cancelAnimationFrame: Object.getOwnPropertyDescriptor(globalThis, "cancelAnimationFrame"),
-  };
-  let frame: FrameRequestCallback | undefined;
-  function flushFrame() {
-    const callback = frame;
-    frame = undefined;
-    callback?.(performance.now());
-  }
-  Object.assign(globalThis, {
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => {
-      frame = callback;
-      return 1;
-    },
-    cancelAnimationFrame: () => {
-      frame = undefined;
-    },
-  });
+  const body = "A quiet walk before breakfast.";
+  const entry = { id: "1", entryDate: today, body, createdAt: today, updatedAt: today };
+  const retry = Promise.withResolvers<{ entries: (typeof entry)[] }>();
+  const api = await TendApi.load();
+  const listReflections = spyOn(api, "listReflections")
+    .mockRejectedValueOnce(new Error("Network request failed"))
+    .mockReturnValueOnce(retry.promise);
+  const saveReflection = spyOn(api, "saveReflection").mockResolvedValue({ entry });
 
-  const saved = Promise.withResolvers<void>();
-  const saveReflection = mock(async (entryDate: string, body: string) => {
-    saved.resolve();
-    const timestamp = new Date().toISOString();
-    return {
-      entry: { id: entryDate, entryDate, body, createdAt: timestamp, updatedAt: timestamp },
-    };
-  });
-  const api = { listReflections: async () => ({ entries: [] }), saveReflection };
+  const actEnvironment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
+  actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
   let screen: ReactTestRenderer | undefined;
+
   try {
     await act(async () => {
-      screen = create(<ReflectionsScreen api={api as unknown as TendApi} />);
+      screen = create(<ReflectionsScreen api={api} />);
     });
     if (!screen) {
-      throw new Error("Reflection screen did not mount");
+      throw new Error("Reflections screen did not mount");
     }
-    const { root } = screen;
-    const pickerButton = root
-      .findAllByType(Pressable)
-      .find((button) => button.props.accessibilityLabel);
-    await act(() => pickerButton?.props.onPress());
-    await act(() => root.findByType(DateTimePicker).props.onChange({ type: "set" }, olderDay));
-    await act(flushFrame);
 
-    expect(pickerButton?.findByProps({ children: formatDisplayDate(olderDate) })).toBeDefined();
-    const visiblePage = root.findByType(TextInput);
+    const root = screen.root;
+    expect(root.findAllByType("TextInput")).toHaveLength(0);
     expect(
-      visiblePage.parent?.parent?.findByProps({ children: formatDisplayDate(olderDate) }),
+      root.findByProps({
+        accessibilityLiveRegion: "polite",
+        children: t("errors.reflections.load"),
+      }),
     ).toBeDefined();
-    expect(visiblePage.props.value).toBe("");
 
     await act(async () => {
-      visiblePage.props.onChangeText("A note for the older date");
-      await saved.promise;
+      root
+        .findByProps({ accessibilityRole: "button", accessibilityLabel: t("reflections.retry") })
+        .props.onPress();
     });
-    expect(saveReflection).toHaveBeenCalledWith(olderDate, "A note for the older date");
+    expect(listReflections).toHaveBeenCalledTimes(2);
+    expect(root.findAllByType("TextInput")).toHaveLength(0);
+    expect(saveReflection).not.toHaveBeenCalled();
 
-    await act(() => root.findByProps({ children: "Today's page" }).parent?.props.onPress());
-    await act(flushFrame);
-    expect(pickerButton?.findByProps({ children: formatDisplayDate(today) })).toBeDefined();
-    expect(root.findByType(TextInput).props.value).toBe("");
-    expect(root.findByProps({ children: "Today" })).toBeDefined();
+    await act(async () => {
+      retry.resolve({ entries: [entry] });
+    });
+    const editor = root.findAllByType("TextInput").find((input) => input.props.value === body);
+    expect(editor?.props.onChangeText).toBeFunction();
+    expect(saveReflection).not.toHaveBeenCalled();
   } finally {
-    await act(() => screen?.unmount());
-    for (const [name, descriptor] of Object.entries(previousGlobals)) {
-      if (descriptor) {
-        Object.defineProperty(globalThis, name, descriptor);
-      } else {
-        Reflect.deleteProperty(globalThis, name);
-      }
-    }
+    await act(async () => screen?.unmount());
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   }
 });

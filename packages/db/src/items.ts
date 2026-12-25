@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { type ActivityEventFilter, activityEventFilterConditions } from "./activity-filters";
 import type { Database, DbClient } from "./client";
 import { tendEvents, tendItems } from "./schema";
@@ -149,11 +149,14 @@ export async function updateItemForUser(
       return null;
     }
 
-    if (!input.lastTendedAt) {
+    if (input.lastTendedAt === undefined) {
       return item;
     }
 
-    await correctLatestEvent(tx, itemId, input.lastTendedAt);
+    // null never erases history: the item falls back to its newest event.
+    if (input.lastTendedAt) {
+      await correctLatestEvent(tx, itemId, input.lastTendedAt);
+    }
     return syncItemLastTendedFromEvents(tx, userId, itemId);
   });
 }
@@ -384,6 +387,52 @@ export async function deleteEventForUser(
     }
 
     return { item };
+  });
+}
+
+/**
+ * Removes every event whose instant `isOnDay` accepts, or none of them if any step fails.
+ * The caller supplies the day rule so removal matches the calendar's markers exactly.
+ */
+export async function deleteItemEventsOnDayForUser(
+  database: Database,
+  userId: string,
+  itemId: string,
+  isOnDay: (tendedAt: Date) => boolean,
+): Promise<{ item: TendItemRow; deletedEvents: number } | null> {
+  return database.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(tendItems)
+      .where(itemAccessFilter(userId, itemId))
+      .limit(1)
+      .for("update");
+
+    if (!existing) {
+      return null;
+    }
+
+    const events = await tx
+      .select({ id: tendEvents.id, tendedAt: tendEvents.tendedAt })
+      .from(tendEvents)
+      .where(eq(tendEvents.itemId, itemId));
+    const eventIds = events.filter((event) => isOnDay(event.tendedAt)).map((event) => event.id);
+
+    if (eventIds.length === 0) {
+      return { item: existing, deletedEvents: 0 };
+    }
+
+    const deleted = await tx
+      .delete(tendEvents)
+      .where(inArray(tendEvents.id, eventIds))
+      .returning({ id: tendEvents.id });
+
+    const item = await syncItemLastTendedFromEvents(tx, userId, itemId);
+    if (!item) {
+      throw new Error("Failed to update item after removing events");
+    }
+
+    return { item, deletedEvents: deleted.length };
   });
 }
 

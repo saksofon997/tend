@@ -1,3 +1,4 @@
+import { calendarDateString } from "@tend/domain";
 import type { LifeArea } from "@tend/domain";
 
 export const LIFE_AREA_ORDER: Array<Exclude<LifeArea, "personal">> = [
@@ -50,26 +51,10 @@ export function isPresetRhythm(
   return options.some((option) => option.days === days);
 }
 
-export function toLocalDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+export function todayDateInputValue(timeZone: string, now: Date = new Date()): string {
+  return calendarDateString(now, timeZone);
 }
 
-export function todayDateInputValue(from: Date = new Date()): string {
-  return toLocalDateString(from);
-}
-
-/** Store calendar dates at UTC noon so the date portion is stable across timezones. */
-export function dateInputToIso(dateValue: string): string {
-  return `${dateValue}T12:00:00.000Z`;
-}
-
-export function isoToDateInputValue(iso: string | null | undefined, fallback?: string): string {
-  if (iso) {
-    return toLocalDateString(new Date(iso));
-  }
-
-  return fallback ?? todayDateInputValue();
+export function isoToDateInputValue(iso: string, timeZone: string): string {
+  return calendarDateString(new Date(iso), timeZone);
 }

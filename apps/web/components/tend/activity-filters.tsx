@@ -14,14 +14,15 @@ import { useI18n } from "@/lib/i18n/client";
 import { todayDateInputValue } from "@/lib/onboarding/constants";
 
 interface ActivityFiltersProps {
+  timeZone: string;
   value: ActivitySearchFilters;
   onChange: (filters: ActivitySearchFilters) => void;
 }
 
-export function ActivityFilters({ value, onChange }: ActivityFiltersProps) {
+export function ActivityFilters({ timeZone, value, onChange }: ActivityFiltersProps) {
   const { t } = useI18n();
   const filtersActive = hasActivitySearchFilters(value);
-  const today = todayDateInputValue();
+  const today = todayDateInputValue(timeZone);
   const inverted = Boolean(value.from && value.to && value.from > value.to);
 
   function patch(partial: Partial<ActivitySearchFilters>) {

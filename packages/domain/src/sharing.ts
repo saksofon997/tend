@@ -1,7 +1,4 @@
-/**
- * The sharing part of an item edit, left out when the email is unchanged.
- * A collaborator's form shows the owner's email, so resending it would name the owner as the friend.
- */
+// A collaborator's form shows the owner's email, so resending it unchanged would name the owner as the friend.
 export function sharedWithEmailUpdate(
   initialEmail: string | null | undefined,
   nextEmail: string,

@@ -2570,8 +2570,8 @@ function EditItemScreen({
   onDeleted: () => void | Promise<void>;
   onSaved: () => void | Promise<void>;
 }) {
-  const initialValues = useMemo(() => itemFormValuesFromItem(item), [item]);
-  const [values, setValues] = useState(initialValues);
+  const [openedValues] = useState(() => itemFormValuesFromItem(item));
+  const [values, setValues] = useState(openedValues);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2587,7 +2587,7 @@ function EditItemScreen({
         rhythmDays: formValues.rhythmDays,
         lifeArea: formValues.lifeArea,
         lastTendedAt: dateInputToIso(formValues.lastTendedDate),
-        ...sharedWithEmailUpdate(initialValues.sharedWithEmail, formValues.sharedWithEmail),
+        ...sharedWithEmailUpdate(openedValues.sharedWithEmail, formValues.sharedWithEmail),
       });
       await onSaved();
     } catch (saveError) {

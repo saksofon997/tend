@@ -20,13 +20,13 @@ import { useI18n } from "@/lib/i18n/client";
 import type { ItemResponse, TendEventResponse } from "@/lib/items/serialize";
 import { LIFE_AREA_ORDER } from "@/lib/onboarding/constants";
 import { REMINDER_POLL_MS } from "@/lib/reminders/polling";
-import type { ReminderResponse, RemindersApiResponse } from "@/lib/reminders/serialize";
-import { pickHighlight } from "@/lib/reminders/surface-reminders";
+import { createReminderPoll } from "@/lib/reminders/reminder-poll";
+import type { ReminderResponse } from "@/lib/reminders/serialize";
 import { type LifeArea, lifeAreasInUse } from "@tend/domain";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 interface Undoable {
   eventId: string;
@@ -47,23 +47,14 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
   const [tendError, setTendError] = useState<string | null>(null);
 
-  const fetchReminders = useCallback(async () => {
-    const response = await fetch("/api/v1/reminders");
-
-    if (!response.ok) {
-      return;
-    }
-
-    const body = (await response.json()) as RemindersApiResponse;
-    setHighlight(pickHighlight(body.surfaceNow));
-  }, []);
+  const [reminderPoll] = useState(() => createReminderPoll(setHighlight));
 
   useEffect(() => {
-    fetchReminders();
+    void reminderPoll.poll();
 
-    const interval = window.setInterval(fetchReminders, REMINDER_POLL_MS);
+    const interval = window.setInterval(reminderPoll.poll, REMINDER_POLL_MS);
     return () => window.clearInterval(interval);
-  }, [fetchReminders]);
+  }, [reminderPoll]);
 
   const filteredItems = useMemo(() => {
     if (!lifeAreaFilter) {
@@ -107,7 +98,7 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     const body = (await response.json()) as { item: ItemResponse; event: TendEventResponse };
     replaceItem(body.item);
     setUndoable({ eventId: body.event.id, name: body.item.name });
-    void fetchReminders();
+    void reminderPoll.itemChanged(body.item.id);
     router.refresh();
     return true;
   }
@@ -125,7 +116,7 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
 
     const body = (await response.json()) as { item: ItemResponse };
     replaceItem(body.item);
-    void fetchReminders();
+    void reminderPoll.itemChanged(body.item.id);
     router.refresh();
   }
 

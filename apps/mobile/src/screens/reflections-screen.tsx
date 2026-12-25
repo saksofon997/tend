@@ -3,16 +3,14 @@ import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
 import type { ReflectionResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { DatePickerField } from "@components/date-picker-field";
+import { SecondaryButton } from "@components/secondary-button";
+import { useKeyboardInset } from "@hooks/useKeyboardInset";
 import { t } from "@i18n";
 import { REFLECTION_BODY_MAX_LENGTH, notebookDates, shiftCalendarDate } from "@tend/domain";
 import { formatDisplayDate } from "@utils/dates";
+import { createDraftSaver } from "@utils/draftSaver";
 import { getErrorMessage } from "@utils/networkError";
-import {
-  PAPER_FONT_SIZE,
-  PAPER_LINE_HEIGHT,
-  paperLineCount,
-  paperRuleOffset,
-} from "@utils/paperLines";
+import { paperLineCount, paperMetrics, paperRuleOffset } from "@utils/paperLines";
 import { replaceReflectionEntry } from "@utils/reflections";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -23,6 +21,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import PagerView from "react-native-pager-view";
 
@@ -39,13 +38,18 @@ function dayKind(entryDate: string, today: string): "today" | "yesterday" | "oth
 export function ReflectionsScreen({ api }: { api: TendApi }) {
   const today = todayDateInputValue();
   const pagerRef = useRef<PagerView>(null);
-  const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const keyboard = useKeyboardInset();
+  const writing = keyboard.keyboardVisible;
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [errorHeight, setErrorHeight] = useState(0);
+  const pendingJump = useRef<string | null>(null);
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedDate, setSelectedDate] = useState(today);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<"loading" | "failed" | "ready">("loading");
+  const loadRequest = useRef(0);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const bodies = useMemo(() => {
     const map = new Map<string, string>();
@@ -70,29 +74,47 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     [bodies, selectedDate, today],
   );
 
+  const selectedIndex = pages.indexOf(selectedDate);
+  const notebookReady = loadState === "ready";
+
+  useEffect(() => {
+    if (!notebookReady || pendingJump.current !== selectedDate || selectedIndex < 0) {
+      return;
+    }
+
+    // A date outside the notebook window can add a native pager child during this commit.
+    const frame = requestAnimationFrame(() => {
+      if (pendingJump.current !== selectedDate) {
+        return;
+      }
+      pendingJump.current = null;
+      pagerRef.current?.setPageWithoutAnimation(selectedIndex);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [notebookReady, selectedDate, selectedIndex]);
+
   const loadReflections = useCallback(async () => {
-    setError(null);
+    const request = ++loadRequest.current;
+    setLoadState("loading");
     try {
-      const body = await api.listReflections();
-      setEntries(body.entries);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.reflections.load")));
-    } finally {
-      setLoading(false);
+      const { entries } = await api.listReflections();
+      if (request === loadRequest.current) {
+        setEntries(entries);
+        setLoadState("ready");
+      }
+    } catch {
+      if (request === loadRequest.current) {
+        setLoadState("failed");
+      }
     }
   }, [api]);
 
   useEffect(() => {
     void loadReflections();
-  }, [loadReflections]);
-
-  useEffect(() => {
     return () => {
-      for (const timer of Object.values(saveTimers.current)) {
-        clearTimeout(timer);
-      }
+      loadRequest.current += 1;
     };
-  }, []);
+  }, [loadReflections]);
 
   const persistLeaf = useCallback(
     async (entryDate: string, body: string) => {
@@ -100,32 +122,36 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
       try {
         const payload = await api.saveReflection(entryDate, body);
         setEntries((current) => replaceReflectionEntry(current, payload.entry, entryDate));
+        setSaveError(null);
         setSaveState("saved");
-      } catch (saveError) {
-        setError(getErrorMessage(saveError, t("errors.reflections.save")));
+      } catch (error) {
+        setSaveError(getErrorMessage(error, t("errors.reflections.save")));
         setSaveState("idle");
       }
     },
     [api],
   );
 
+  const draftSaver = useMemo(
+    () => createDraftSaver((date, body) => void persistLeaf(date, body), 600),
+    [persistLeaf],
+  );
+
+  useEffect(() => () => draftSaver.flush(), [draftSaver]);
+
   function handleBodyChange(entryDate: string, body: string) {
-    if (body.length > REFLECTION_BODY_MAX_LENGTH) {
+    if (loadState !== "ready" || body.length > REFLECTION_BODY_MAX_LENGTH) {
       return;
     }
     setDrafts((current) => ({ ...current, [entryDate]: body }));
     setSaveState("idle");
-    clearTimeout(saveTimers.current[entryDate]);
-    saveTimers.current[entryDate] = setTimeout(() => {
-      void persistLeaf(entryDate, body);
-    }, 600);
+    draftSaver.schedule(entryDate, body);
   }
 
   function jumpToDate(nextDate: string) {
-    setSelectedDate(nextDate);
-    const index = pages.indexOf(nextDate);
-    if (index >= 0) {
-      pagerRef.current?.setPage(index);
+    if (nextDate !== selectedDate) {
+      pendingJump.current = nextDate;
+      setSelectedDate(nextDate);
     }
   }
 
@@ -140,55 +166,49 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     return formatDisplayDate(date);
   }
 
-  const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
+  const errorSpace = saveError ? errorHeight : 0;
+  const pageTop = (writing ? spacing.sm : headerHeight) + errorSpace;
+  const saveStatus =
+    saveState === "saving"
+      ? t("reflections.saving")
+      : saveState === "saved"
+        ? t("reflections.saved")
+        : " ";
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{t("reflections.title")}</Text>
-        <Text style={styles.subtitle}>{t("reflections.subtitle")}</Text>
-        <View style={styles.controls}>
-          <View style={styles.dateField}>
-            <Text style={styles.dateLabel}>{t("reflections.chooseDate")}</Text>
-            <DatePickerField
-              value={selectedDate}
-              onChange={jumpToDate}
-              maxDate={today}
-              accessibilityLabel={t("reflections.chooseDate")}
-            />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => jumpToDate(today)}
-            style={styles.todayButton}
-          >
-            <Text style={styles.todayButtonText}>{t("reflections.goToToday")}</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.saveStatus} accessibilityLiveRegion="polite">
-          {saveState === "saving"
-            ? t("reflections.saving")
-            : saveState === "saved"
-              ? t("reflections.saved")
-              : " "}
-        </Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
-
-      {loading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.subtitle}>{t("common.loadingReflections")}</Text>
+    <View ref={keyboard.ref} collapsable={false} onLayout={keyboard.onLayout} style={styles.screen}>
+      {loadState !== "ready" ? (
+        <View
+          style={[styles.loadFeedback, { paddingTop: headerHeight + errorSpace + spacing.xxxl }]}
+        >
+          {loadState === "loading" ? (
+            <>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.subtitle}>{t("common.loadingReflections")}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.loadMessage} accessibilityLiveRegion="polite">
+                {t("errors.reflections.load")}
+              </Text>
+              <SecondaryButton
+                label={t("reflections.retry")}
+                onPress={() => void loadReflections()}
+              />
+            </>
+          )}
         </View>
       ) : (
+        // Resizing the pager takes focus from the note, so only the space inside a page changes.
         <PagerView
           ref={pagerRef}
           style={styles.pager}
           orientation="vertical"
-          initialPage={selectedIndex}
+          scrollEnabled={!writing}
+          initialPage={Math.max(0, selectedIndex)}
           onPageSelected={(event) => {
             const nextDate = pages[event.nativeEvent.position];
-            if (nextDate) {
+            if (!pendingJump.current && nextDate) {
               setSelectedDate(nextDate);
             }
           }}
@@ -196,9 +216,19 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
           {pages.map((item) => {
             const body = bodies.get(item) ?? "";
             return (
-              <View key={item} collapsable={false} style={styles.page}>
+              <View
+                key={item}
+                collapsable={false}
+                style={[
+                  styles.page,
+                  { paddingTop: pageTop },
+                  writing ? { paddingBottom: keyboard.inset + spacing.sm } : null,
+                ]}
+              >
                 <PaperLeaf
                   dateLabel={labelFor(item)}
+                  saveStatus={writing && item === selectedDate ? saveStatus : null}
+                  compact={writing}
                   body={body}
                   onChange={(next) => handleBodyChange(item, next)}
                 />
@@ -207,31 +237,83 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
           })}
         </PagerView>
       )}
+
+      <View style={styles.headerLayer}>
+        {writing ? null : (
+          <View
+            style={styles.header}
+            onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+          >
+            <Text style={styles.title}>{t("reflections.title")}</Text>
+            <Text style={styles.subtitle}>{t("reflections.subtitle")}</Text>
+            <View style={styles.controls}>
+              <View style={styles.dateField}>
+                <Text style={styles.dateLabel}>{t("reflections.chooseDate")}</Text>
+                <DatePickerField
+                  value={selectedDate}
+                  onChange={jumpToDate}
+                  maxDate={today}
+                  accessibilityLabel={t("reflections.chooseDate")}
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => jumpToDate(today)}
+                style={styles.todayButton}
+              >
+                <Text style={styles.todayButtonText}>{t("reflections.goToToday")}</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.saveStatus} accessibilityLiveRegion="polite">
+              {saveStatus}
+            </Text>
+          </View>
+        )}
+        {saveError ? (
+          <Text
+            style={styles.error}
+            onLayout={(event) => setErrorHeight(event.nativeEvent.layout.height)}
+          >
+            {saveError}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 function PaperLeaf({
   dateLabel,
+  saveStatus,
+  compact,
   body,
   onChange,
 }: {
   dateLabel: string;
+  saveStatus: string | null;
+  compact: boolean;
   body: string;
   onChange: (body: string) => void;
 }) {
   const [viewportHeight, setViewportHeight] = useState(0);
-  const [contentHeight, setContentHeight] = useState(PAPER_LINE_HEIGHT);
+  const { fontScale } = useWindowDimensions();
+  const { fontSize, lineHeight } = paperMetrics(fontScale);
+  const [contentHeight, setContentHeight] = useState(lineHeight);
   const scrollY = useRef(new Animated.Value(0)).current;
   const lineShift = useMemo(() => Animated.multiply(scrollY, -1), [scrollY]);
-  const lineCount = paperLineCount(contentHeight, viewportHeight);
+  const lineCount = paperLineCount(contentHeight, viewportHeight, fontScale);
   const lines = Array.from({ length: lineCount }, (_, index) => index);
 
   return (
     <View style={styles.leaf}>
       <View pointerEvents="none" style={styles.leafTexture} />
-      <View style={styles.leafHeader}>
+      <View style={[styles.leafHeader, compact ? styles.leafHeaderCompact : null]}>
         <Text style={styles.leafDate}>{dateLabel}</Text>
+        {saveStatus ? (
+          <Text style={styles.leafCount} accessibilityLiveRegion="polite">
+            {saveStatus}
+          </Text>
+        ) : null}
         <Text style={styles.leafCount}>
           {t("reflections.characterCount", {
             count: body.length,
@@ -249,11 +331,14 @@ function PaperLeaf({
           pointerEvents="none"
           style={[
             styles.lineLayer,
-            { height: lineCount * PAPER_LINE_HEIGHT, transform: [{ translateY: lineShift }] },
+            { height: lineCount * lineHeight, transform: [{ translateY: lineShift }] },
           ]}
         >
           {lines.map((line) => (
-            <View key={line} style={[styles.ruledLine, { top: paperRuleOffset(line) }]} />
+            <View
+              key={line}
+              style={[styles.ruledLine, { top: paperRuleOffset(line, fontScale) }]}
+            />
           ))}
         </Animated.View>
         <TextInput
@@ -271,7 +356,8 @@ function PaperLeaf({
           textAlignVertical="top"
           underlineColorAndroid="transparent"
           maxLength={REFLECTION_BODY_MAX_LENGTH}
-          style={styles.leafInput}
+          allowFontScaling={false}
+          style={[styles.leafInput, { fontSize, lineHeight }]}
         />
       </View>
     </View>
@@ -281,6 +367,12 @@ function PaperLeaf({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  headerLayer: {
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 0,
   },
   header: {
     paddingHorizontal: spacing.lg,
@@ -338,11 +430,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     marginTop: spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
-  loading: {
+  loadFeedback: {
     alignItems: "center",
     gap: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.xxxl,
+  },
+  loadMessage: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
   },
   pager: {
     flex: 1,
@@ -366,6 +467,7 @@ const styles = StyleSheet.create({
   },
   leafBody: {
     flex: 1,
+    overflow: "hidden",
   },
   lineLayer: {
     left: 0,
@@ -382,12 +484,19 @@ const styles = StyleSheet.create({
   },
   leafHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
     paddingTop: spacing.lg,
   },
+  leafHeaderCompact: {
+    paddingBottom: spacing.xs,
+    paddingTop: spacing.sm,
+  },
   leafDate: {
+    flexGrow: 1,
     color: colors.text,
     fontFamily: fonts.display,
     fontSize: 18,
@@ -402,9 +511,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     color: colors.text,
     fontFamily: fonts.displayRegular,
-    fontSize: PAPER_FONT_SIZE,
     includeFontPadding: false,
-    lineHeight: PAPER_LINE_HEIGHT,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.lg,
     paddingTop: 0,

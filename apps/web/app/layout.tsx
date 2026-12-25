@@ -1,18 +1,19 @@
 import { I18nProvider } from "@/lib/i18n/client";
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Newsreader({
-  subsets: ["latin", "latin-ext"],
+const display = localFont({
+  src: "./fonts/Newsreader.woff2",
   variable: "--font-display",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
+  adjustFontFallback: "Times New Roman",
 });
 
-const body = DM_Sans({
-  subsets: ["latin", "latin-ext"],
+const body = localFont({
+  src: "./fonts/DM-Sans.woff2",
   variable: "--font-body",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
 });
 
 export const metadata: Metadata = {

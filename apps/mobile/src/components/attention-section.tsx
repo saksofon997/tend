@@ -5,37 +5,41 @@ import { Reveal } from "@components/reveal";
 import { usePresence } from "@hooks/usePresence";
 import { SECTION_MOTION } from "@utils/motion";
 import { ChevronDown } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 
 const ROW_GAP = 10;
 
 interface AttentionSectionProps {
   title: string;
-  defaultOpen: boolean;
+  open: boolean;
+  onToggle: () => void;
   items: ItemResponse[];
   filterKey: string | null;
   reduceMotion: boolean;
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
+  pendingTends: ReadonlySet<string>;
 }
 
 export function AttentionSection({
   title,
-  defaultOpen,
+  open: requestedOpen,
+  onToggle,
   items,
   filterKey,
   reduceMotion,
   onOpen,
   onTend,
+  pendingTends,
 }: AttentionSectionProps) {
   const empty = items.length === 0;
-  const [choice, setChoice] = useState<boolean | null>(null);
-  const lastDefault = useRef(defaultOpen);
+  // An emptied section keeps its last state while it closes.
+  const lastOpen = useRef(requestedOpen);
   if (!empty) {
-    lastDefault.current = defaultOpen;
+    lastOpen.current = requestedOpen;
   }
-  const open = choice ?? lastDefault.current;
+  const open = lastOpen.current;
   const { entries, eased, settle } = usePresence(items, filterKey, {
     reduceMotion,
     rowsVisible: open,
@@ -65,7 +69,7 @@ export function AttentionSection({
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
           style={styles.header}
-          onPress={() => setChoice(!open)}
+          onPress={onToggle}
         >
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.count}>{entries.filter((entry) => !entry.leaving).length}</Text>
@@ -100,6 +104,7 @@ export function AttentionSection({
                 <View style={styles.row}>
                   <ItemCard
                     item={item}
+                    pending={pendingTends.has(item.id)}
                     onOpen={() => onOpen(item)}
                     onTend={() => onTend(item.id)}
                   />

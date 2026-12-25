@@ -66,6 +66,13 @@ describe("itemUpdateBody", () => {
     expect(body).not.toHaveProperty("lastTendedAt");
   });
 
+  it("does not log a tend when a picked date is cleared again", () => {
+    const picked = { ...openedWithoutTends, lastTendedDate: "2026-06-08" };
+    const body = itemUpdateBody({ ...picked, lastTendedDate: "" }, openedWithoutTends);
+
+    expect(body).not.toHaveProperty("lastTendedAt");
+  });
+
   it("sends a date the user picked", () => {
     expect(itemUpdateBody({ ...opened, lastTendedDate: "2026-06-08" }, opened)).toHaveProperty(
       "lastTendedAt",

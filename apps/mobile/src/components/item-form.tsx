@@ -127,6 +127,7 @@ export function ItemForm({
               onChange={(lastTendedDate) => updateField("lastTendedDate", lastTendedDate)}
               maxDate={todayDate}
               placeholder={t("relative.lastTendedNever")}
+              allowEmpty={lastTendedOptional}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />
           </FormField>

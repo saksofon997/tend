@@ -882,7 +882,7 @@ interface ItemFormProps {
   onSubmit: (values: ItemFormValues) => Promise<void>;
   onCancel?: () => void;
   submitLabel?: string;
-  lastTendedOptional?: boolean; // editing an item without tends: blank date, reads "Never tended"
+  lastTendedOptional?: boolean; // editing an item without tends: date may stay blank ("Never tended") and can be cleared
 }
 
 interface ItemFormValues {

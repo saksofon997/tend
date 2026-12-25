@@ -8,7 +8,6 @@ import { LifeAreaChip } from "@/components/tend/life-area-chip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatRelativeFromDays } from "@/lib/design/relative-time";
 import { validateItemForm } from "@/lib/forms/item-form-validation";
 import { useI18n } from "@/lib/i18n/client";
 import { ITEM_NAME_MAX_LENGTH } from "@/lib/items/constants";
@@ -146,7 +145,8 @@ export function ItemForm({
               value={lastTendedDate}
               onChange={setLastTendedDate}
               max={todayDate}
-              placeholder={formatRelativeFromDays(null, { locale })}
+              placeholder={t("items.add.lastTended.never")}
+              allowEmpty={lastTendedOptional}
               invalid={Boolean(fieldErrors.lastTendedDate)}
             />
           </FormField>

@@ -95,6 +95,14 @@ import { EMPTY_ACTIVITY_FILTERS } from "@utils/activityFilters";
 import { confirmActivityRemoval } from "@utils/activityRemoval";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { LARGE_TEXT_SCALE, periodColumns } from "@utils/adaptiveLayout";
+import {
+  type AddItemDraft,
+  addItemDraftValues,
+  addItemRequestBody,
+  createAddItemDraft,
+  hasOptionalDetails,
+  hasUnsavedDraft,
+} from "@utils/addItemDraft";
 import { isDevMode } from "@utils/devMode";
 import { resolveEditDismissal } from "@utils/editDismissal";
 import {
@@ -105,6 +113,7 @@ import {
   resolveAuthBack,
   resolveOnboardingBack,
 } from "@utils/flowBack";
+import type { ItemFormValues } from "@utils/itemFormValidation";
 import {
   hasItemFormChanges,
   itemFormValuesFromItem,
@@ -158,6 +167,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   AccessibilityInfo,
@@ -561,8 +571,37 @@ export function AuthedApp({
   const checkInMemory = useRef(createCheckInMemory()).current;
   const [savingAvailability, setSavingAvailability] = useState(false);
   const availabilityLeaveGuard = useRef<LeaveGuard | null>(null);
+  const [addOrigin, setAddOrigin] = useState<AppScreenKey>("home");
+  const [addDraft] = useState(createAddItemDraft);
+  const [savedItemCount, setSavedItemCount] = useState(0);
+  // A save can finish after its screen, or the whole session, is gone.
+  const visibleScreen = useRef<AppScreenKey | null>(null);
+
+  useEffect(() => {
+    visibleScreen.current = activeTab;
+    return () => {
+      visibleScreen.current = null;
+    };
+  }, [activeTab]);
+
+  function handleItemSaved() {
+    setSavedItemCount((count) => count + 1);
+    if (visibleScreen.current === "add") {
+      setActiveTab("home");
+    }
+  }
+
+  function handleItemSaveFailed(message: string) {
+    if (visibleScreen.current && visibleScreen.current !== "add") {
+      Alert.alert(t("errors.item.create"), message);
+    }
+  }
+
   const changeTab = useCallback(
     (tab: TabKey) => {
+      if (tab === "add" && activeTab !== "add") {
+        setAddOrigin(activeTab);
+      }
       const guard = availabilityLeaveGuard.current;
       if (guard && tab !== activeTab) {
         guard(() => setActiveTab(tab));
@@ -579,19 +618,21 @@ export function AuthedApp({
 
   useHardwareBack(
     useCallback(() => {
-      const action = resolveHardwareBackAction(activeTab);
+      const action = resolveHardwareBackAction(activeTab, addOrigin);
 
       if (action.nextTab) {
         setActiveTab(action.nextTab);
       }
 
       return action.consume;
-    }, [activeTab, setActiveTab]),
+    }, [activeTab, addOrigin, setActiveTab]),
   );
 
   function renderScreen(tab: AppScreenKey) {
     if (tab === "home") {
-      return <HomeScreen api={api} memory={homeMemory} user={user} />;
+      return (
+        <HomeScreen api={api} memory={homeMemory} savedItemCount={savedItemCount} user={user} />
+      );
     }
 
     if (tab === "reflections") {
@@ -609,7 +650,15 @@ export function AuthedApp({
     }
 
     if (tab === "add") {
-      return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
+      return (
+        <AddItemScreen
+          api={api}
+          draft={addDraft}
+          onCancel={() => setActiveTab(addOrigin)}
+          onSaved={handleItemSaved}
+          onSaveFailed={handleItemSaveFailed}
+        />
+      );
     }
 
     if (tab === "checkIn") {
@@ -1748,10 +1797,12 @@ function PromoPager({
 function HomeScreen({
   api,
   memory,
+  savedItemCount,
   user,
 }: {
   api: TendApi;
   memory: HomeMemory;
+  savedItemCount: number;
   user: UserResponse;
 }) {
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
@@ -1778,6 +1829,14 @@ function HomeScreen({
     undoTend,
   } = useHomeItems(api, memory);
   const { scrollRef, scrollHandlers } = useHomeScroll(memory, loaded && items.length > 0);
+
+  const loadedItemCount = useRef(savedItemCount);
+  useEffect(() => {
+    if (loadedItemCount.current !== savedItemCount) {
+      loadedItemCount.current = savedItemCount;
+      void loadItems();
+    }
+  }, [loadItems, savedItemCount]);
 
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
@@ -2420,7 +2479,19 @@ function ActivityEventRow({
   );
 }
 
-function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
+function AddItemScreen({
+  api,
+  draft,
+  onCancel,
+  onSaved,
+  onSaveFailed,
+}: {
+  api: TendApi;
+  draft: AddItemDraft;
+  onCancel: () => void;
+  onSaved: () => void;
+  onSaveFailed: (message: string) => void;
+}) {
   const { timeZone } = useAccountTimeZone();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -2433,62 +2504,53 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
       scrollView.scrollTo({ y: Math.max(0, y - spacing.md), animated: false });
     });
   }, []);
-  const [values, setValues] = useState({
-    name: "",
-    type: "want" as TendItemType,
-    rhythmDays: 7,
-    lifeArea: null as LifeArea | null,
-    lastTendedDate: "",
-    sharedWithEmail: "",
-  });
-  const [formKey, setFormKey] = useState(0);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedPresetName, setSelectedPresetName] = useState<string | undefined>();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { changes, error, presetName, revision, showSuggestions, submitting } =
+    useSyncExternalStore(draft.subscribe, draft.getState);
+  const [optionalInitiallyOpen] = useState(() => hasOptionalDetails(changes));
 
-  function applyPreset(preset: TendPreset) {
-    setValues(presetFormValues(preset, ""));
-    setSelectedPresetName(preset.name);
-    setError(null);
-    setFormKey((current) => current + 1);
+  async function saveItem(formValues: ItemFormValues) {
+    const result = await draft.submit(() =>
+      api.createItem(
+        addItemRequestBody({
+          ...formValues,
+          lastTendedDate: draft.getState().changes.lastTendedDate ?? "",
+        }),
+      ),
+    );
+
+    if (result.status === "saved") {
+      onSaved();
+    } else if (result.status === "failed") {
+      onSaveFailed(result.message);
+    }
   }
 
-  async function saveItem(formValues: typeof values) {
-    setSubmitting(true);
-    setError(null);
+  function discardAndLeave() {
+    draft.discard();
+    onCancel();
+  }
 
-    try {
-      await api.createItem({
-        name: formValues.name.trim(),
-        type: formValues.type,
-        rhythmDays: formValues.rhythmDays,
-        lifeArea: formValues.lifeArea,
-        lastTendedOn: values.lastTendedDate || undefined,
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
-      });
-      setValues({
-        name: "",
-        type: "want",
-        rhythmDays: 7,
-        lifeArea: null,
-        lastTendedDate: "",
-        sharedWithEmail: "",
-      });
-      setSelectedPresetName(undefined);
-      setShowSuggestions(false);
-      setFormKey((current) => current + 1);
-      onSaved();
-    } catch (saveError) {
-      setError(getErrorMessage(saveError, t("errors.item.create")));
-    } finally {
-      setSubmitting(false);
+  function cancel() {
+    if (!hasUnsavedDraft(changes)) {
+      discardAndLeave();
+      return;
     }
+
+    Alert.alert(
+      t("items.add.discard.title"),
+      t("items.add.discard.message"),
+      [
+        { text: t("items.add.discard.keep"), style: "cancel" },
+        { text: t("items.add.discard.confirm"), style: "destructive", onPress: discardAndLeave },
+      ],
+      { cancelable: true },
+    );
   }
 
   return (
     <ScreenScroll keyboardShouldPersistTaps="handled" scrollRef={scrollRef}>
       <View style={styles.pageHeader}>
+        <BackLink label={t("common.cancel")} disabled={submitting} onPress={cancel} />
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
             <Text style={styles.pageTitle}>{t("items.add.title")}</Text>
@@ -2498,21 +2560,21 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
             Icon={Lightbulb}
             label={t("items.add.suggestions.button")}
             expanded={showSuggestions}
-            onPress={() => setShowSuggestions((open) => !open)}
+            onPress={draft.toggleSuggestions}
           />
         </View>
       </View>
 
       {showSuggestions ? (
-        <PresetSuggestions onSelect={applyPreset} selectedPresetName={selectedPresetName} />
+        <PresetSuggestions onSelect={draft.applyPreset} selectedPresetName={presetName} />
       ) : null}
 
       <View style={styles.settingsCard}>
         <ItemForm
-          key={formKey}
+          key={revision}
           timeZone={timeZone}
-          values={withLastTendedDate(values, null, timeZone)}
-          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+          values={withLastTendedDate(addItemDraftValues(changes), null, timeZone)}
+          onChange={draft.change}
           onSubmit={saveItem}
           submitLabel={t("items.add.save")}
           submittingLabel={t("items.add.saving")}
@@ -2520,6 +2582,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
           formError={error}
           onRevealError={scrollToError}
           foldOptional
+          optionalInitiallyOpen={optionalInitiallyOpen}
         />
       </View>
     </ScreenScroll>

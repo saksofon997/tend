@@ -35,6 +35,7 @@ interface ItemFormProps {
   onRevealError?: (field: View) => void;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
+  optionalInitiallyOpen?: boolean;
 }
 
 export function ItemForm({
@@ -48,9 +49,10 @@ export function ItemForm({
   formError = null,
   onRevealError,
   foldOptional = false,
+  optionalInitiallyOpen = !foldOptional,
 }: ItemFormProps) {
   const todayDate = calendarDateString(new Date(), timeZone);
-  const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
+  const [optionalOpen, setOptionalOpen] = useState(optionalInitiallyOpen);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [customRhythmDraft, setCustomRhythmDraft] = useState(() =>
     isPresetRhythm(values.rhythmDays) ? null : String(values.rhythmDays),

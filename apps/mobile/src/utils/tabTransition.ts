@@ -59,7 +59,10 @@ export function getTabEntranceStart(
   return reducedMotion || from === to ? 1 : 0;
 }
 
-export function resolveHardwareBackAction(activeTab: AppScreenKey): {
+export function resolveHardwareBackAction(
+  activeTab: AppScreenKey,
+  addOrigin: AppScreenKey = "home",
+): {
   consume: boolean;
   nextTab?: AppScreenKey;
 } {
@@ -69,6 +72,10 @@ export function resolveHardwareBackAction(activeTab: AppScreenKey): {
 
   if (activeTab === "activity") {
     return { consume: true, nextTab: "checkIn" };
+  }
+
+  if (activeTab === "add") {
+    return { consume: true, nextTab: addOrigin };
   }
 
   return { consume: true, nextTab: "home" };

@@ -92,6 +92,7 @@ Core product posture:
 
 - Either participant can edit the shared Tend's normal item fields in the MVP.
 - Editing `sharedWithEmail` changes or removes the shared participant.
+- Edits that leave `sharedWithEmail` alone keep both the owner and the friend, whoever makes them.
 - Permanent delete is owner-only in the data layer.
 - Archiving follows item access rules and should be treated carefully in validation because it affects both participants' visibility.
 

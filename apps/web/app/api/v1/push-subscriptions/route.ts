@@ -7,9 +7,23 @@ import {
   formatZodError,
   pushSubscriptionSchema,
 } from "@/lib/notifications/validation";
-import { deletePushSubscriptionForUser, upsertPushSubscriptionForUser } from "@tend/db";
+import {
+  deletePushSubscriptionForUser,
+  listPushSubscriptionsForUser,
+  upsertPushSubscriptionForUser,
+} from "@tend/db";
 
 export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  const userOrError = await requireUser(request);
+  if (isErrorResponse(userOrError)) {
+    return userOrError;
+  }
+
+  const subscriptions = await listPushSubscriptionsForUser(getDb(), userOrError.id);
+  return jsonData({ subscriptions: subscriptions.map(serializePushSubscription) });
+}
 
 export async function POST(request: Request) {
   const userOrError = await requireUser(request);

@@ -69,6 +69,7 @@ export function TendItemCard({
         <div className="relative z-10 shrink-0 pointer-coarse:sr-only">
           <MarkTendedButton
             itemId={id}
+            itemName={name}
             onTend={onTend}
             size="sm"
             variant={status === "fresh" ? "secondary" : "default"}

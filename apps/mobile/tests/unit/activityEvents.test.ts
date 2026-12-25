@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { replaceActivityEvent } from "../../src/hooks/useActivityEvents";
+import { groupEventsByWeek, replaceActivityEvent } from "../../src/hooks/useActivityEvents";
 import type { ActivityEntryResponse } from "../../src/types";
 
 function event(overrides: Partial<ActivityEntryResponse>): ActivityEntryResponse {
@@ -31,5 +31,17 @@ describe("replaceActivityEvent", () => {
 
     expect(events.map((activityEvent) => activityEvent.id)).toEqual(["event-1", "event-2"]);
     expect(events[0]).toEqual(updated);
+  });
+});
+
+describe("groupEventsByWeek", () => {
+  it("places an event in the week of its day in the account time zone", () => {
+    const sundayInAuckland = event({ tendedAt: "2026-06-13T23:30:00.000Z" });
+    const now = new Date("2026-06-17T00:00:00.000Z");
+
+    expect(groupEventsByWeek([sundayInAuckland], "Pacific/Auckland", now)[0]?.label).toBe(
+      "This week",
+    );
+    expect(groupEventsByWeek([sundayInAuckland], "UTC", now)[0]?.label).toBe("Last week");
   });
 });

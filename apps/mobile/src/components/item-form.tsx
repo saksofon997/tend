@@ -1,4 +1,4 @@
-import { ITEM_NAME_MAX_LENGTH, todayDateInputValue } from "@/constants";
+import { ITEM_NAME_MAX_LENGTH, isPresetRhythm, todayDateInputValue } from "@/constants";
 import { colors, fonts, radius, spacing } from "@/theme";
 import { DatePickerField } from "@components/date-picker-field";
 import { FormField, formInputStyles } from "@components/form-field";
@@ -9,7 +9,7 @@ import { TypeSelector } from "@components/type-selector";
 import { t } from "@i18n";
 import { getItemFormErrorFeedback, getItemFormOptionsSummary } from "@utils/itemFormFeedback";
 import type { ItemFormValues } from "@utils/itemFormValidation";
-import { validateItemForm } from "@utils/itemFormValidation";
+import { prepareItemFormSubmission } from "@utils/itemFormValidation";
 import { ChevronDown } from "lucide-react-native";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -49,6 +49,9 @@ export function ItemForm({
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [optionalOpen, setOptionalOpen] = useState(!foldOptional);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [customRhythmDraft, setCustomRhythmDraft] = useState(() =>
+    isPresetRhythm(values.rhythmDays) ? null : String(values.rhythmDays),
+  );
 
   const [errorFeedback, setErrorFeedback] =
     useState<ReturnType<typeof getItemFormErrorFeedback>>(null);
@@ -67,10 +70,8 @@ export function ItemForm({
     return () => cancelAnimationFrame(frame);
   }, [firstError, onRevealError]);
 
-  function updateField<K extends keyof ItemFormValues>(key: K, nextValue: ItemFormValues[K]) {
-    onChange({ [key]: nextValue });
+  function clearFieldError(key: keyof ItemFormValues) {
     if (firstError?.field === key) setErrorFeedback(null);
-
     if (fieldErrors[key]) {
       setFieldErrors((current) => {
         const next = { ...current };
@@ -80,13 +81,18 @@ export function ItemForm({
     }
   }
 
-  async function handleSubmit() {
-    const validationErrors = validateItemForm(values, todayDate);
+  function updateField<K extends keyof ItemFormValues>(key: K, nextValue: ItemFormValues[K]) {
+    onChange({ [key]: nextValue });
+    clearFieldError(key);
+  }
 
-    if (validationErrors) {
-      const feedback = getItemFormErrorFeedback(validationErrors);
+  async function handleSubmit() {
+    const submission = prepareItemFormSubmission(values, todayDate, customRhythmDraft);
+
+    if ("errors" in submission) {
+      const feedback = getItemFormErrorFeedback(submission.errors);
       Keyboard.dismiss();
-      setFieldErrors(validationErrors);
+      setFieldErrors(submission.errors);
       setErrorFeedback(feedback);
       if (feedback?.revealOptions) setOptionalOpen(true);
       return;
@@ -94,7 +100,7 @@ export function ItemForm({
 
     setFieldErrors({});
     setErrorFeedback(null);
-    await onSubmit(values);
+    await onSubmit(submission.values);
   }
 
   return (
@@ -128,7 +134,15 @@ export function ItemForm({
       >
         <RhythmPicker
           value={values.rhythmDays}
-          onChange={(rhythmDays) => updateField("rhythmDays", rhythmDays)}
+          customDraft={customRhythmDraft}
+          onSelectPreset={(rhythmDays) => {
+            setCustomRhythmDraft(null);
+            updateField("rhythmDays", rhythmDays);
+          }}
+          onChangeCustomDraft={(draft) => {
+            setCustomRhythmDraft(draft);
+            clearFieldError("rhythmDays");
+          }}
           invalid={Boolean(fieldErrors.rhythmDays)}
         />
       </FormField>

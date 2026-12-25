@@ -117,6 +117,7 @@ export const en = {
   "common.loadingCheckIn": "Loading Check In",
   "common.loadingItems": "Loading items",
   "common.loadingReflections": "Loading reflections",
+  "common.ok": "OK",
   "common.none": "None",
   "common.refresh": "Refresh",
   "common.remove": "Remove",
@@ -313,6 +314,7 @@ export const en = {
   "settings.timezone.subtitle":
     "Tend uses this timezone for calendar days, status, history filters, and availability.",
   "settings.timezone.title": "Timezone",
+  "activity.actionsFor": "Actions for {{event}}",
   "activity.deleteConfirm.message": "The item status will update from remaining history.",
   "activity.deleteConfirm.title": "Remove this tended event?",
   "activity.empty.body": "Mark items as tended and they'll show up here.",

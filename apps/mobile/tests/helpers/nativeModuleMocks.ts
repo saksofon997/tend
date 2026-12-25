@@ -34,10 +34,15 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  Modal: "Modal",
   Platform: platformState,
+  Pressable: "Pressable",
+  ScrollView: "ScrollView",
   StyleSheet: {
+    absoluteFillObject: {},
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
   View: "View",
 }));
 
@@ -51,4 +56,14 @@ mock.module("@utils/storage", () => ({
       storageCalls.push({ action: "set", key, value });
     },
   },
+}));
+
+mock.module("lucide-react-native", () => ({
+  EllipsisVertical: "EllipsisVertical",
+  Pencil: "Pencil",
+  Trash2: "Trash2",
+}));
+
+mock.module("react-native-safe-area-context", () => ({
+  SafeAreaView: "SafeAreaView",
 }));

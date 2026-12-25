@@ -122,6 +122,7 @@ export const sr = {
   "common.loadingCheckIn": "Učitavanje pregleda",
   "common.loadingItems": "Učitavanje stavki",
   "common.loadingReflections": "Učitavanje osvrta",
+  "common.ok": "U redu",
   "common.none": "Ništa",
   "common.refresh": "Osveži",
   "common.remove": "Ukloni",
@@ -318,6 +319,7 @@ export const sr = {
   "settings.timezone.subtitle":
     "Tend koristi ovu vremensku zonu za kalendarske dane, status, filtere istorije i dostupnost.",
   "settings.timezone.title": "Vremenska zona",
+  "activity.actionsFor": "Radnje za {{event}}",
   "activity.deleteConfirm.message": "Status stavke će se ažurirati iz preostale istorije.",
   "activity.deleteConfirm.title": "Ukloniti ovaj događaj?",
   "activity.empty.body": "Označi stavke kao pobrinute i pojaviće se ovde.",

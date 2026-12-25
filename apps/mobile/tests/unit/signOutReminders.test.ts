@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import { notificationsState, storageCalls, storageValues } from "../helpers/nativeModuleMocks";
+import { notificationsState, storageCalls, storedValues } from "../helpers/nativeModuleMocks";
 
 const { ApiError } = await import("@api/apiError");
 const { registerForPushNotifications } = await import("@api/pushNotifications");
@@ -61,12 +61,12 @@ async function enableReminders(server: ReturnType<typeof pushServer>, userId: st
 }
 
 function storeTokenFromOldVersion() {
-  storageValues.set("tend.pushToken", DEVICE_TOKEN);
+  storedValues.set("tend.pushToken", DEVICE_TOKEN);
 }
 
 beforeEach(() => {
   storageCalls.length = 0;
-  storageValues.clear();
+  storedValues.clear();
   notificationsState.permissionStatus = "granted";
   notificationsState.unregisterCalls = 0;
   notificationsState.unregisterError = null;
@@ -81,7 +81,7 @@ describe("reminders on sign-out", () => {
     await disconnectDeviceReminders(server.signedInAs("ana"), "ana");
 
     expect([...server.owners]).toEqual([[TABLET_TOKEN, "ana"]]);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("does not turn reminders on for the next account", async () => {
@@ -120,7 +120,7 @@ describe("reminders on sign-out", () => {
     await Promise.all([firstVisit, secondVisit, signOut]);
 
     expect(server.owners.size).toBe(0);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("fails and stays retryable until the server confirms the removal", async () => {
@@ -132,13 +132,13 @@ describe("reminders on sign-out", () => {
       "offline",
     );
     expect(server.owners.get(DEVICE_TOKEN)).toBe("ana");
-    expect(storageValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
+    expect(storedValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
     expect(notificationsState.unregisterCalls).toBe(0);
 
     server.error = null;
     await disconnectDeviceReminders(server.signedInAs("ana"), "ana");
     expect(server.owners.size).toBe(0);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("invalidates the device token when the session has already expired", async () => {
@@ -151,7 +151,7 @@ describe("reminders on sign-out", () => {
     // The row stays until the reminder job sees FCM reject the token.
     expect(server.owners.get(DEVICE_TOKEN)).toBe("ana");
     expect(notificationsState.unregisterCalls).toBe(1);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("stays retryable when the session expired and the token cannot be invalidated", async () => {
@@ -163,7 +163,7 @@ describe("reminders on sign-out", () => {
     await expect(disconnectDeviceReminders(server.signedInAs("ana"), "ana")).rejects.toThrow(
       "SERVICE_NOT_AVAILABLE",
     );
-    expect(storageValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
+    expect(storedValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
   });
 
   it("removes and invalidates an old-version token whose owner was never settled", async () => {
@@ -187,7 +187,7 @@ describe("a stored token at sign-in", () => {
 
     expect(server.owners.get(DEVICE_TOKEN)).not.toBe("marko");
     expect(notificationsState.unregisterCalls).toBe(1);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("retries another account's token later when it cannot be invalidated", async () => {
@@ -197,11 +197,11 @@ describe("a stored token at sign-in", () => {
     const api = server.signedInAs("marko");
 
     expect(await claimStoredPushToken(api, "marko")).toBeNull();
-    expect(storageValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
+    expect(storedValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
 
     notificationsState.unregisterError = null;
     expect(await claimStoredPushToken(api, "marko")).toBeNull();
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("keeps reminders on when the same account signs in after its session expired", async () => {
@@ -221,7 +221,7 @@ describe("a stored token at sign-in", () => {
 
     expect(server.owners.get(DEVICE_TOKEN)).toBe("ana");
     expect(notificationsState.unregisterCalls).toBe(1);
-    expect(storageValues.size).toBe(0);
+    expect(storedValues.size).toBe(0);
   });
 
   it("keeps reminders on after an upgrade when the server confirms the owner", async () => {
@@ -230,7 +230,7 @@ describe("a stored token at sign-in", () => {
     storeTokenFromOldVersion();
 
     expect(await claimStoredPushToken(server.signedInAs("ana"), "ana")).toBe(DEVICE_TOKEN);
-    expect(storageValues.get("tend.pushTokenOwner")).toBe("ana");
+    expect(storedValues.get("tend.pushTokenOwner")).toBe("ana");
   });
 
   it("neither reuses nor discards an old-version token while the server is unreachable", async () => {
@@ -239,8 +239,8 @@ describe("a stored token at sign-in", () => {
     storeTokenFromOldVersion();
 
     expect(await claimStoredPushToken(server.signedInAs("marko"), "marko")).toBeNull();
-    expect(storageValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
-    expect(storageValues.has("tend.pushTokenOwner")).toBe(false);
+    expect(storedValues.get("tend.pushToken")).toBe(DEVICE_TOKEN);
+    expect(storedValues.has("tend.pushTokenOwner")).toBe(false);
     expect(notificationsState.unregisterCalls).toBe(0);
   });
 });

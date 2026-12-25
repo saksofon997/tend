@@ -76,14 +76,20 @@ Create or replace the leaf for a calendar day. A blank or whitespace-only body r
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | body | string | yes | Journal text, 0–1000 characters |
+| order.writerId | string | no | Identifies the client session sending ordered writes, up to 64 characters |
+| order.revision | positive integer | no | Increases with every write from that `writerId` |
+| userId | string | no | Account the page was written in. Rejected when it is not the signed-in user |
+
+A write with `order` is ignored when the same `writerId` already saved a higher `revision` for that day, including a clear. The response then carries the leaf as it is stored. The server keeps only the writer, day, revision, and time of ordered writes, never their text, and removes records older than 24 hours when that user next saves. Writes without `order` apply as they arrive.
 
 **Responses**
 
 | Status | Body | Description |
 |--------|------|-------------|
 | 200 | `{ entry: Reflection \| null }` | Saved leaf, or `null` when the day was cleared |
-| 400 | `{ error: string }` | Invalid date, JSON, or body length |
+| 400 | `{ error: string }` | Invalid date, JSON, order, or body length |
 | 401 | `{ error: string }` | Not signed in |
+| 409 | `{ error: string }` | `userId` is not the signed-in user |
 
 **Example**
 

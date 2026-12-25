@@ -19,19 +19,15 @@ import { StatRow } from "@/components/ui/stat-row";
 import { formatDateInSentence, formatRhythm } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { LIFE_AREA_TRANSLATION_KEYS } from "@/lib/i18n/labels";
+import { type DetailTendAction, runDetailTendAction } from "@/lib/items/detail-tend-action";
 import type {
   ItemRegularityResponse,
   ItemResponse,
   TendEventResponse,
 } from "@/lib/items/serialize";
-import { dateInputToIso } from "@/lib/onboarding/constants";
+import { submitItem } from "@/lib/items/submit-item";
 import { cn } from "@/lib/utils";
-import {
-  calendarDateParts,
-  calendarDateString,
-  serbianDayForms,
-  zonedCalendarDayNoon,
-} from "@tend/domain";
+import { calendarDateParts, calendarDateString, serbianDayForms } from "@tend/domain";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -58,7 +54,7 @@ export function ItemDetailView({
   const [item, setItem] = useState(initialItem);
   const [events, setEvents] = useState(initialEvents);
   const [regularity, setRegularity] = useState(initialRegularity);
-  const [editing, setEditing] = useState(false);
+  const [openedValues, setOpenedValues] = useState<ItemFormValues | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -71,6 +67,7 @@ export function ItemDetailView({
   const [selectedDate, setSelectedDate] = useState(today);
 
   const [dayPending, setDayPending] = useState(false);
+  const [needsTendRefresh, setNeedsTendRefresh] = useState(false);
   const [removeDayOpen, setRemoveDayOpen] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
 
@@ -81,8 +78,7 @@ export function ItemDetailView({
   async function refreshDetail() {
     const detailResponse = await fetch(`/api/v1/items/${item.id}`);
     if (!detailResponse.ok) {
-      setError(t("errors.item.update"));
-      return;
+      return false;
     }
 
     const detail = (await detailResponse.json()) as {
@@ -93,25 +89,49 @@ export function ItemDetailView({
     setItem(detail.item);
     setEvents(detail.recentEvents);
     setRegularity(detail.regularity);
+    return true;
   }
 
-  async function logTend(itemId: string, tendedAt?: string): Promise<boolean> {
-    setError(null);
+  async function refreshDetailAndRouter() {
+    if (!(await refreshDetail())) {
+      setError(t("errors.item.update"));
+    }
+    router.refresh();
+  }
 
-    const response = await fetch(`/api/v1/items/${itemId}/tend`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(tendedAt ? { tendedAt } : {}),
+  async function handleTendAction(action: DetailTendAction) {
+    setError(null);
+    const result = await runDetailTendAction({
+      action,
+      itemId: item.id,
+      refreshDetail,
+      setPending: setDayPending,
     });
 
-    if (!response.ok) {
+    if (result === "writeFailed") {
       setError(t("errors.item.markDetail"));
       return false;
     }
 
-    await refreshDetail();
-    router.refresh();
+    setNeedsTendRefresh(result === "refreshFailed");
+    if (result === "refreshed") {
+      router.refresh();
+    }
     return true;
+  }
+
+  // The item can refresh while the form is open, so edits are compared with what the form opened with.
+  function openEditForm() {
+    setOpenedValues({
+      name: item.name,
+      type: item.type,
+      rhythmDays: item.rhythmDays,
+      lifeArea: item.lifeArea,
+      lastTendedDate: item.lastTendedAt
+        ? calendarDateString(new Date(item.lastTendedAt), timeZone)
+        : today,
+      sharedWithEmail: item.sharedWith?.email ?? "",
+    });
   }
 
   async function handleEditSubmit(values: ItemFormValues) {
@@ -120,33 +140,17 @@ export function ItemDetailView({
       return;
     }
 
-    setSubmitting(true);
-    setError(null);
-
-    const response = await fetch(`/api/v1/items/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: values.name.trim(),
-        type: values.type,
-        rhythmDays: values.rhythmDays,
-        lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
-      }),
+    const saved = await submitItem(`/api/v1/items/${item.id}`, "PATCH", values, {
+      setSubmitting,
+      setError,
+      recoveryMessage: t("errors.item.saveRetry"),
+      initialSharedEmail: openedValues?.sharedWithEmail,
     });
+    if (!saved) return;
 
-    if (!response.ok) {
-      const body = (await response.json()) as { error?: string };
-      setError(body.error ?? t("errors.item.update"));
-      setSubmitting(false);
-      return;
-    }
-
-    setEditing(false);
+    setOpenedValues(null);
     setSubmitting(false);
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
   async function handleDelete() {
@@ -177,19 +181,18 @@ export function ItemDetailView({
     router.refresh();
   }
 
-  async function handleEventUpdate(eventId: string, tendedAt: string) {
+  async function handleEventUpdate(eventId: string, tendedOn: string) {
     const response = await fetch(`/api/v1/activity/${eventId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tendedAt }),
+      body: JSON.stringify({ tendedOn }),
     });
 
     if (!response.ok) {
       throw new Error(t("errors.activity.update"));
     }
 
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
   async function handleEventDelete(eventId: string) {
@@ -201,35 +204,30 @@ export function ItemDetailView({
       throw new Error(t("errors.activity.delete"));
     }
 
-    await refreshDetail();
-    router.refresh();
+    await refreshDetailAndRouter();
   }
 
-  const eventsOnSelectedDay = events.filter(
-    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
-  );
   const selectedDayTended = tendedDates.has(selectedDate);
 
   async function handleAddSelectedDay() {
-    setDayPending(true);
-    await logTend(
-      item.id,
-      selectedDate === today
-        ? undefined
-        : zonedCalendarDayNoon(selectedDate, timeZone).toISOString(),
-    );
-    setDayPending(false);
+    await handleTendAction({ type: "save", tendedOn: selectedDate });
   }
 
   async function handleRemoveSelectedDay() {
     setDayPending(true);
     setError(null);
     try {
-      for (const event of eventsOnSelectedDay) {
-        await handleEventDelete(event.id);
+      const response = await fetch(`/api/v1/items/${item.id}/days/${selectedDate}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(t("errors.item.removeDay"));
       }
+
+      await refreshDetail();
+      router.refresh();
     } catch {
-      setError(t("errors.activity.delete"));
+      setError(t("errors.item.removeDay"));
     } finally {
       setDayPending(false);
       setRemoveDayOpen(false);
@@ -259,7 +257,7 @@ export function ItemDetailView({
   const visibleEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
   const sentenceDate = formatDateInSentence(selectedDate, locale);
 
-  if (editing) {
+  if (openedValues) {
     return (
       <AppShell user={user} activePath="/">
         <PageHeader title={t("items.edit.title")} />
@@ -270,19 +268,11 @@ export function ItemDetailView({
         ) : null}
         <Card className="p-4 sm:p-6">
           <ItemForm
-            initial={{
-              name: item.name,
-              type: item.type,
-              rhythmDays: item.rhythmDays,
-              lifeArea: item.lifeArea,
-              lastTendedDate: item.lastTendedAt
-                ? calendarDateString(new Date(item.lastTendedAt), timeZone)
-                : today,
-              sharedWithEmail: item.sharedWith?.email ?? "",
-            }}
+            timeZone={timeZone}
+            initial={openedValues}
             onSubmit={handleEditSubmit}
             onCancel={() => {
-              setEditing(false);
+              setOpenedValues(null);
               setError(null);
             }}
             submitLabel={t("items.edit.save")}
@@ -331,6 +321,23 @@ export function ItemDetailView({
         </Alert>
       ) : null}
 
+      {needsTendRefresh ? (
+        <div className="mb-6 space-y-2">
+          <Alert variant="info">
+            <AlertDescription>{t("items.detail.calendar.refreshFailed")}</AlertDescription>
+          </Alert>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11"
+            disabled={dayPending}
+            onClick={() => void handleTendAction({ type: "refresh" })}
+          >
+            {t(dayPending ? "items.markTendedUpdating" : "items.detail.calendar.retryRefresh")}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <Card
           className={cn(
@@ -361,14 +368,16 @@ export function ItemDetailView({
           <div className="flex flex-wrap gap-2">
             <MarkTendedButton
               itemId={item.id}
-              onTend={(itemId) => logTend(itemId)}
+              itemName={item.name}
+              onTend={() => handleTendAction({ type: "save" })}
+              disabled={dayPending || needsTendRefresh}
               className="min-h-11 grow-[3]"
             />
             <Button
               type="button"
               variant="secondary"
               className="min-h-11 grow"
-              onClick={() => setEditing(true)}
+              onClick={openEditForm}
               aria-label={t("items.detail.editAction")}
             >
               <Pencil className="size-4" strokeWidth={1.5} aria-hidden />
@@ -413,18 +422,18 @@ export function ItemDetailView({
                   type="button"
                   variant="secondary"
                   className="min-h-11 shrink-0"
-                  disabled={dayPending}
+                  disabled={dayPending || needsTendRefresh}
                   onClick={() => void handleAddSelectedDay()}
                 >
                   <CalendarPlus className="size-4" strokeWidth={1.5} aria-hidden />
                   {t("items.detail.calendar.addDay")}
                 </Button>
-              ) : eventsOnSelectedDay.length > 0 ? (
+              ) : selectedDayTended ? (
                 <Button
                   type="button"
                   variant="ghost"
                   className="min-h-11 shrink-0"
-                  disabled={dayPending}
+                  disabled={dayPending || needsTendRefresh}
                   onClick={() => setRemoveDayOpen(true)}
                 >
                   <Trash2 className="size-4" strokeWidth={1.5} aria-hidden />
@@ -451,6 +460,7 @@ export function ItemDetailView({
                   <TendEventRow
                     key={event.id}
                     event={event}
+                    timeZone={timeZone}
                     onUpdate={handleEventUpdate}
                     onDelete={handleEventDelete}
                   />
@@ -473,8 +483,10 @@ export function ItemDetailView({
 
       <ConfirmDialog
         open={removeDayOpen}
-        title={t("activity.event.confirmRemove.title")}
-        description={t("activity.event.confirmRemove.message")}
+        title={t("items.detail.calendar.confirmRemoveDay.title")}
+        description={t("items.detail.calendar.confirmRemoveDay.message", {
+          date: sentenceDate,
+        })}
         confirmLabel={t("items.detail.calendar.removeDay")}
         cancelLabel={t("common.cancel")}
         variant="destructive"

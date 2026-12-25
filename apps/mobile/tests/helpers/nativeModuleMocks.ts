@@ -1,4 +1,15 @@
 import { mock } from "bun:test";
+import { plugin } from "bun";
+
+plugin({
+  name: "binary-assets",
+  setup(build) {
+    build.onLoad({ filter: /\.(jpg|otf|png|ttf|webp)$/ }, ({ path }) => ({
+      exports: { default: path },
+      loader: "object",
+    }));
+  },
+});
 
 /** Shared mutable mocks so modules cached by earlier test files stay controllable. */
 export const platformState = {
@@ -22,9 +33,20 @@ export const notificationsState = {
 
 export const storageState = { removeError: null as Error | null };
 
-export const storageValues = new Map<string, string>();
+export const motionState = {
+  reduceMotion: false,
+  listeners: new Set<(enabled: boolean) => void>(),
+  runningLoops: 0,
+};
+
+export const hardwareBackHandlers = new Set<() => boolean>();
+
+export const windowState = { width: 360, height: 640, fontScale: 1 };
+export const focusEvents: Array<[unknown, string]> = [];
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
+
+export const storedValues = new Map<string, string>();
 
 mock.module("expo-constants", () => ({
   default: constantsState,
@@ -53,35 +75,155 @@ mock.module("expo-notifications", () => ({
   },
 }));
 
+const animation = { start: () => undefined, stop: () => undefined };
+
 mock.module("react-native", () => ({
+  AccessibilityInfo: {
+    addEventListener: (_event: string, listener: (enabled: boolean) => void) => {
+      motionState.listeners.add(listener);
+      return { remove: () => motionState.listeners.delete(listener) };
+    },
+    isReduceMotionEnabled: async () => motionState.reduceMotion,
+    sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
+  },
+  ActivityIndicator: "ActivityIndicator",
+  Alert: { alert: () => undefined },
   Animated: {
     Value: class {
       constructor(readonly value: number) {}
+      interpolate() {
+        return this;
+      }
+      setValue() {}
+      stopAnimation() {}
     },
     View: "Animated.View",
-    loop: () => ({ start: () => undefined, stop: () => undefined }),
-    sequence: (animations: unknown[]) => animations,
-    timing: () => ({}),
+    add: () => 0,
+    multiply: () => 0,
+    loop: () => ({
+      start: () => {
+        motionState.runningLoops += 1;
+      },
+      stop: () => {
+        motionState.runningLoops -= 1;
+      },
+    }),
+    parallel: () => animation,
+    sequence: () => animation,
+    timing: () => animation,
   },
+  BackHandler: {
+    addEventListener: (_event: string, handler: () => boolean) => {
+      hardwareBackHandlers.add(handler);
+      return { remove: () => hardwareBackHandlers.delete(handler) };
+    },
+  },
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  Keyboard: { addListener: () => ({ remove: () => undefined }), dismiss: () => undefined },
+  Easing: {
+    bezier: () => undefined,
+    cubic: undefined,
+    in: () => undefined,
+    out: () => undefined,
+    quad: undefined,
+  },
+  Image: "Image",
+  KeyboardAvoidingView: "KeyboardAvoidingView",
+  Linking: {},
+  Modal: "Modal",
+  PanResponder: { create: () => ({ panHandlers: {} }) },
   Platform: platformState,
+  Pressable: "Pressable",
+  RefreshControl: "RefreshControl",
+  ScrollView: "ScrollView",
   StyleSheet: {
+    absoluteFill: {},
+    absoluteFillObject: {},
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
+  TextInput: "TextInput",
+  TouchableOpacity: "TouchableOpacity",
   View: "View",
+  useWindowDimensions: () => windowState,
+  FlatList: "FlatList",
+}));
+
+mock.module("lucide-react-native", () => ({
+  Baby: "Baby",
+  BookOpen: "BookOpen",
+  Calendar: "Calendar",
+  CalendarClock: "CalendarClock",
+  CalendarDays: "CalendarDays",
+  CalendarPlus: "CalendarPlus",
+  Car: "Car",
+  ChartNoAxesColumn: "ChartNoAxesColumn",
+  Check: "Check",
+  ChevronDown: "ChevronDown",
+  ChevronLeft: "ChevronLeft",
+  ChevronRight: "ChevronRight",
+  CircleDot: "CircleDot",
+  Clock3: "Clock3",
+  CookingPot: "CookingPot",
+  Feather: "Feather",
+  FileText: "FileText",
+  Flower2: "Flower2",
+  Hammer: "Hammer",
+  Heart: "Heart",
+  HeartHandshake: "HeartHandshake",
+  HeartPulse: "HeartPulse",
+  Home: "Home",
+  House: "House",
+  Lightbulb: "Lightbulb",
+  ListChecks: "ListChecks",
+  LogOut: "LogOut",
+  MessageCircleHeart: "MessageCircleHeart",
+  MoveHorizontal: "MoveHorizontal",
+  PawPrint: "PawPrint",
+  Pencil: "Pencil",
+  Plus: "Plus",
+  Repeat: "Repeat",
+  Settings: "Settings",
+  SlidersHorizontal: "SlidersHorizontal",
+  Sprout: "Sprout",
+  Trash2: "Trash2",
+  TreePine: "TreePine",
+  Users: "Users",
+  Wallet: "Wallet",
+  EllipsisVertical: "EllipsisVertical",
+  X: "X",
+  RefreshCw: "RefreshCw",
+  Share2: "Share2",
+  Undo2: "Undo2",
+  Bell: "Bell",
+  Clock: "Clock",
+  Leaf: "Leaf",
+  Search: "Search",
+}));
+
+mock.module("expo-font", () => ({ useFonts: () => [true] }));
+mock.module("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
+mock.module("react-native-pager-view", () => ({ default: "PagerView" }));
+mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
+mock.module("@react-native-community/datetimepicker", () => ({ default: "DateTimePicker" }));
+mock.module("react-native-safe-area-context", () => ({
+  SafeAreaProvider: "SafeAreaProvider",
+  SafeAreaView: "SafeAreaView",
+  useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0, top: 0 }),
 }));
 
 mock.module("@utils/storage", () => ({
   storage: {
-    getString: async (key: string) => storageValues.get(key) ?? null,
+    getString: async (key: string) => storedValues.get(key) ?? null,
     remove: async (key: string) => {
       if (storageState.removeError) {
         throw storageState.removeError;
       }
-      storageValues.delete(key);
+      storedValues.delete(key);
       storageCalls.push({ action: "remove", key });
     },
     setString: async (key: string, value: string) => {
-      storageValues.set(key, value);
+      storedValues.set(key, value);
       storageCalls.push({ action: "set", key, value });
     },
   },

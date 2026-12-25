@@ -7,6 +7,7 @@ export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export interface UpsertPushSubscriptionInput {
   token: string;
   platform: string;
+  locale?: string;
 }
 
 export async function upsertPushSubscriptionForUser(
@@ -21,6 +22,7 @@ export async function upsertPushSubscriptionForUser(
       userId,
       token: input.token,
       platform: input.platform,
+      locale: input.locale,
       updatedAt: now,
     })
     // App launch re-saves the same token; keep send history so the job cannot
@@ -30,6 +32,8 @@ export async function upsertPushSubscriptionForUser(
       set: {
         userId,
         platform: input.platform,
+        // Drizzle skips undefined, so app versions that send no locale keep the saved one.
+        locale: input.locale,
         updatedAt: now,
       },
     })

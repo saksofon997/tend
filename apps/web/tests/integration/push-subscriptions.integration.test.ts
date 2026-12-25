@@ -118,6 +118,35 @@ describe("push subscriptions integration", () => {
     }
   });
 
+  it("saves each device's language and keeps it when an older app omits it", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, sessionId } = await registerTestUser();
+    const token = `native-fcm-token-${crypto.randomUUID()}`;
+    const save = (locale?: string) =>
+      savePushSubscription(
+        authedRequest("http://localhost/api/v1/push-subscriptions", sessionId, {
+          method: "POST",
+          body: JSON.stringify({ token, platform: "android", locale }),
+        }),
+      );
+    const savedLocale = async (response: Response) =>
+      ((await response.json()) as { subscription: { locale: string | null } }).subscription.locale;
+
+    try {
+      expect(await savedLocale(await save())).toBeNull();
+      expect(await savedLocale(await save("sr"))).toBe("sr");
+      expect(await savedLocale(await save())).toBe("sr");
+      expect((await save("de")).status).toBe(400);
+      expect(await savedLocale(await save("en"))).toBe("en");
+    } finally {
+      await deleteUserByEmail(getDb(), email);
+    }
+  });
+
   it("keeps notification history when the same device token is saved again", async () => {
     if (!(await isDatabaseAvailable())) {
       console.warn("Skipping: database not available");

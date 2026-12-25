@@ -10,7 +10,7 @@ import {
   unregisterDevicePushToken,
 } from "@api/pushNotifications";
 import type { TendApi } from "@api/tendApi";
-import { t } from "@i18n";
+import { type Locale, getLocale, t } from "@i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 
@@ -35,7 +35,11 @@ function currentPushPlatform(): "ios" | "android" {
 
 interface PushSubscriptionApi {
   deletePushSubscription(token: string): Promise<unknown>;
-  savePushSubscription(token: string, platform: "ios" | "android"): Promise<unknown>;
+  savePushSubscription(
+    token: string,
+    platform: "ios" | "android",
+    locale: Locale,
+  ): Promise<unknown>;
 }
 
 interface PushOwnershipApi extends PushSubscriptionApi {
@@ -52,7 +56,7 @@ export async function saveRegisteredPushToken(
     await api.deletePushSubscription(previousToken).catch(() => null);
   }
 
-  await api.savePushSubscription(token, platform);
+  await api.savePushSubscription(token, platform, getLocale());
 }
 
 export async function deleteRegisteredPushToken(
@@ -70,7 +74,8 @@ let pushTokenQueue: Promise<unknown> = Promise.resolve();
 
 /**
  * Settings unmounts on every tab change while its requests keep running. A save that finished
- * after sign-out's delete would register the device again, so token work runs one at a time.
+ * after sign-out's delete would register the device again, and a slow one could restore an
+ * older language, so token work runs one at a time.
  */
 function enqueuePushTokenWork<T>(work: () => Promise<T>): Promise<T> {
   const result = pushTokenQueue.then(work);
@@ -143,10 +148,12 @@ export function syncStoredPushToken(
 
     onLoaded(storedToken);
     if (storedToken) {
-      await api.savePushSubscription(storedToken, currentPushPlatform()).catch(() => null);
+      await api
+        .savePushSubscription(storedToken, currentPushPlatform(), getLocale())
+        .catch(() => null);
       await clearScheduledPushNotifications().catch(() => null);
     }
-  });
+  }).catch(() => undefined);
 }
 
 /** Rejects, keeping the stored token for a retry, unless this device is disconnected. */
@@ -217,11 +224,11 @@ export function usePushNotifications(api: TendApi, userId: string) {
         const registration = await registerForPushNotifications(userId);
         if (registration.status === "registered") {
           await saveRegisteredPushToken(api, registration.token, previousToken);
-          await clearScheduledPushNotifications().catch(() => null);
         }
         return registration;
       });
       if (result.status === "registered") {
+        await clearScheduledPushNotifications().catch(() => null);
         setPushToken(result.token);
         setStatusMessage(t("settings.notifications.enabled"));
       } else {

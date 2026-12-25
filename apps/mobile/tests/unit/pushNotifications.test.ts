@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import { notificationsState, storageCalls, storageValues } from "../helpers/nativeModuleMocks";
+import { notificationsState, storageCalls, storedValues } from "../helpers/nativeModuleMocks";
 
 const { clearScheduledPushNotifications, disablePushNotifications, registerForPushNotifications } =
   await import("@api/pushNotifications");
@@ -7,7 +7,7 @@ const { clearScheduledPushNotifications, disablePushNotifications, registerForPu
 describe("push notifications", () => {
   beforeEach(() => {
     storageCalls.length = 0;
-    storageValues.clear();
+    storedValues.clear();
     notificationsState.permissionStatus = "granted";
     notificationsState.cancelScheduledCalls = 0;
   });

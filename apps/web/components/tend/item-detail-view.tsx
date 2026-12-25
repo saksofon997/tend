@@ -24,7 +24,7 @@ import type {
   ItemResponse,
   TendEventResponse,
 } from "@/lib/items/serialize";
-import { dateInputToIso } from "@/lib/onboarding/constants";
+import { submitItem } from "@/lib/items/submit-item";
 import { cn } from "@/lib/utils";
 import {
   calendarDateParts,
@@ -120,28 +120,12 @@ export function ItemDetailView({
       return;
     }
 
-    setSubmitting(true);
-    setError(null);
-
-    const response = await fetch(`/api/v1/items/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: values.name.trim(),
-        type: values.type,
-        rhythmDays: values.rhythmDays,
-        lifeArea: values.lifeArea,
-        lastTendedAt: dateInputToIso(values.lastTendedDate),
-        sharedWithEmail: values.sharedWithEmail.trim() || null,
-      }),
+    const saved = await submitItem(`/api/v1/items/${item.id}`, "PATCH", values, {
+      setSubmitting,
+      setError,
+      recoveryMessage: t("errors.item.saveRetry"),
     });
-
-    if (!response.ok) {
-      const body = (await response.json()) as { error?: string };
-      setError(body.error ?? t("errors.item.update"));
-      setSubmitting(false);
-      return;
-    }
+    if (!saved) return;
 
     setEditing(false);
     setSubmitting(false);

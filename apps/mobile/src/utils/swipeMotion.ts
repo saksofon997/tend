@@ -57,13 +57,17 @@ export function createSwipeMotion(options: SwipeMotionOptions) {
     void slide.to(0, ms(SWIPE_CLOSE_MS));
   }
 
-  async function tend(direction = 1) {
-    if (saving) {
-      return;
+  /** Waits for the row's height when it has not been laid out yet. */
+  function open() {
+    if (height > 0) {
+      fold();
+      void unfold();
+    } else {
+      waitingForHeight = true;
     }
-    saving = true;
-    onArmed(true);
-    const saved = await options.onTend(leave(direction));
+  }
+
+  function finishSaving(saved: boolean) {
     saving = false;
     onArmed(false);
     if (saved) {
@@ -71,24 +75,45 @@ export function createSwipeMotion(options: SwipeMotionOptions) {
       return;
     }
     void slide.to(0, ms(SWIPE_OUT_MS));
-    void unfold();
+    if (folded) {
+      open();
+    }
+  }
+
+  /** Turning back toward the middle is a change of mind, even when the card is still far out. */
+  function commits(dx: number) {
+    const position = grabbedAt + dx;
+    return commitsSwipe(position) && Math.sign(position) === Math.sign(dx);
+  }
+
+  async function tend(direction = 1) {
+    if (saving) {
+      return;
+    }
+    saving = true;
+    onArmed(true);
+    finishSaving(await options.onTend(leave(direction)));
   }
 
   return {
     tend,
     settle,
+    /** For a row mounted closed because its tend is still being saved. */
+    async resume(pending: Promise<boolean>) {
+      saving = true;
+      finishSaving(await pending);
+    },
     canGrab: () => !saving,
     grab() {
       grabbedAt = slide.current();
     },
     drag(dx: number) {
       slide.set(grabbedAt + dx);
-      onArmed(commitsSwipe(grabbedAt + dx));
+      onArmed(commits(dx));
     },
     release(dx: number) {
-      const position = grabbedAt + dx;
-      if (commitsSwipe(position)) {
-        void tend(Math.sign(position));
+      if (commits(dx)) {
+        void tend(Math.sign(dx));
       } else {
         settle();
       }
@@ -97,8 +122,7 @@ export function createSwipeMotion(options: SwipeMotionOptions) {
       height = nextHeight;
       if (waitingForHeight) {
         waitingForHeight = false;
-        fold();
-        void unfold();
+        open();
       }
     },
     /** Opens the row's space from nothing, where the list now puts it. */
@@ -106,11 +130,7 @@ export function createSwipeMotion(options: SwipeMotionOptions) {
       slide.set(0);
       space.set(0);
       fold();
-      if (height > 0) {
-        void unfold();
-      } else {
-        waitingForHeight = true;
-      }
+      open();
     },
     finish() {
       slide.finish();

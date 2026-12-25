@@ -4,12 +4,12 @@ import { advanceAnimations } from "../helpers/nativeModuleMocks";
 const WIDTH = 360;
 const HEIGHT = 80;
 
-async function setUp({ reducedMotion = false } = {}) {
+async function setUp({ reducedMotion = false, closed = false } = {}) {
   const { Animated } = await import("react-native");
   const { createTransition } = await import("../../src/utils/transition");
   const { createSwipeMotion } = await import("../../src/utils/swipeMotion");
   const slide = createTransition(new Animated.Value(0), 0, true);
-  const space = createTransition(new Animated.Value(1), 1, false);
+  const space = createTransition(new Animated.Value(closed ? 0 : 1), closed ? 0 : 1, false);
   const requests: Array<PromiseWithResolvers<boolean>> = [];
   const state = {
     armed: false,
@@ -255,6 +255,49 @@ describe("swipe motion", () => {
     await advanceAnimations(0);
 
     expect(space.current()).toBe(0);
+  });
+
+  it("stays closed and untouchable when remounted during a save, then moves on", async () => {
+    const { motion, requests, space, state } = await setUp({ closed: true });
+    const pending = Promise.withResolvers<boolean>();
+    void motion.resume(pending.promise);
+
+    expect(space.current()).toBe(0);
+    expect(motion.canGrab()).toBe(false);
+    void motion.tend();
+    expect(requests).toHaveLength(0);
+
+    pending.resolve(true);
+    await advanceAnimations(0);
+    expect(state.saves).toBe(1);
+  });
+
+  it("reopens a remounted row when the save it joined fails", async () => {
+    const { motion, space, state } = await setUp({ closed: true });
+    void motion.resume(Promise.resolve(false));
+    await advanceAnimations(0);
+    expect(state.fold).toBe(HEIGHT);
+
+    await advanceAnimations(180);
+    expect(space.current()).toBe(1);
+    expect(state.fold).toBeNull();
+    expect(motion.canGrab()).toBe(true);
+  });
+
+  it("does not send again when a returning card is pushed back toward the middle", async () => {
+    const { requests, slide, state, swipe } = await setUp();
+    swipe(120);
+    await advanceAnimations(240);
+    requests[0].resolve(false);
+    await advanceAnimations(0);
+    expect(slide.current()).toBe(WIDTH);
+
+    swipe(-40);
+    expect(state.armed).toBe(false);
+    await advanceAnimations(180);
+
+    expect(requests).toHaveLength(1);
+    expect(slide.current()).toBe(0);
   });
 
   it("releases the save when the row leaves the screen mid-slide", async () => {

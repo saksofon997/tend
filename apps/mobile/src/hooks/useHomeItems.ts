@@ -1,9 +1,9 @@
 import type { ItemResponse } from "@/types";
-import { ApiError } from "@api/apiError";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import { type LifeArea, compareForHome } from "@tend/domain";
-import { mergeLoadedItems, replaceItem } from "@utils/homeItems";
+import { changesPlace, mergeLoadedItems, replaceItem } from "@utils/homeItems";
+import { isTendPending, removeTend, sendTend } from "@utils/homeTends";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -15,6 +15,7 @@ export function useHomeItems(api: TendApi) {
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
 
   const [arrivingId, setArrivingId] = useState<string | null>(null);
+  const visibleItems = useRef<ItemResponse[]>([]);
   const leaving = useRef(new Set<string>()).current;
 
   const loadItems = useCallback(
@@ -62,14 +63,16 @@ export function useHomeItems(api: TendApi) {
 
   const moveItem = useCallback((item: ItemResponse) => {
     setItems((current) => replaceItem(current, item));
-    setArrivingId(item.id);
+    if (changesPlace(visibleItems.current, item)) {
+      setArrivingId(item.id);
+    }
   }, []);
 
   const markTended = useCallback(
     async (itemId: string, rowClosed: Promise<void>) => {
       leaving.add(itemId);
       try {
-        const body = await api.tendItem(itemId);
+        const body = await sendTend(api, itemId);
         await rowClosed;
         moveItem(body.item);
         return body;
@@ -80,18 +83,18 @@ export function useHomeItems(api: TendApi) {
     [api, leaving, moveItem],
   );
 
+  const isTending = useCallback(
+    (itemId: string) => leaving.has(itemId) || isTendPending(api, itemId),
+    [api, leaving],
+  );
+
   const undoTend = useCallback(
     async (eventId: string) => {
-      try {
-        const { item } = await api.deleteActivity(eventId);
+      const item = await removeTend(api, eventId);
+      if (item) {
         moveItem(item);
-      } catch (undoError) {
-        // A lost reply to an earlier Undo: the tend is already gone, so show what the server has.
-        if (undoError instanceof ApiError && undoError.status === 404) {
-          await loadItems();
-          return;
-        }
-        throw undoError;
+      } else {
+        await loadItems();
       }
     },
     [api, loadItems, moveItem],
@@ -105,12 +108,15 @@ export function useHomeItems(api: TendApi) {
     return items.filter((item) => item.lifeArea === lifeAreaFilter);
   }, [items, lifeAreaFilter]);
 
+  visibleItems.current = filteredItems;
+
   const groups = useMemo(() => groupItemsByAttention(filteredItems), [filteredItems]);
 
   return {
     arrivingId,
     error,
     groups,
+    isTending,
     items,
     lifeAreaFilter,
     loadItems,

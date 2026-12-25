@@ -13,12 +13,22 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 interface ItemCardProps {
   item: ItemResponse;
   arriving: boolean;
+  saving: boolean;
   reducedMotion: boolean;
   onOpen: () => void;
   onTend: TendAction;
+  onResume: () => Promise<boolean> | null;
 }
 
-export function ItemCard({ item, arriving, reducedMotion, onOpen, onTend }: ItemCardProps) {
+export function ItemCard({
+  item,
+  arriving,
+  saving,
+  reducedMotion,
+  onOpen,
+  onTend,
+  onResume,
+}: ItemCardProps) {
   const mustAttention = item.type === "must" && item.status === "needs_attention";
   const spoken = [
     item.name,
@@ -29,7 +39,13 @@ export function ItemCard({ item, arriving, reducedMotion, onOpen, onTend }: Item
   ].join(". ");
 
   return (
-    <SwipeToTend arriving={arriving} reducedMotion={reducedMotion} onTend={onTend}>
+    <SwipeToTend
+      arriving={arriving}
+      saving={saving}
+      reducedMotion={reducedMotion}
+      onTend={onTend}
+      onResume={onResume}
+    >
       {(tend) => (
         <Pressable
           accessibilityRole="button"

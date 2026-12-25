@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ItemResponse } from "../../src/types";
-import { mergeLoadedItems, replaceItem } from "../../src/utils/homeItems";
+import { changesPlace, mergeLoadedItems, replaceItem } from "../../src/utils/homeItems";
 
 const item = (id: string, status: ItemResponse["status"]) => ({ id, status }) as ItemResponse;
 
@@ -34,5 +34,22 @@ describe("mergeLoadedItems", () => {
     expect(mergeLoadedItems(current, [item("b", "fresh")], new Set(["a"]))).toEqual([
       item("b", "fresh"),
     ]);
+  });
+});
+
+describe("changesPlace", () => {
+  const row = (id: string, daysSinceLastTended: number, status: ItemResponse["status"] = "fresh") =>
+    ({ id, name: id, type: "want", rhythmDays: 10, status, daysSinceLastTended }) as ItemResponse;
+
+  it("is false when Undo leaves the row where it is", () => {
+    expect(changesPlace([row("a", 5), row("b", 0)], row("b", 1))).toBe(false);
+  });
+
+  it("is true when the row passes another in its group", () => {
+    expect(changesPlace([row("a", 5), row("b", 0)], row("b", 8))).toBe(true);
+  });
+
+  it("is true when the row changes group, even at the same index", () => {
+    expect(changesPlace([row("a", 0)], row("a", 20, "needs_attention"))).toBe(true);
   });
 });

@@ -20,26 +20,39 @@ interface SwipeToTendProps {
   onTend: TendAction;
   /** The list just put this row here, so its space opens instead of appearing. */
   arriving: boolean;
+  /** Read on mount: this row's tend is still being saved, so it starts closed. */
+  saving: boolean;
+  /** Joins that save, or null when it has just finished. */
+  onResume: () => Promise<boolean> | null;
   reducedMotion: boolean;
   /** `tend` moves the card exactly as a committed swipe does. */
   children: (tend: () => void) => ReactNode;
 }
 
-export function SwipeToTend({ onTend, arriving, reducedMotion, children }: SwipeToTendProps) {
+export function SwipeToTend({
+  onTend,
+  arriving,
+  saving,
+  onResume,
+  reducedMotion,
+  children,
+}: SwipeToTendProps) {
   const { width } = useWindowDimensions();
-  const latest = useRef({ onTend, reducedMotion, width });
-  latest.current = { onTend, reducedMotion, width };
+  const latest = useRef({ onResume, onTend, reducedMotion, width });
+  latest.current = { onResume, onTend, reducedMotion, width };
   const [armed, setArmed] = useState(false);
-  const [foldedFrom, setFoldedFrom] = useState<number | null>(arriving ? 0 : null);
+  const [resumes] = useState(saving);
+  const startsClosed = arriving || resumes;
+  const [foldedFrom, setFoldedFrom] = useState<number | null>(startsClosed ? 0 : null);
   const [saves, setSaves] = useState(0);
 
   const [{ dx, space, motion, responder }] = useState(() => {
     const dx = new Animated.Value(0);
-    const space = new Animated.Value(arriving ? 0 : 1);
+    const space = new Animated.Value(startsClosed ? 0 : 1);
     const motion = createSwipeMotion({
       slide: createTransition(dx, 0, true),
       // Height cannot use the native driver.
-      space: createTransition(space, arriving ? 0 : 1, false),
+      space: createTransition(space, startsClosed ? 0 : 1, false),
       width: () => latest.current.width,
       reducedMotion: () => latest.current.reducedMotion,
       onTend: (rowClosed) => latest.current.onTend(rowClosed),
@@ -60,6 +73,12 @@ export function SwipeToTend({ onTend, arriving, reducedMotion, children }: Swipe
     });
     return { dx, motion, responder, space };
   });
+
+  useLayoutEffect(() => {
+    if (resumes) {
+      void motion.resume(latest.current.onResume() ?? Promise.resolve(false));
+    }
+  }, [resumes, motion]);
 
   useLayoutEffect(() => {
     if (arriving) {

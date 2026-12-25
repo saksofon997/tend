@@ -17,20 +17,15 @@ import {
   centeredTabWidths,
 } from "@/utils/bottomBar";
 import { formatDisplayDate } from "@/utils/dates";
-import {
-  DEW_DROP_SIZE,
-  DEW_DROP_TRAVEL_MS,
-  dewDropHidesOnTab,
-  dewDropLeft,
-  dewDropLift,
-} from "@/utils/dewDrop";
+import { DEW_DROP_SIZE, dewDropHidesOnTab, dewDropLeft, dewDropLift } from "@/utils/dewDrop";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
 import { listView } from "@/utils/listView";
 import {
   type AppScreenKey,
+  TAB_TRANSITION_BEZIER,
+  TAB_TRANSITION_MS,
   type TabKey,
-  getTabTransitionTarget,
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import type { TendApi } from "@api/tendApi";
@@ -53,6 +48,7 @@ import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
 import { ActivitySkeleton, CheckInSkeleton, HomeItemsSkeleton } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
+import { TabScreen } from "@components/tab-screen";
 import { TimeZonePicker } from "@components/time-zone-picker";
 import { UndoToast } from "@components/undo-toast";
 import { WeekdayRhythm } from "@components/weekday-rhythm";
@@ -67,6 +63,7 @@ import {
   useHomeSections,
 } from "@hooks/useHomeMemory";
 import { usePushNotifications } from "@hooks/usePushNotifications";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel, t } from "@i18n";
 import { AvailabilityScreen } from "@screens/availability-screen";
@@ -136,6 +133,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -619,7 +617,16 @@ function AuthedApp({
   user: UserResponse;
   onSignedOut: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [{ activeTab, previousTab }, setScreen] = useState<{
+    activeTab: AppScreenKey;
+    previousTab: AppScreenKey;
+  }>({ activeTab: "home", previousTab: "home" });
+  const setActiveTab = useCallback((tab: AppScreenKey) => {
+    setScreen((screen) =>
+      screen.activeTab === tab ? screen : { activeTab: tab, previousTab: screen.activeTab },
+    );
+  }, []);
+  const reducedMotion = useReducedMotion();
   const homeMemory = useRef(createHomeMemory()).current;
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
@@ -633,118 +640,62 @@ function AuthedApp({
       }
 
       return action.consume;
-    }, [activeTab]),
+    }, [activeTab, setActiveTab]),
   );
+
+  function renderScreen(tab: AppScreenKey) {
+    if (tab === "home") {
+      return <HomeScreen api={api} memory={homeMemory} user={user} />;
+    }
+
+    if (tab === "reflections") {
+      return <ReflectionsScreen api={api} />;
+    }
+
+    if (tab === "activity") {
+      return (
+        <ActivityScreen
+          api={api}
+          onBack={() => setActiveTab("checkIn")}
+          onHistoryChange={() => setHistoryRevision((revision) => revision + 1)}
+        />
+      );
+    }
+
+    if (tab === "add") {
+      return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
+    }
+
+    if (tab === "checkIn") {
+      return (
+        <CheckInScreen
+          api={api}
+          historyRevision={historyRevision}
+          memory={checkInMemory}
+          onOpenActivity={() => setActiveTab("activity")}
+        />
+      );
+    }
+
+    return (
+      <SettingsScreen
+        api={api}
+        locale={locale}
+        onLocaleChange={onLocaleChange}
+        user={user}
+        onSignedOut={onSignedOut}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.app} edges={["top"]}>
       <SceneBackground />
-      <AnimatedTabScreen activeTab={activeTab}>
-        {(tab) => {
-          if (tab === "home") {
-            return <HomeScreen api={api} memory={homeMemory} user={user} />;
-          }
-
-          if (tab === "reflections") {
-            return <ReflectionsScreen api={api} />;
-          }
-
-          if (tab === "activity") {
-            return (
-              <ActivityScreen
-                api={api}
-                onBack={() => setActiveTab("checkIn")}
-                onHistoryChange={() => setHistoryRevision((revision) => revision + 1)}
-              />
-            );
-          }
-
-          if (tab === "add") {
-            return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
-          }
-
-          if (tab === "checkIn") {
-            return (
-              <CheckInScreen
-                api={api}
-                historyRevision={historyRevision}
-                memory={checkInMemory}
-                onOpenActivity={() => setActiveTab("activity")}
-              />
-            );
-          }
-
-          return (
-            <SettingsScreen
-              api={api}
-              locale={locale}
-              onLocaleChange={onLocaleChange}
-              user={user}
-              onSignedOut={onSignedOut}
-            />
-          );
-        }}
-      </AnimatedTabScreen>
-      <BottomBar activeTab={activeTab} onChange={setActiveTab} />
+      <TabScreen key={activeTab} from={previousTab} tab={activeTab} reducedMotion={reducedMotion}>
+        {renderScreen(activeTab)}
+      </TabScreen>
+      <BottomBar activeTab={activeTab} onChange={setActiveTab} reducedMotion={reducedMotion} />
     </SafeAreaView>
-  );
-}
-
-function AnimatedTabScreen({
-  activeTab,
-  children,
-}: {
-  activeTab: AppScreenKey;
-  children: (tab: AppScreenKey) => ReactNode;
-}) {
-  const previousTab = useRef(activeTab);
-  const opacity = useRef(new Animated.Value(1)).current;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (activeTab === previousTab.current) {
-      return;
-    }
-
-    const transition = getTabTransitionTarget(previousTab.current, activeTab);
-    const translate = transition.axis === "x" ? translateX : translateY;
-    const idleTranslate = transition.axis === "x" ? translateY : translateX;
-    previousTab.current = transition.renderedTab;
-
-    opacity.stopAnimation();
-    translateX.stopAnimation();
-    translateY.stopAnimation();
-    idleTranslate.setValue(0);
-    translate.setValue(transition.enterOffset);
-    opacity.setValue(0);
-
-    Animated.parallel([
-      Animated.timing(opacity, {
-        duration: 180,
-        toValue: 1,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translate, {
-        duration: 180,
-        toValue: 0,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [activeTab, opacity, translateX, translateY]);
-
-  return (
-    <Animated.View
-      style={[
-        styles.screenFrame,
-        {
-          opacity,
-          transform: [{ translateX }, { translateY }],
-        },
-      ]}
-    >
-      {children(activeTab)}
-    </Animated.View>
   );
 }
 
@@ -792,7 +743,12 @@ function TabIconSlot({
 function BottomBar({
   activeTab,
   onChange,
-}: { activeTab: AppScreenKey; onChange: (tab: TabKey) => void }) {
+  reducedMotion,
+}: {
+  activeTab: AppScreenKey;
+  onChange: (tab: TabKey) => void;
+  reducedMotion: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const items = tabItems();
   const activeKey: TabKey = activeTab === "activity" ? "checkIn" : activeTab;
@@ -800,7 +756,8 @@ function BottomBar({
   activeKeyRef.current = activeKey;
   const centers = useRef<Partial<Record<TabKey, { center: number; y: number }>>>({});
   const placed = useRef(false);
-  const reduceMotion = useRef(false);
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const dropX = useRef(new Animated.Value(0)).current;
   const dropBaseY = useRef(new Animated.Value(0)).current;
   const dropLift = useRef(new Animated.Value(0)).current;
@@ -843,7 +800,7 @@ function BottomBar({
       dropLift.stopAnimation();
       dropOpacity.stopAnimation();
 
-      if (!animate || !placed.current || reduceMotion.current) {
+      if (!animate || !placed.current || reducedMotionRef.current) {
         dropX.setValue(x);
         dropBaseY.setValue(slot.y);
         dropLift.setValue(0);
@@ -853,36 +810,37 @@ function BottomBar({
       }
 
       const lift = dewDropLift(false);
+      const easing = Easing.bezier(...TAB_TRANSITION_BEZIER);
       Animated.parallel([
         Animated.timing(dropX, {
-          duration: DEW_DROP_TRAVEL_MS,
-          easing: Easing.out(Easing.cubic),
+          duration: TAB_TRANSITION_MS,
+          easing,
           toValue: x,
           useNativeDriver: true,
         }),
         Animated.timing(dropBaseY, {
-          duration: DEW_DROP_TRAVEL_MS,
-          easing: Easing.out(Easing.cubic),
+          duration: TAB_TRANSITION_MS,
+          easing,
           toValue: slot.y,
           useNativeDriver: true,
         }),
         Animated.sequence([
           Animated.timing(dropLift, {
-            duration: 120,
+            duration: TAB_TRANSITION_MS / 2,
             easing: Easing.out(Easing.quad),
             toValue: lift,
             useNativeDriver: true,
           }),
           Animated.timing(dropLift, {
-            duration: 160,
+            duration: TAB_TRANSITION_MS / 2,
             easing: Easing.in(Easing.quad),
             toValue: 0,
             useNativeDriver: true,
           }),
         ]),
         Animated.timing(dropOpacity, {
-          duration: 160,
-          easing: Easing.out(Easing.quad),
+          duration: TAB_TRANSITION_MS,
+          easing,
           toValue: hide ? 0 : 1,
           useNativeDriver: true,
         }),
@@ -892,22 +850,12 @@ function BottomBar({
   );
 
   useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (mounted) {
-        reduceMotion.current = enabled;
-      }
-    });
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
-      reduceMotion.current = enabled;
-    });
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
+    if (reducedMotion) {
+      syncDew(activeKeyRef.current, false);
+    }
+  }, [reducedMotion, syncDew]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     syncDew(activeKey, true);
   }, [activeKey, syncDew]);
 

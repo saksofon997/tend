@@ -267,6 +267,7 @@ export const sr = {
   "reflections.goToToday": "Današnja stranica",
   "reflections.placeholder": "Napiši šta ti je na umu…",
   "reflections.saved": "Sačuvano",
+  "reflections.retry": "Pokušaj ponovo",
   "reflections.saving": "Čuvanje…",
   "reflections.subtitle": "Napiši današnju stranicu ili se vrati na neku raniju.",
   "reflections.title": "Osvrti",

@@ -262,6 +262,7 @@ export const en = {
   "reflections.goToToday": "Today's page",
   "reflections.placeholder": "Write whatever is on your mind…",
   "reflections.saved": "Saved",
+  "reflections.retry": "Try again",
   "reflections.saving": "Saving…",
   "reflections.subtitle": "Write today's page, or look back at an earlier one.",
   "reflections.title": "Reflections",

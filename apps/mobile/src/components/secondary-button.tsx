@@ -54,6 +54,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 44,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   pressed: {
     backgroundColor: colors.subtle,
@@ -63,6 +64,8 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.text,
+    flexShrink: 1,
+    textAlign: "center",
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
   },

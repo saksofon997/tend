@@ -253,6 +253,7 @@ export const sr = {
   "items.rhythm.everyDays": "Na {{svaki}} {{days}} {{dana}}",
   "calendar.previousMonth": "Prethodni mesec",
   "calendar.nextMonth": "Sledeći mesec",
+  "calendar.today": "Danas",
   "nav.activity": "Istorija",
   "nav.add": "Dodaj",
   "nav.availability": "Dostupnost",
@@ -402,8 +403,10 @@ export const sr = {
   "items.add.moreOptions.dateSummary": "Poslednja briga {{date}}",
   "items.add.moreOptions.emailSummary": "Unet je imejl prijatelja",
   "items.tendedNamed": "Pobrinuto: {{name}}",
+  "items.detail.calendar.addDate": "Dodaj {{date}}",
+  "items.detail.calendar.removeDate": "Ukloni {{date}}",
+  "items.detail.calendar.noSelection": "Izaberi dan da vidiš šta je zabeleženo.",
   "errors.item.removeDay": "Nije moguće ukloniti ovaj dan. Pokušaj ponovo.",
-  "items.detail.calendar.addDay": "Dodaj ovaj dan",
   "items.detail.calendar.confirmRemoveDay.message":
     "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
   "items.detail.calendar.confirmRemoveDay.messageMany":

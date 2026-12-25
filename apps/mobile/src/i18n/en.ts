@@ -247,6 +247,7 @@ export const en = {
   "items.rhythm.everyDays": "Every {{days}} days",
   "calendar.previousMonth": "Previous month",
   "calendar.nextMonth": "Next month",
+  "calendar.today": "Today",
   "nav.activity": "History",
   "nav.add": "Add",
   "nav.availability": "Availability",
@@ -397,8 +398,10 @@ export const en = {
   "items.add.moreOptions.dateSummary": "Last tended {{date}}",
   "items.add.moreOptions.emailSummary": "Friend email entered",
   "items.tendedNamed": "Tended: {{name}}",
+  "items.detail.calendar.addDate": "Add {{date}}",
+  "items.detail.calendar.removeDate": "Remove {{date}}",
+  "items.detail.calendar.noSelection": "Choose a day to see what was logged.",
   "errors.item.removeDay": "Could not remove this day. Please try again.",
-  "items.detail.calendar.addDay": "Add this day",
   "items.detail.calendar.confirmRemoveDay.message":
     "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
   "items.detail.calendar.confirmRemoveDay.messageMany":

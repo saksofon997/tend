@@ -125,6 +125,7 @@ export const sr = {
   "common.none": "Ništa",
   "common.refresh": "Osveži",
   "common.remove": "Ukloni",
+  "common.retry": "Pokušaj ponovo",
   "common.saving": "Čuvanje…",
   "common.saveSettings": "Sačuvaj podešavanja",
   "common.settingsSaved": "Podešavanja su sačuvana.",

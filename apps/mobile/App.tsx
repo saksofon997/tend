@@ -22,6 +22,7 @@ import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
+import { listView } from "@/utils/listView";
 import {
   type AppScreenKey,
   type TabKey,
@@ -97,6 +98,7 @@ import {
   MoveHorizontal,
   Pencil,
   Plus,
+  RefreshCw,
   Settings,
   SlidersHorizontal,
   Sprout,
@@ -1751,7 +1753,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     items,
     lifeAreaFilter,
     loadItems,
-    loading,
+    loaded,
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
@@ -1761,6 +1763,8 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
     [groups.needsAttention.length, groups.gettingStale.length],
   );
+
+  const { showEmpty, showSkeleton } = listView({ count: items.length, error, loaded });
 
   const allFresh =
     groups.lookingGood.length > 0 &&
@@ -1815,6 +1819,10 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     await refreshHomeData(loadItems, fetchReminders);
   }
 
+  function handleRetry() {
+    void Promise.all([loadItems(), fetchReminders()]);
+  }
+
   return (
     <View style={styles.screenFrame}>
       <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
@@ -1829,14 +1837,14 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
           {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
         </View>
 
-        {error ? <AlertBox message={error} tone="error" /> : null}
-        {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
+        {error ? <LoadError message={error} onRetry={handleRetry} /> : null}
+        {showSkeleton ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
 
-        {!loading && items.length === 0 ? (
+        {showEmpty ? (
           <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
         ) : null}
 
-        {!loading && items.length > 0 ? (
+        {items.length > 0 ? (
           <>
             <LifeAreaFilter items={items} selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
             {swipeHint.visible ? (
@@ -1958,10 +1966,9 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
     [debouncedName, type, from, to, invertedDates],
   );
   const filtersActive = Boolean(filters.q || filters.type || filters.from || filters.to);
-  const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
-    api,
-    filters,
-  );
+  const { deleteActivity, error, events, groups, loadActivity, loaded, updateActivity } =
+    useActivityEvents(api, filters);
+  const { showEmpty, showSkeleton } = listView({ count: events.length, error, loaded });
 
   function confirmDelete(eventId: string) {
     Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
@@ -2072,35 +2079,33 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
         </View>
       </View>
 
-      {error ? <AlertBox message={error} tone="error" /> : null}
-      {loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
-      {!loading && events.length === 0 ? (
+      {error ? <LoadError message={error} onRetry={() => void loadActivity()} /> : null}
+      {showSkeleton ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
+      {showEmpty ? (
         <EmptyState
           title={t(filtersActive ? "activity.empty.filtered.title" : "activity.empty.title")}
           body={t(filtersActive ? "activity.empty.filtered.body" : "activity.empty.body")}
         />
       ) : null}
 
-      {!loading
-        ? groups.map((group) => (
-            <View key={group.label} style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{group.label}</Text>
-                <Text style={styles.sectionCount}>{group.events.length}</Text>
-              </View>
-              <View style={styles.listStack}>
-                {group.events.map((event) => (
-                  <ActivityEventRow
-                    key={event.id}
-                    event={event}
-                    onDelete={() => confirmDelete(event.id)}
-                    onUpdate={updateActivity}
-                  />
-                ))}
-              </View>
-            </View>
-          ))
-        : null}
+      {groups.map((group) => (
+        <View key={group.label} style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>{group.label}</Text>
+            <Text style={styles.sectionCount}>{group.events.length}</Text>
+          </View>
+          <View style={styles.listStack}>
+            {group.events.map((event) => (
+              <ActivityEventRow
+                key={event.id}
+                event={event}
+                onDelete={() => confirmDelete(event.id)}
+                onUpdate={updateActivity}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </ScreenScroll>
   );
 }
@@ -3249,6 +3254,15 @@ function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }
       >
         {message}
       </Text>
+    </View>
+  );
+}
+
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View style={styles.listStack}>
+      <AlertBox message={message} tone="error" />
+      <SecondaryButton label={t("common.retry")} Icon={RefreshCw} onPress={onRetry} />
     </View>
   );
 }

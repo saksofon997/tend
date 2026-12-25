@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import "../helpers/nativeModuleMocks";
 import { createActivityLoader } from "@hooks/useActivityEvents";
 import type { ActivityListParams } from "@utils/activitySearch";
+import { listView } from "@utils/listView";
 import type { ActivityEntryResponse } from "../../src/types";
 
 function activityEvent(id: string): ActivityEntryResponse {
@@ -16,7 +17,11 @@ function activityEvent(id: string): ActivityEntryResponse {
 }
 
 function harness() {
-  const state = { error: null as string | null, events: [] as string[], loading: true };
+  const state = {
+    error: null as string | null,
+    events: [] as string[],
+    loaded: null as string | null,
+  };
   const requests = new Map<
     string,
     { resolve: (ids: string[]) => void; reject: (error: Error) => void }
@@ -37,8 +42,8 @@ function harness() {
     setEvents: (events) => {
       state.events = events.map((event) => event.id);
     },
-    setLoading: (loading) => {
-      state.loading = loading;
+    onLoaded: (filters) => {
+      state.loaded = filters.q ?? "";
     },
   });
 
@@ -67,7 +72,7 @@ describe("activity search loading", () => {
     request("a").resolve(["a"]);
     await first;
 
-    expect(state).toEqual({ error: null, events: ["b"], loading: false });
+    expect(state).toEqual({ error: null, events: ["b"], loaded: "b" });
   });
 
   it("keeps only the last of several filter changes completing in reverse order", async () => {
@@ -92,10 +97,10 @@ describe("activity search loading", () => {
     request("a").reject(new Error("offline"));
     await first;
 
-    expect(state).toEqual({ error: null, events: ["b"], loading: false });
+    expect(state).toEqual({ error: null, events: ["b"], loaded: "b" });
   });
 
-  it("stays loading when an older search settles before the latest one", async () => {
+  it("stays unloaded when an older search settles before the latest one", async () => {
     const { load, request, state } = harness();
     const first = load("a");
     const second = load("b");
@@ -103,12 +108,12 @@ describe("activity search loading", () => {
     request("a").resolve(["a"]);
     await first;
 
-    expect(state).toEqual({ error: null, events: [], loading: true });
+    expect(state).toEqual({ error: null, events: [], loaded: null });
 
     request("b").resolve(["b"]);
     await second;
 
-    expect(state).toEqual({ error: null, events: ["b"], loading: false });
+    expect(state).toEqual({ error: null, events: ["b"], loaded: "b" });
   });
 
   it("shows the failure of the latest search", async () => {
@@ -119,7 +124,7 @@ describe("activity search loading", () => {
     await search;
 
     expect(state.error).toBe("offline");
-    expect(state.loading).toBe(false);
+    expect(state.loaded).toBeNull();
   });
 
   it("writes nothing after the search is cancelled", async () => {
@@ -130,6 +135,53 @@ describe("activity search loading", () => {
     request("a").resolve(["a"]);
     await search;
 
-    expect(state).toEqual({ error: null, events: [], loading: true });
+    expect(state).toEqual({ error: null, events: [], loaded: null });
+  });
+});
+
+describe("activity empty prompt", () => {
+  const view = (state: ReturnType<typeof harness>["state"], q: string) =>
+    listView({ count: state.events.length, error: state.error, loaded: state.loaded === q });
+
+  it("is withheld when the first load fails, then shown once a retry returns nothing", async () => {
+    const { load, request, state } = harness();
+    const first = load("");
+    request("").reject(new Error("offline"));
+    await first;
+
+    expect(view(state, "")).toEqual({ showEmpty: false, showSkeleton: false });
+
+    const retry = load("");
+    expect(view(state, "")).toEqual({ showEmpty: false, showSkeleton: true });
+    request("").resolve([]);
+    await retry;
+
+    expect(view(state, "")).toEqual({ showEmpty: true, showSkeleton: false });
+  });
+
+  it("does not carry an empty result over to a search that fails", async () => {
+    const { load, request, state } = harness();
+    const first = load("a");
+    request("a").resolve([]);
+    await first;
+
+    const second = load("b");
+    request("b").reject(new Error("offline"));
+    await second;
+
+    expect(view(state, "b").showEmpty).toBe(false);
+  });
+
+  it("keeps existing events when a refresh fails", async () => {
+    const { load, request, state } = harness();
+    const first = load("a");
+    request("a").resolve(["a"]);
+    await first;
+
+    const refresh = load("a");
+    request("a").reject(new Error("offline"));
+    await refresh;
+
+    expect(state).toEqual({ error: "offline", events: ["a"], loaded: "a" });
   });
 });

@@ -9,11 +9,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 export function createActivityLoader({
   setError,
   setEvents,
-  setLoading,
+  onLoaded,
 }: {
   setError: (error: string | null) => void;
   setEvents: (events: ActivityEntryResponse[]) => void;
-  setLoading: (loading: boolean) => void;
+  onLoaded?: (filters: ActivityListParams) => void;
 }) {
   let latestRequest = 0;
 
@@ -29,14 +29,11 @@ export function createActivityLoader({
         const body = await api.listActivity(filters);
         if (request === latestRequest) {
           setEvents(body.events);
+          onLoaded?.(filters);
         }
       } catch (loadError) {
         if (request === latestRequest) {
           setError(getErrorMessage(loadError, t("errors.activity.load")));
-        }
-      } finally {
-        if (request === latestRequest) {
-          setLoading(false);
         }
       }
     },
@@ -45,10 +42,12 @@ export function createActivityLoader({
 
 export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedFilters, setLoadedFilters] = useState<ActivityListParams | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [loader] = useState(() => createActivityLoader({ setError, setEvents, setLoading }));
+  const [loader] = useState(() =>
+    createActivityLoader({ setError, setEvents, onLoaded: setLoadedFilters }),
+  );
 
   const loadActivity = useCallback(() => loader.load(api, filters), [loader, api, filters]);
 
@@ -89,7 +88,7 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     events,
     groups,
     loadActivity,
-    loading,
+    loaded: loadedFilters === filters,
     updateActivity,
   };
 }

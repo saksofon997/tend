@@ -124,7 +124,7 @@ Permanently delete an item and its tend history.
 
 ### `POST /api/v1/items/:id/tend`
 
-Mark an item as tended. Appends a tend event. `lastTendedAt` becomes the later of the current value and `tendedAt`, so a backdated event does not rewind status. Either participant can mark a shared item as tended.
+Mark an item as tended. Appends a tend event. The returned `lastTendedAt` is the newest event in the item's history, including the one just added, so a backdated event does not rewind status. Either participant can mark a shared item as tended.
 
 **Auth:** Session cookie (required)
 

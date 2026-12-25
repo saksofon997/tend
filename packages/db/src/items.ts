@@ -48,6 +48,18 @@ function userItemsFilter(userId: string) {
   return filter;
 }
 
+// Lock (or update) the item row before touching its events, so lastTendedAt is never
+// derived from history that a concurrent transaction is still changing.
+async function lockItemForUser(tx: DbClient, userId: string, itemId: string): Promise<boolean> {
+  const locked = await tx
+    .select({ id: tendItems.id })
+    .from(tendItems)
+    .where(itemAccessFilter(userId, itemId))
+    .for("update");
+
+  return locked.length > 0;
+}
+
 export async function listItemsForUser(
   database: Database,
   userId: string,
@@ -187,45 +199,25 @@ export async function tendItemForUser(
   status: TendItemRow["status"],
 ): Promise<{ item: TendItemRow; event: TendEventRow } | null> {
   return database.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(tendItems)
-      .where(itemAccessFilter(userId, itemId))
-      .limit(1);
-
-    if (!existing) {
-      return null;
-    }
-
-    const lastTendedAt =
-      existing.lastTendedAt && existing.lastTendedAt.getTime() > tendedAt.getTime()
-        ? existing.lastTendedAt
-        : tendedAt;
-
-    const [item] = await tx
-      .update(tendItems)
-      .set({
-        lastTendedAt,
-        status,
-        updatedAt: new Date(),
-      })
-      .where(itemAccessFilter(userId, itemId))
-      .returning();
-
-    if (!item) {
+    if (!(await lockItemForUser(tx, userId, itemId))) {
       return null;
     }
 
     const [event] = await tx
       .insert(tendEvents)
       .values({
-        itemId: item.id,
+        itemId,
         tendedAt,
       })
       .returning();
 
     if (!event) {
       throw new Error("Failed to create tend event");
+    }
+
+    const item = await syncItemLastTendedFromEvents(tx, userId, itemId, { status });
+    if (!item) {
+      throw new Error("Failed to update tended item");
     }
 
     return { item, event };
@@ -314,6 +306,7 @@ async function syncItemLastTendedFromEvents(
   tx: DbClient,
   userId: string,
   itemId: string,
+  changes: Pick<UpdateItemInput, "status"> = {},
 ): Promise<TendItemRow | null> {
   const [latest] = await tx
     .select({ tendedAt: tendEvents.tendedAt })
@@ -327,6 +320,7 @@ async function syncItemLastTendedFromEvents(
   const [item] = await tx
     .update(tendItems)
     .set({
+      ...changes,
       lastTendedAt,
       updatedAt: new Date(),
     })
@@ -344,7 +338,7 @@ export async function updateEventForUser(
 ): Promise<{ item: TendItemRow; event: TendEventRow } | null> {
   return database.transaction(async (tx) => {
     const owned = await getEventForUser(tx, userId, eventId);
-    if (!owned) {
+    if (!owned || !(await lockItemForUser(tx, userId, owned.item.id))) {
       return null;
     }
 
@@ -374,7 +368,7 @@ export async function deleteEventForUser(
 ): Promise<{ item: TendItemRow } | null> {
   return database.transaction(async (tx) => {
     const owned = await getEventForUser(tx, userId, eventId);
-    if (!owned) {
+    if (!owned || !(await lockItemForUser(tx, userId, owned.item.id))) {
       return null;
     }
 

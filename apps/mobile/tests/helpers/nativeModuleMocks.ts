@@ -35,6 +35,8 @@ mock.module("react-native", () => ({
     timing: () => ({}),
   },
   Platform: platformState,
+  Pressable: "Pressable",
+  Text: "Text",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },

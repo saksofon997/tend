@@ -36,6 +36,7 @@ import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
+import { OnboardingHeader } from "@components/onboarding-header";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
@@ -74,6 +75,12 @@ import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
+import {
+  type ItemFormOrigin,
+  type OnboardingStepKey,
+  onboardingPreviousStep,
+  onboardingStepNumber,
+} from "@utils/onboardingSteps";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
@@ -1361,9 +1368,6 @@ function ResetPasswordScreen({
   );
 }
 
-type OnboardingStepKey = "welcome" | "choose" | "preset" | "itemForm";
-type ItemFormOrigin = "choose" | "preset";
-
 interface ItemDraft {
   name: string;
   type: TendItemType;
@@ -1372,14 +1376,6 @@ interface ItemDraft {
   lastTendedDate: string;
   sharedWithEmail: string;
 }
-
-const ONBOARDING_TOTAL_STEPS = 4;
-const ONBOARDING_STEP_NUMBERS: Record<OnboardingStepKey, number> = {
-  welcome: 1,
-  choose: 2,
-  preset: 3,
-  itemForm: 4,
-};
 
 function createDefaultDraft(todayDate: string): ItemDraft {
   return {
@@ -1458,12 +1454,22 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     }
   }
 
+  const stepNumber = onboardingStepNumber(step, itemFormOrigin);
+  const previousStep = onboardingPreviousStep(step, itemFormOrigin);
+  const goBack = previousStep
+    ? () => {
+        setError(null);
+        setStep(previousStep);
+      }
+    : undefined;
+
   if (step === "welcome") {
     const promoSlide = promoSlides[carouselIndex];
 
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
         title={carouselIndex === 0 ? t("onboarding.welcome.title") : promoSlide.title}
         description={promoSlide.description}
         footer={
@@ -1491,6 +1497,9 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
+        onBack={goBack}
+        backDisabled={submitting}
         title={t("onboarding.choose.title")}
         description={t("onboarding.choose.description")}
         footer={
@@ -1514,15 +1523,6 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
                 {submitting ? t("onboarding.skipping") : t("onboarding.skipForNow")}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.onboardingGhostButton}
-              onPress={() => {
-                setError(null);
-                setStep("welcome");
-              }}
-            >
-              <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-            </TouchableOpacity>
           </>
         }
       >
@@ -1535,19 +1535,10 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
     return (
       <OnboardingShell
         step={step}
+        stepNumber={stepNumber}
+        onBack={goBack}
         title={t("onboarding.preset.title")}
         description={t("onboarding.preset.description")}
-        footer={
-          <TouchableOpacity
-            style={styles.onboardingGhostButton}
-            onPress={() => {
-              setError(null);
-              setStep("choose");
-            }}
-          >
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </TouchableOpacity>
-        }
       >
         <View style={styles.onboardingChipRow}>
           {LIFE_AREA_ORDER.map((area) => (
@@ -1583,20 +1574,11 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   return (
     <OnboardingShell
       step={step}
+      stepNumber={stepNumber}
+      onBack={goBack}
+      backDisabled={submitting}
       title={t("onboarding.addFirstItem")}
       description={t("onboarding.form.description")}
-      footer={
-        <TouchableOpacity
-          disabled={submitting}
-          style={[styles.onboardingGhostButton, submitting ? styles.buttonDisabled : null]}
-          onPress={() => {
-            setError(null);
-            setStep(itemFormOrigin === "preset" ? "preset" : "choose");
-          }}
-        >
-          <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-        </TouchableOpacity>
-      }
     >
       <ItemForm
         values={draft}
@@ -1612,16 +1594,22 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
 }
 
 function OnboardingShell({
+  backDisabled,
   children,
   description,
   footer,
+  onBack,
   step,
+  stepNumber,
   title,
 }: {
+  backDisabled?: boolean;
   children: ReactNode;
   description: string;
-  footer: ReactNode;
+  footer?: ReactNode;
+  onBack?: () => void;
   step: OnboardingStepKey;
+  stepNumber: number;
   title: string;
 }) {
   return (
@@ -1629,6 +1617,7 @@ function OnboardingShell({
       <SceneBackground />
       <KeyboardAwareScreen>
         <ScrollView
+          key={step}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.onboardingContent, styles.keyboardAwareScrollContent]}
@@ -1643,33 +1632,11 @@ function OnboardingShell({
             />
           </View>
           <View style={styles.onboardingCard}>
-            <View style={styles.onboardingStepHeader}>
-              <Text style={styles.onboardingStepLabel}>
-                {t("onboarding.step", {
-                  step: ONBOARDING_STEP_NUMBERS[step],
-                  total: ONBOARDING_TOTAL_STEPS,
-                })}
-              </Text>
-              <View style={styles.onboardingStepDots}>
-                {Array.from({ length: ONBOARDING_TOTAL_STEPS }, (_, i) => i + 1).map(
-                  (stepNumber) => (
-                    <View
-                      key={stepNumber}
-                      style={[
-                        styles.onboardingStepDot,
-                        stepNumber <= ONBOARDING_STEP_NUMBERS[step]
-                          ? styles.onboardingStepDotActive
-                          : null,
-                      ]}
-                    />
-                  ),
-                )}
-              </View>
-            </View>
+            <OnboardingHeader stepNumber={stepNumber} onBack={onBack} backDisabled={backDisabled} />
             <Text style={styles.onboardingTitle}>{title}</Text>
             <Text style={styles.onboardingDescription}>{description}</Text>
             <View style={styles.onboardingBody}>{children}</View>
-            <View style={styles.onboardingFooter}>{footer}</View>
+            {footer ? <View style={styles.onboardingFooter}>{footer}</View> : null}
           </View>
         </ScrollView>
       </KeyboardAwareScreen>
@@ -4158,31 +4125,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     padding: spacing.xl,
-  },
-  onboardingStepHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.md,
-    justifyContent: "space-between",
-    marginBottom: spacing.lg,
-  },
-  onboardingStepLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-  },
-  onboardingStepDots: {
-    flexDirection: "row",
-    gap: spacing.xs,
-  },
-  onboardingStepDot: {
-    backgroundColor: colors.border,
-    borderRadius: radius.round,
-    height: 7,
-    width: 18,
-  },
-  onboardingStepDotActive: {
-    backgroundColor: colors.primary,
   },
   onboardingTitle: {
     color: colors.text,

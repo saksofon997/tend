@@ -254,7 +254,7 @@ export const en = {
   "onboarding.skipForNow": "Skip for now",
   "onboarding.skipToApp": "Skip to the app",
   "onboarding.skipping": "Skipping…",
-  "onboarding.step": "Step {{step}} of {{total}}",
+  "onboarding.step": "Step {{step}}",
   "onboarding.welcome.title": "Welcome to Tend",
   "reflections.characterCount": "{{count}} / {{max}}",
   "reflections.chooseDate": "Choose a day",

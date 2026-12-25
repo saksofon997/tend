@@ -10,6 +10,12 @@ import {
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import {
+  ADD_BUTTON_RAISE,
+  ADD_BUTTON_SIZE,
+  MIN_TAB_WIDTH,
+  centeredTabWidths,
+} from "@/utils/bottomBar";
 import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
@@ -714,6 +720,28 @@ function BottomBar({
   const dropLift = useRef(new Animated.Value(0)).current;
   const dropOpacity = useRef(new Animated.Value(0)).current;
   const dropY = useMemo(() => Animated.add(dropBaseY, dropLift), [dropBaseY, dropLift]);
+  const { fontScale } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
+  const labelKeys: TabKey[] = items.filter((item) => item.key !== "add").map((item) => item.key);
+  const measureId = `${fontScale}:${items.map((item) => item.label).join()}`;
+  const [measured, setMeasured] = useState<{ id: string; widths: Partial<Record<TabKey, number>> }>(
+    {
+      id: measureId,
+      widths: {},
+    },
+  );
+  const labelWidths = labelKeys.flatMap((key) =>
+    measured.id === measureId ? (measured.widths[key] ?? []) : [],
+  );
+  const slotWidths =
+    labelWidths.length === labelKeys.length ? centeredTabWidths(rowWidth, labelWidths) : null;
+
+  function measureLabel(key: TabKey, width: number) {
+    setMeasured((previous) => ({
+      id: measureId,
+      widths: { ...(previous.id === measureId ? previous.widths : {}), [key]: width },
+    }));
+  }
 
   const syncDew = useCallback(
     (key: TabKey, animate: boolean) => {
@@ -814,7 +842,11 @@ function BottomBar({
   return (
     <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
       <View style={styles.bottomBarInset}>
-        <View style={styles.bottomBarRow}>
+        <View
+          accessibilityRole="tablist"
+          style={styles.bottomBarRow}
+          onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+        >
           <Animated.View
             pointerEvents="none"
             style={[
@@ -830,16 +862,18 @@ function BottomBar({
           {items.map(({ key, label, Icon }) => {
             const active = activeKey === key;
             const isAdd = key === "add";
+            const slotWidth = slotWidths?.[labelKeys.indexOf(key)];
 
             return (
               <Pressable
                 key={key}
-                accessibilityRole="button"
+                accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
                 android_ripple={{ color: "rgba(89, 109, 85, 0.14)", borderless: false }}
                 style={({ pressed }) => [
                   isAdd ? styles.addTabButton : styles.tabButton,
+                  !isAdd && slotWidth ? { flexGrow: 0, width: slotWidth } : null,
                   pressed ? styles.tabPressed : null,
                 ]}
                 onPress={() => onChange(key)}
@@ -848,30 +882,28 @@ function BottomBar({
                   registerSlot(key, x, y, width);
                 }}
               >
-                <View
-                  collapsable={false}
-                  style={isAdd ? styles.addTabIconWrap : styles.tabIconWrap}
-                >
-                  {isAdd ? (
-                    <StableTabIcon Icon={Icon} color={colors.inverse} size={26} />
-                  ) : (
-                    <TabIconSlot
-                      Icon={Icon}
-                      active={active}
-                      activeColor={colors.primary}
-                      idleColor={colors.textMuted}
-                      size={21}
-                    />
-                  )}
-                </View>
-                {!isAdd ? (
-                  <Text
-                    style={[styles.tabLabel, active ? styles.tabLabelActive : null]}
-                    numberOfLines={1}
-                  >
-                    {label}
-                  </Text>
-                ) : null}
+                {isAdd ? (
+                  <StableTabIcon Icon={Icon} color={colors.inverse} size={26} />
+                ) : (
+                  <>
+                    <View collapsable={false} style={styles.tabIconWrap}>
+                      <TabIconSlot
+                        Icon={Icon}
+                        active={active}
+                        activeColor={colors.primary}
+                        idleColor={colors.textMuted}
+                        size={21}
+                      />
+                    </View>
+                    <Text
+                      key={measureId}
+                      style={[styles.tabLabel, active ? styles.tabLabelActive : null]}
+                      onLayout={(event) => measureLabel(key, event.nativeEvent.layout.width)}
+                    >
+                      {label}
+                    </Text>
+                  </>
+                )}
               </Pressable>
             );
           })}
@@ -3359,16 +3391,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopColor: colors.borderSubtle,
     borderTopWidth: 1,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   bottomBarInset: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   bottomBarRow: {
     alignItems: "flex-end",
     flexDirection: "row",
-    gap: spacing.xs,
-    justifyContent: "space-around",
+    flexWrap: "wrap",
+    justifyContent: "center",
   },
   tabDew: {
     backgroundColor: colors.primaryMuted,
@@ -3392,16 +3424,28 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     alignItems: "center",
-    flex: 1,
+    flexBasis: "auto",
+    flexGrow: 1,
     minHeight: 54,
+    minWidth: MIN_TAB_WIDTH,
   },
   tabPressed: {
     opacity: 0.72,
   },
   addTabButton: {
     alignItems: "center",
-    flex: 1,
-    minHeight: 54,
+    backgroundColor: colors.primary,
+    borderRadius: radius.round,
+    elevation: 3,
+    height: ADD_BUTTON_SIZE,
+    justifyContent: "center",
+    marginBottom: ADD_BUTTON_RAISE,
+    overflow: "hidden",
+    shadowColor: "#3F382F",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    width: ADD_BUTTON_SIZE,
   },
   tabIconSlot: {
     height: 21,
@@ -3417,20 +3461,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     width: 40,
   },
-  addTabIconWrap: {
-    alignItems: "center",
-    backgroundColor: colors.primary,
-    borderRadius: radius.round,
-    elevation: 3,
-    height: 54,
-    justifyContent: "center",
-    marginTop: -20,
-    shadowColor: "#3F382F",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    width: 54,
-  },
   tabLabel: {
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
@@ -3440,7 +3470,6 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: colors.primary,
-    fontFamily: fonts.bodySemibold,
   },
   pageHeader: {
     marginBottom: spacing.xl,

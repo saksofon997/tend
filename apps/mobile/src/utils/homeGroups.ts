@@ -1,3 +1,5 @@
+import type { LifeArea } from "@tend/domain";
+
 export function getAttentionSectionDefaults(
   needsAttentionCount: number,
   gettingStaleCount: number,
@@ -9,4 +11,11 @@ export function getAttentionSectionDefaults(
     gettingStale: !needsAttentionExpanded && gettingStaleCount > 0,
     lookingGood: !needsAttentionExpanded && gettingStaleCount === 0,
   } as const;
+}
+
+export function retainLifeAreaFilter(
+  selected: LifeArea | null,
+  items: Array<{ lifeArea: LifeArea | null }>,
+): LifeArea | null {
+  return items.some((item) => item.lifeArea === selected) ? selected : null;
 }

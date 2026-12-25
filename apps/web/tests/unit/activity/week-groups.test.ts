@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatActivityWeekLabel, groupActivityEntriesByWeek } from "@/lib/activity/week-groups";
+import { restoreEnv } from "../../env";
 
 function event(overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryResponse, "id">) {
   return {
@@ -11,6 +12,17 @@ function event(overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryRes
     createdAt: "2026-06-16T12:00:00.000Z",
     ...overrides,
   };
+}
+
+function withTimeZone<T>(timeZone: string, fn: () => T): T {
+  const previousTimeZone = process.env.TZ;
+  process.env.TZ = timeZone;
+
+  try {
+    return fn();
+  } finally {
+    restoreEnv("TZ", previousTimeZone);
+  }
 }
 
 describe("formatActivityWeekLabel", () => {
@@ -43,6 +55,26 @@ describe("formatActivityWeekLabel", () => {
     expect(formatActivityWeekLabel(new Date("2026-05-31T12:00:00.000Z"), now, "sr")).not.toMatch(
       /мај|нед/i,
     );
+  });
+
+  it("labels the previous calendar week across spring and autumn DST transitions", () => {
+    withTimeZone("Europe/Belgrade", () => {
+      const afterSpringDst = new Date(2026, 3, 6);
+      const springDstWeekStart = new Date(2026, 2, 29);
+
+      expect(formatActivityWeekLabel(springDstWeekStart, afterSpringDst, "en")).toBe("Last week");
+      expect(formatActivityWeekLabel(springDstWeekStart, afterSpringDst, "sr")).toBe(
+        "Prošle nedelje",
+      );
+
+      const afterAutumnDst = new Date(2026, 10, 2);
+      const autumnDstWeekStart = new Date(2026, 9, 25);
+
+      expect(formatActivityWeekLabel(autumnDstWeekStart, afterAutumnDst, "en")).toBe("Last week");
+      expect(formatActivityWeekLabel(autumnDstWeekStart, afterAutumnDst, "sr")).toBe(
+        "Prošle nedelje",
+      );
+    });
   });
 });
 

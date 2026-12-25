@@ -130,16 +130,6 @@ export function formatRhythm(days: number, locale: Locale = "en"): string {
   return `Every ${days} days`;
 }
 
-export function formatEventDate(date: Date | string, locale: Locale = "en"): string {
-  const value = typeof date === "string" ? new Date(date) : date;
-
-  return value.toLocaleDateString(DATE_LOCALES[locale], {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 export function formatDatePickerLabel(value: string, locale: Locale = "en"): string {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(DATE_LOCALES[locale], {

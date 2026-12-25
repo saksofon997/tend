@@ -1,63 +1,64 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
+import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
-  const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function createActivityLoader({
+  setError,
+  setEvents,
+  onLoaded,
+}: {
+  setError: (error: string | null) => void;
+  setEvents: Dispatch<SetStateAction<ActivityEntryResponse[]>>;
+  onLoaded?: (filters: ActivityListParams) => void;
+}) {
+  let latestRequest = 0;
+  let reload = async () => {};
 
-  const loadActivity = useCallback(async () => {
-    setLoading(true);
+  async function fetchLatest(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+    latestRequest += 1;
+    const request = latestRequest;
     setError(null);
     try {
       const body = await api.listActivity(filters);
-      setEvents(body.events);
+      if (request === latestRequest) {
+        setEvents(body.events);
+        onLoaded?.(filters);
+      }
     } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.activity.load")));
-    } finally {
-      setLoading(false);
-    }
-  }, [api, filters]);
-
-  useEffect(() => {
-    if (!enabled) {
-      setLoading(false);
-      setError(null);
-      setEvents((current) => (current.length > 0 ? [] : current));
-      return;
-    }
-
-    let mounted = true;
-
-    async function loadInitialActivity() {
-      await loadActivity();
-      if (!mounted) {
-        return;
+      if (request === latestRequest) {
+        setError(getErrorMessage(loadError, t("errors.activity.load")));
       }
     }
+  }
 
-    loadInitialActivity();
-    return () => {
-      mounted = false;
-    };
-  }, [enabled, loadActivity]);
-
-  const deleteActivity = useCallback(
-    async (eventId: string) => {
+  return {
+    cancel() {
+      latestRequest += 1;
+      reload = async () => {};
+    },
+    load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+      reload = () => fetchLatest(api, filters);
+      return reload();
+    },
+    async deleteEvent(api: Pick<TendApi, "deleteActivity">, eventId: string) {
       await api.deleteActivity(eventId);
       setEvents((current) => current.filter((event) => event.id !== eventId));
+      await reload();
     },
-    [api],
-  );
-
-  const updateActivity = useCallback(
-    async (eventId: string, tendedAt: string) => {
-      const body = await api.updateActivity(eventId, tendedAt);
+    async updateEvent(api: Pick<TendApi, "updateActivity">, eventId: string, tendedOn: string) {
+      const body = await api.updateActivity(eventId, tendedOn);
       const updatedEvent: ActivityEntryResponse = {
         id: body.event.id,
         itemId: body.event.itemId,
@@ -67,12 +68,54 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
         createdAt: body.event.createdAt,
       };
       setEvents((current) => replaceActivityEvent(current, updatedEvent));
+      await reload();
     },
-    [api],
+  };
+}
+
+export function useActivityEvents(
+  api: TendApi,
+  filters: ActivityListParams,
+  enabled: boolean,
+  timeZone: string,
+) {
+  const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
+  const [loadedFilters, setLoadedFilters] = useState<ActivityListParams | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [loader] = useState(() =>
+    createActivityLoader({ setError, setEvents, onLoaded: setLoadedFilters }),
+  );
+
+  const loadActivity = useCallback(() => loader.load(api, filters), [loader, api, filters]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setLoadedFilters(null);
+      setError(null);
+      setEvents((current) => (current.length > 0 ? [] : current));
+      return;
+    }
+
+    loadActivity();
+    return loader.cancel;
+  }, [enabled, loader, loadActivity]);
+
+  const deleteActivity = useCallback(
+    (eventId: string) => loader.deleteEvent(api, eventId),
+    [loader, api],
+  );
+
+  const updateActivity = useCallback(
+    (eventId: string, tendedOn: string) => loader.updateEvent(api, eventId, tendedOn),
+    [loader, api],
   );
 
   const visibleEvents = enabled ? events : [];
-  const groups = useMemo(() => groupEventsByWeek(visibleEvents), [visibleEvents]);
+  const groups = useMemo(
+    () => groupEventsByWeek(visibleEvents, timeZone),
+    [visibleEvents, timeZone],
+  );
 
   return {
     deleteActivity,
@@ -80,7 +123,7 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     events: visibleEvents,
     groups,
     loadActivity,
-    loading,
+    loaded: loadedFilters === filters,
     updateActivity,
   };
 }
@@ -94,14 +137,17 @@ export function replaceActivityEvent(
     .sort((a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime());
 }
 
-function groupEventsByWeek(events: ActivityEntryResponse[]) {
+export function groupEventsByWeek(
+  events: ActivityEntryResponse[],
+  timeZone: string,
+  now = new Date(),
+) {
+  const today = calendarDateString(now, timeZone);
   const groups = new Map<string, ActivityEntryResponse[]>();
 
   for (const event of events) {
-    const date = new Date(event.tendedAt);
-    const start = new Date(date);
-    start.setDate(date.getDate() - date.getDay());
-    const label = weekLabel(start);
+    const start = calendarWeekStart(calendarDateString(new Date(event.tendedAt), timeZone));
+    const label = weekLabel(start, today);
     groups.set(label, [...(groups.get(label) ?? []), event]);
   }
 
@@ -111,21 +157,16 @@ function groupEventsByWeek(events: ActivityEntryResponse[]) {
   }));
 }
 
-function weekLabel(start: Date) {
-  const today = new Date();
-  const currentWeekStart = new Date(today);
-  currentWeekStart.setDate(today.getDate() - today.getDay());
+function weekLabel(start: string, today: string) {
+  const currentWeekStart = calendarWeekStart(today);
 
-  if (start.toDateString() === currentWeekStart.toDateString()) {
+  if (start === currentWeekStart) {
     return t("activity.group.thisWeek");
   }
 
-  const previousWeekStart = new Date(currentWeekStart);
-  previousWeekStart.setDate(currentWeekStart.getDate() - 7);
-
-  if (start.toDateString() === previousWeekStart.toDateString()) {
+  if (start === shiftCalendarDate(currentWeekStart, -7)) {
     return t("activity.group.lastWeek");
   }
 
-  return t("activity.group.weekOf", { date: formatDateInSentence(start.toISOString()) });
+  return t("activity.group.weekOf", { date: formatDateInSentence(start) });
 }

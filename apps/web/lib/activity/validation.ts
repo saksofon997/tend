@@ -1,3 +1,4 @@
+import { calendarDaySchema } from "@/lib/items/tended-day";
 import { isCalendarDate, zonedCalendarDayEnd, zonedCalendarDayStart } from "@tend/domain";
 import { z } from "zod";
 
@@ -6,9 +7,10 @@ const optionalIsoDateSchema = z
   .datetime({ message: "Use an ISO 8601 date-time string" })
   .transform((value) => new Date(value));
 
-export const updateEventSchema = z.object({
-  tendedAt: optionalIsoDateSchema,
-});
+export const updateEventSchema = z.union([
+  z.object({ tendedOn: calendarDaySchema }),
+  z.object({ tendedAt: optionalIsoDateSchema }),
+]);
 
 const emptyToUndefined = (value: unknown) => {
   if (typeof value !== "string") {

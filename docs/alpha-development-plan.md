@@ -597,7 +597,7 @@ Phases map to [`alpha-roadmap.md`](./alpha-roadmap.md) Phases 1–4. Each iterat
 
 **Exit criteria**
 
-- [ ] `formatEventDate` respects locale (month names differ for `sr`)
+- [ ] `formatDatePickerLabel` respects locale (month names differ for `sr`)
 - [ ] Relative tended copy works for both locales
 - [ ] Existing tests updated; new locale cases pass
 

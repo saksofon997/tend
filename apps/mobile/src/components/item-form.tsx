@@ -161,7 +161,6 @@ export function ItemForm({
             <LifeAreaPicker
               selected={values.lifeArea}
               onChange={(lifeArea) => updateField("lifeArea", lifeArea)}
-              includeNone
             />
           </FormField>
 

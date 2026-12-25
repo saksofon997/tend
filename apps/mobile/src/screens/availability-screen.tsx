@@ -16,8 +16,9 @@ import {
 } from "@utils/availabilityDays";
 import { endTimeForStart } from "@utils/timeOptions";
 import { ChevronDown, Plus, Trash2 } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  BackHandler,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,14 +30,24 @@ import {
 const STACKED_FONT_SCALE = 1.15;
 const WEEKDAY_INDEXES = WEEKDAYS.map((_, dayOfWeek) => dayOfWeek);
 
-export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
+export function AvailabilityScreen({
+  api,
+  onBack,
+  onSavingChange,
+}: {
+  api: TendApi;
+  onBack?: () => void;
+  onSavingChange?: (saving: boolean) => void;
+}) {
   const {
     addWindow,
     byDay,
-    error,
     hasChanges,
-    loading,
+    isEmpty,
+    loadState,
     removeWindow,
+    retryLoad,
+    saveError,
     saveWindows,
     saving,
     success,
@@ -45,7 +56,7 @@ export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () 
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const invalidDays = daysWithInvalidIntervals([...byDay.values()].flat());
   const saveBar = saveBarState({
-    error,
+    error: saveError,
     hasChanges,
     hasInvalidIntervals: invalidDays.length > 0,
     saving,
@@ -53,40 +64,70 @@ export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () 
   });
   const orderedDays = weekOrder(WEEKDAY_INDEXES, getLocale());
 
+  useEffect(() => {
+    if (!saving) {
+      return;
+    }
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => true);
+    onSavingChange?.(true);
+    return () => {
+      subscription.remove();
+      onSavingChange?.(false);
+    };
+  }, [onSavingChange, saving]);
+
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          {onBack ? <BackLink label={t("onboarding.back")} onPress={onBack} /> : null}
+          {onBack ? (
+            <BackLink label={t("onboarding.back")} disabled={saving} onPress={onBack} />
+          ) : null}
           <Text style={styles.title}>{t("availability.title")}</Text>
           <Text style={styles.subtitle}>{t("availability.subtitle")}</Text>
         </View>
 
-        {loading ? (
+        {loadState === "loading" ? (
           <AvailabilitySkeleton label={t("common.loadingAvailability")} />
-        ) : (
-          orderedDays.map((dayOfWeek) => (
-            <DayCard
-              key={dayOfWeek}
-              label={t(WEEKDAYS[dayOfWeek])}
-              windows={byDay.get(dayOfWeek) ?? []}
-              expanded={expandedDay === dayOfWeek}
-              onToggle={() =>
-                setExpandedDay((current) => (current === dayOfWeek ? null : dayOfWeek))
-              }
-              onAdd={() => addWindow(dayOfWeek)}
-              onRemove={removeWindow}
-              onUpdate={updateWindow}
-            />
-          ))
-        )}
+        ) : null}
+
+        {loadState === "failed" ? (
+          <View accessibilityLiveRegion="polite" style={styles.loadFailed}>
+            <Text style={styles.dayName}>{t("errors.availability.load")}</Text>
+            <Text style={styles.daySummary}>{t("availability.loadFailed.body")}</Text>
+            <PrimaryButton label={t("availability.loadFailed.retry")} onPress={retryLoad} />
+          </View>
+        ) : null}
+
+        {loadState === "ready" && isEmpty ? (
+          <Text style={styles.emptyText}>{t("availability.empty.title")}</Text>
+        ) : null}
+
+        {loadState === "ready"
+          ? orderedDays.map((dayOfWeek) => (
+              <DayCard
+                key={dayOfWeek}
+                label={t(WEEKDAYS[dayOfWeek])}
+                windows={byDay.get(dayOfWeek) ?? []}
+                expanded={expandedDay === dayOfWeek}
+                disabled={saving}
+                onToggle={() =>
+                  setExpandedDay((current) => (current === dayOfWeek ? null : dayOfWeek))
+                }
+                onAdd={() => addWindow(dayOfWeek)}
+                onRemove={removeWindow}
+                onUpdate={updateWindow}
+              />
+            ))
+          : null}
       </ScrollView>
 
-      {!loading && saveBar.visible ? (
+      {loadState === "ready" && saveBar.visible ? (
         <View style={styles.saveBar}>
           {saveBar.message ? (
             <Text
               accessibilityLiveRegion="polite"
+              accessibilityRole={saveBar.message === "saved" ? undefined : "alert"}
               style={[
                 styles.saveMessage,
                 saveBar.message === "saved" ? styles.savedMessage : styles.errorText,
@@ -100,7 +141,7 @@ export function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () 
                       .join(", "),
                   })
                 : saveBar.message === "error"
-                  ? error
+                  ? saveError
                   : t("availability.saved")}
             </Text>
           ) : null}
@@ -121,6 +162,7 @@ function DayCard({
   label,
   windows,
   expanded,
+  disabled,
   onToggle,
   onAdd,
   onRemove,
@@ -129,6 +171,7 @@ function DayCard({
   label: string;
   windows: EditableWindow[];
   expanded: boolean;
+  disabled: boolean;
   onToggle: () => void;
   onAdd: () => void;
   onRemove: (key: string) => void;
@@ -162,11 +205,18 @@ function DayCard({
               key={window.key}
               day={label}
               window={window}
+              disabled={disabled}
               onRemove={() => onRemove(window.key)}
               onUpdate={(patch) => onUpdate(window.key, patch)}
             />
           ))}
-          <TouchableOpacity accessibilityRole="button" style={styles.addButton} onPress={onAdd}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`${t("availability.addWindow")}, ${label}`}
+            disabled={disabled}
+            style={[styles.addButton, disabled ? styles.disabled : null]}
+            onPress={onAdd}
+          >
             <Plus size={16} color={colors.primary} />
             <Text style={styles.addButtonText}>{t("availability.addWindow")}</Text>
           </TouchableOpacity>
@@ -179,11 +229,13 @@ function DayCard({
 function IntervalEditor({
   day,
   window,
+  disabled,
   onRemove,
   onUpdate,
 }: {
   day: string;
   window: EditableWindow;
+  disabled: boolean;
   onRemove: () => void;
   onUpdate: (patch: Partial<EditableWindow>) => void;
 }) {
@@ -194,6 +246,7 @@ function IntervalEditor({
       value={window.startTime}
       day={day}
       endpoint={t("availability.startTime")}
+      disabled={disabled}
       onChange={(startTime) =>
         onUpdate({ startTime, endTime: endTimeForStart(startTime, window.endTime) })
       }
@@ -205,6 +258,7 @@ function IntervalEditor({
       afterTime={window.startTime}
       day={day}
       endpoint={t("availability.endTime")}
+      disabled={disabled}
       onChange={(endTime) => onUpdate({ endTime })}
     />
   );
@@ -212,7 +266,8 @@ function IntervalEditor({
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={t("availability.removeWindow")}
-      style={styles.removeButton}
+      disabled={disabled}
+      style={[styles.removeButton, disabled ? styles.disabled : null]}
       onPress={onRemove}
     >
       <Trash2 size={18} color={colors.textMuted} />
@@ -351,6 +406,19 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.error,
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+  loadFailed: {
+    gap: spacing.md,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: spacing.lg,
   },
   addButton: {
     alignItems: "center",

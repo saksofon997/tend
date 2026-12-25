@@ -105,6 +105,8 @@ Run through this checklist on a clean local setup before sharing the pre-alpha w
 | 10.2 | Add windows for Mon/Wed and save | Success message; windows persist on reload |
 | 10.3 | Leave some days empty and save | App continues to work |
 | 10.4 | Use app without ever setting availability | Core tending flows still work |
+| 10.5 | Mobile: with saved hours, go offline and open Availability | Retry message, no day editors or save button; back online, **Try again** shows the original hours |
+| 10.6 | Mobile: save a change on a slow connection | Editing, Back and the bottom tabs stay disabled until the save finishes; a failed save keeps the edits |
 
 ---
 

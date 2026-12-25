@@ -76,6 +76,10 @@ export const sr = {
   "availability.day.thursday": "Četvrtak",
   "availability.day.tuesday": "Utorak",
   "availability.day.wednesday": "Sreda",
+  "availability.empty.title": "Dostupnost još nije podešena",
+  "availability.loadFailed.body":
+    "Tvoji sačuvani termini nisu promenjeni. Pokušaj ponovo da ih vidiš i izmeniš.",
+  "availability.loadFailed.retry": "Pokušaj ponovo",
   "availability.fixBeforeSaving": "Proverite termine: {{days}}.",
   "availability.invalidInterval": "Krajnje vreme mora biti posle početnog.",
   "availability.noWindows": "Nema podešenih termina",
@@ -83,6 +87,8 @@ export const sr = {
   "availability.removeWindow": "Ukloni termin",
   "availability.startTime": "Početno vreme",
   "availability.save": "Sačuvaj dostupnost",
+  "availability.saveFailed.unreachable":
+    "Nismo uspeli da potvrdimo čuvanje. Tvoje izmene su i dalje ovde. Pokušaj ponovo.",
   "availability.saved": "Dostupnost je sačuvana.",
   "availability.saving": "Čuvanje…",
   "availability.subtitle":

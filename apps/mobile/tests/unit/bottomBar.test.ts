@@ -55,7 +55,7 @@ describe("bottom navigation bar", () => {
   it("exposes destinations to screen readers as selectable tabs", () => {
     expect(bar).toContain('accessibilityRole="tablist"');
     expect(bar).toContain('accessibilityRole="tab"');
-    expect(bar).toContain("accessibilityState={{ selected: active }}");
+    expect(bar).toContain("accessibilityState={{ disabled, selected: active }}");
     expect(bar).not.toContain('accessibilityRole="button"');
   });
 });

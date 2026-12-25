@@ -34,10 +34,12 @@ import {
   ActivityRowSummary,
   activityEventSummary,
 } from "@components/activity-row";
+import { AlertBox } from "@components/alert-box";
 import { AttentionSection } from "@components/attention-section";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
+import { IconButton } from "@components/icon-button";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
@@ -608,7 +610,7 @@ function AuthSplashScreen({
   );
 }
 
-function AuthedApp({
+export function AuthedApp({
   api,
   locale,
   onLocaleChange,
@@ -634,6 +636,7 @@ function AuthedApp({
   const homeMemory = useRef(createHomeMemory()).current;
   const [historyRevision, setHistoryRevision] = useState(0);
   const checkInMemory = useRef(createCheckInMemory()).current;
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
   useHardwareBack(
     useCallback(() => {
@@ -685,6 +688,7 @@ function AuthedApp({
       <SettingsScreen
         api={api}
         locale={locale}
+        onAvailabilitySavingChange={setSavingAvailability}
         onLocaleChange={onLocaleChange}
         user={user}
         onSignedOut={onSignedOut}
@@ -699,7 +703,12 @@ function AuthedApp({
         <TabScreen key={activeTab} from={previousTab} tab={activeTab} reducedMotion={reducedMotion}>
           {renderScreen(activeTab)}
         </TabScreen>
-        <BottomBar activeTab={activeTab} onChange={setActiveTab} reducedMotion={reducedMotion} />
+        <BottomBar
+          activeTab={activeTab}
+          disabled={savingAvailability}
+          onChange={setActiveTab}
+          reducedMotion={reducedMotion}
+        />
       </SafeAreaView>
     </AccountTimeZoneProvider>
   );
@@ -748,12 +757,14 @@ function TabIconSlot({
 
 function BottomBar({
   activeTab,
+  disabled,
   onChange,
   reducedMotion,
 }: {
   activeTab: AppScreenKey;
   onChange: (tab: TabKey) => void;
   reducedMotion: boolean;
+  disabled: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const items = tabItems();
@@ -909,12 +920,14 @@ function BottomBar({
                 key={key}
                 accessibilityRole="tab"
                 accessibilityLabel={label}
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ disabled, selected: active }}
                 android_ripple={{ color: "rgba(89, 109, 85, 0.14)", borderless: false }}
+                disabled={disabled}
                 style={({ pressed }) => [
                   isAdd ? styles.addTabButton : styles.tabButton,
                   !isAdd && slotWidth ? { flexGrow: 0, width: slotWidth } : null,
                   pressed ? styles.tabPressed : null,
+                  disabled ? styles.buttonDisabled : null,
                 ]}
                 onPress={() => onChange(key)}
                 onLayout={(event) => {
@@ -2718,12 +2731,14 @@ function EditItemScreen({
 function SettingsScreen({
   api,
   locale,
+  onAvailabilitySavingChange,
   onLocaleChange,
   user,
   onSignedOut,
 }: {
   api: TendApi;
   locale: Locale;
+  onAvailabilitySavingChange: (saving: boolean) => void;
   onLocaleChange: (locale: Locale) => void;
   user: UserResponse;
   onSignedOut: () => void;
@@ -2825,7 +2840,13 @@ function SettingsScreen({
   }
 
   if (showAvailability) {
-    return <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />;
+    return (
+      <AvailabilityScreen
+        api={api}
+        onBack={() => setShowAvailability(false)}
+        onSavingChange={onAvailabilitySavingChange}
+      />
+    );
   }
 
   return (
@@ -3058,41 +3079,6 @@ function Field({
       </Text>
       {helper ? <Text style={styles.fieldHelper}>{helper}</Text> : null}
       {children}
-    </View>
-  );
-}
-
-function IconButton({
-  label,
-  onPress,
-  disabled = false,
-  children,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <TouchableOpacity
-      accessibilityLabel={label}
-      disabled={disabled}
-      style={[styles.iconButton, disabled ? styles.buttonDisabled : null]}
-      onPress={onPress}
-    >
-      {children}
-    </TouchableOpacity>
-  );
-}
-
-function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }) {
-  return (
-    <View style={[styles.alertBox, tone === "error" ? styles.alertError : styles.alertInfo]}>
-      <Text
-        style={[styles.alertText, tone === "error" ? styles.alertErrorText : styles.alertInfoText]}
-      >
-        {message}
-      </Text>
     </View>
   );
 }
@@ -3541,39 +3527,6 @@ const styles = StyleSheet.create({
     color: colors.error,
     fontFamily: fonts.bodySemibold,
     fontSize: 14,
-  },
-  iconButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    height: 42,
-    justifyContent: "center",
-    width: 42,
-  },
-  alertBox: {
-    borderRadius: radius.md,
-    marginBottom: spacing.lg,
-    marginTop: spacing.md,
-    padding: spacing.md,
-  },
-  alertError: {
-    backgroundColor: colors.errorBg,
-  },
-  alertInfo: {
-    backgroundColor: colors.primaryMuted,
-  },
-  alertText: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  alertErrorText: {
-    color: colors.error,
-  },
-  alertInfoText: {
-    color: colors.primary,
   },
   emptyState: {
     alignItems: "flex-start",

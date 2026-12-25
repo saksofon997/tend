@@ -23,6 +23,7 @@ interface TimeSelectProps {
   afterTime?: string;
   day: string;
   endpoint: string;
+  disabled?: boolean;
 }
 
 type TriggerLayout = {
@@ -32,7 +33,14 @@ type TriggerLayout = {
   height: number;
 };
 
-export function TimeSelect({ value, onChange, afterTime, day, endpoint }: TimeSelectProps) {
+export function TimeSelect({
+  value,
+  onChange,
+  afterTime,
+  day,
+  endpoint,
+  disabled = false,
+}: TimeSelectProps) {
   const scrollRef = useRef<ScrollView>(null);
   const viewportHeight = useRef(0);
   const selectedRow = useRef<{ y: number; height: number } | null>(null);
@@ -103,7 +111,9 @@ export function TimeSelect({ value, onChange, afterTime, day, endpoint }: TimeSe
         <Pressable
           ref={buttonRef}
           {...pickerTriggerAccessibility(`${day}, ${endpoint}`, displayValue, open)}
-          style={styles.button}
+          accessibilityState={{ disabled, expanded: open }}
+          disabled={disabled}
+          style={[styles.button, disabled ? styles.buttonDisabled : null]}
           onPress={toggleMenu}
         >
           <Text style={styles.buttonText}>{displayValue}</Text>
@@ -196,6 +206,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     minHeight: 48,
     paddingHorizontal: spacing.md,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
   },
   buttonText: {
     color: colors.text,

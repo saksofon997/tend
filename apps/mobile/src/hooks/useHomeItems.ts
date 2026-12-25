@@ -5,12 +5,11 @@ import { type LifeArea, compareForHome } from "@tend/domain";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-export function useHomeItems(api: TendApi) {
+export function useHomeItems(api: TendApi, lifeAreaFilter: LifeArea | null) {
   const [items, setItems] = useState<ItemResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
 
   const loadItems = useCallback(
     async (showRefreshing = false) => {
@@ -71,12 +70,10 @@ export function useHomeItems(api: TendApi) {
     error,
     groups,
     items,
-    lifeAreaFilter,
     loadItems,
     loading,
     markTended,
     refreshing,
-    setLifeAreaFilter,
   };
 }
 

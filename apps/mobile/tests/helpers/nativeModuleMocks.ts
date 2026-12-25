@@ -25,7 +25,9 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
+  ActivityIndicator: "ActivityIndicator",
   Animated: {
+    multiply: () => 0,
     Value: class {
       constructor(readonly value: number) {}
     },
@@ -35,9 +37,12 @@ mock.module("react-native", () => ({
     timing: () => ({}),
   },
   Platform: platformState,
+  Pressable: "Pressable",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
+  TextInput: "TextInput",
   View: "View",
 }));
 

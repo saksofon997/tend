@@ -35,10 +35,10 @@ import {
   ActivityRowSummary,
   activityEventSummary,
 } from "@components/activity-row";
+import { AttentionSection } from "@components/attention-section";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
-import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
 import { LifeAreaFilter } from "@components/life-area-filter";
@@ -1777,6 +1777,7 @@ function HomeScreen({
 }) {
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint(memory.swipeHintVisible);
+  const reduceMotion = useReducedMotion();
   const [tendOnce] = useState(() => createSingleFlight<boolean>());
   const [pendingTends, setPendingTends] = useState<ReadonlySet<string>>(new Set());
   const [{ detailItem, editingItem }, dispatchItemModal] = useReducer(
@@ -1894,30 +1895,33 @@ function HomeScreen({
             ) : null}
             <AttentionSection
               title={t("sections.needsAttention")}
-              count={groups.needsAttention.length}
               open={sections.isOpen("needsAttention")}
               onToggle={() => sections.toggle("needsAttention")}
               items={groups.needsAttention}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={openItem}
               onTend={handleMarkTended}
               pendingTends={pendingTends}
             />
             <AttentionSection
               title={t("sections.gettingStale")}
-              count={groups.gettingStale.length}
               open={sections.isOpen("gettingStale")}
               onToggle={() => sections.toggle("gettingStale")}
               items={groups.gettingStale}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={openItem}
               onTend={handleMarkTended}
               pendingTends={pendingTends}
             />
             <AttentionSection
               title={t("sections.lookingGood")}
-              count={groups.lookingGood.length}
               open={sections.isOpen("lookingGood")}
               onToggle={() => sections.toggle("lookingGood")}
               items={groups.lookingGood}
+              filterKey={lifeAreaFilter}
+              reduceMotion={reduceMotion}
               onOpen={openItem}
               onTend={handleMarkTended}
               pendingTends={pendingTends}
@@ -2933,60 +2937,6 @@ function SettingsScreen({
   );
 }
 
-function AttentionSection({
-  title,
-  count,
-  open,
-  onToggle,
-  items,
-  onOpen,
-  onTend,
-  pendingTends,
-}: {
-  title: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  items: ItemResponse[];
-  onOpen: (item: ItemResponse) => void;
-  onTend: (id: string) => Promise<boolean>;
-  pendingTends: ReadonlySet<string>;
-}) {
-  if (count === 0) {
-    return null;
-  }
-
-  return (
-    <View style={styles.section}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        style={styles.sectionHeaderButton}
-        onPress={onToggle}
-      >
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionCount}>{count}</Text>
-        <View style={[styles.sectionChevronWrap, open ? styles.sectionChevronOpen : null]}>
-          <ChevronDown size={16} color={colors.textMuted} />
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.listStack}>
-          {items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              pending={pendingTends.has(item.id)}
-              onOpen={() => onOpen(item)}
-              onTend={() => onTend(item.id)}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function SegmentedControl({
   value,
   options,
@@ -3401,13 +3351,6 @@ const styles = StyleSheet.create({
   section: {
     marginTop: spacing.lg,
   },
-  sectionHeaderButton: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-    minHeight: 44,
-  },
   sectionHeader: {
     alignItems: "center",
     flexDirection: "row",
@@ -3430,9 +3373,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
-  },
-  sectionChevronWrap: {
-    marginLeft: "auto",
   },
   sectionChevronOpen: {
     transform: [{ rotate: "180deg" }],

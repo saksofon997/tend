@@ -1,5 +1,5 @@
 {
-  "id": "18037e57-7e6d-4c61-adb9-0883f53fa3e3",
+  "id": "00a3e725-dce5-4b4c-8163-e2b1d3c2cca5",
   "prevId": "c887d55f-29a1-49cb-993b-bfe428c341a9",
   "version": "7",
   "dialect": "postgresql",
@@ -157,12 +157,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "last_notified_item_id": {
           "name": "last_notified_item_id",
@@ -404,7 +398,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "tend_events_item_id_tended_at_index": {
+          "name": "tend_events_item_id_tended_at_index",
+          "columns": [
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tended_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "tend_events_item_id_tend_items_id_fk": {
           "name": "tend_events_item_id_tend_items_id_fk",

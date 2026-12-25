@@ -15,6 +15,7 @@ interface MarkTendedButtonProps {
   size?: "sm" | "default" | "lg";
   variant?: "default" | "secondary";
   className?: string;
+  disabled?: boolean;
 }
 
 export const MARK_TENDED_CONFIRMATION_MS = 900;
@@ -78,6 +79,7 @@ export function MarkTendedButton({
   size = "default",
   variant = "default",
   className,
+  disabled = false,
 }: MarkTendedButtonProps) {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
@@ -137,7 +139,7 @@ export function MarkTendedButton({
         className,
       )}
       onClick={handleClick}
-      disabled={loading}
+      disabled={loading || disabled}
       aria-label={accessibleLabel}
       aria-live="polite"
     >

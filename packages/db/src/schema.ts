@@ -1,8 +1,10 @@
 import {
   date,
+  index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   time,
@@ -87,14 +89,23 @@ export const tendItems = pgTable("tend_items", {
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
 
-export const tendEvents = pgTable("tend_events", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  itemId: uuid("item_id")
-    .notNull()
-    .references(() => tendItems.id, { onDelete: "cascade" }),
-  tendedAt: timestamp("tended_at", { withTimezone: true, mode: "date" }).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+export const tendEvents = pgTable(
+  "tend_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => tendItems.id, { onDelete: "cascade" }),
+    tendedAt: timestamp("tended_at", { withTimezone: true, mode: "date" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    itemTendedAtIndex: index("tend_events_item_id_tended_at_index").on(
+      table.itemId,
+      table.tendedAt,
+    ),
+  }),
+);
 
 export const availabilityWindows = pgTable("availability_windows", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -123,6 +134,23 @@ export const reflections = pgTable(
       table.userId,
       table.entryDate,
     ),
+  }),
+);
+
+/** Short-lived save order per client, so a delayed write cannot replace or restore a leaf. */
+export const reflectionSaveOrders = pgTable(
+  "reflection_save_orders",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    writerId: text("writer_id").notNull(),
+    revision: integer("revision").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.entryDate, table.writerId] }),
   }),
 );
 

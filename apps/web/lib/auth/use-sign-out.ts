@@ -3,16 +3,32 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function useSignOut() {
-  const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
+type SignOutStatus = "idle" | "pending" | "failed";
 
-  async function signOut() {
-    setSigningOut(true);
-    await fetch("/api/v1/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
+export async function requestSignOut(
+  setStatus: (status: SignOutStatus) => void,
+  onSuccess: () => void,
+) {
+  setStatus("pending");
+  const response = await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => null);
+  if (!response?.ok) {
+    setStatus("failed");
+    return;
   }
 
-  return { signOut, signingOut };
+  onSuccess();
+}
+
+export function useSignOut() {
+  const router = useRouter();
+  const [status, setStatus] = useState<SignOutStatus>("idle");
+
+  function signOut() {
+    return requestSignOut(setStatus, () => {
+      router.push("/login");
+      router.refresh();
+    });
+  }
+
+  return { signOut, signingOut: status === "pending", signOutFailed: status === "failed" };
 }

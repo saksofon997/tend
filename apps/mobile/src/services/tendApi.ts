@@ -12,7 +12,12 @@ import type {
   UserSettingsResponse,
 } from "@/types";
 import { ApiError } from "@api/apiError";
-import type { AvailabilityWindow, CheckInPeriod, CheckInSummary } from "@tend/domain";
+import {
+  type AvailabilityWindow,
+  type CheckInPeriod,
+  type CheckInSummary,
+  createReflectionWriter,
+} from "@tend/domain";
 import { type ActivityListParams, buildActivityListQuery } from "@utils/activitySearch";
 import { resolveStoredApiBaseUrl } from "@utils/apiBaseUrl";
 import { isDevMode } from "@utils/devMode";
@@ -72,6 +77,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 export class TendApi {
   baseUrl: string;
+  reflectionWriter = this.createReflectionWriter();
   private sessionCookie: string | null;
 
   private constructor(baseUrl: string, sessionCookie: string | null) {
@@ -103,7 +109,7 @@ export class TendApi {
   }
 
   async clearSession() {
-    this.sessionCookie = null;
+    this.changeSession(null);
     await storage.remove(SESSION_COOKIE_STORAGE_KEY);
   }
 
@@ -146,7 +152,7 @@ export class TendApi {
   async completeOnboarding() {
     return this.request<OnboardingStatusResponse>("/api/v1/onboarding", {
       method: "PUT",
-      body: { completed: true, timezone: deviceTimeZone() },
+      body: { completed: true },
     });
   }
 
@@ -180,13 +186,20 @@ export class TendApi {
     });
   }
 
-  async tendItem(itemId: string, tendedAt?: string) {
+  async tendItem(itemId: string, tendedOn?: string) {
     return this.request<{ item: ItemResponse; event: TendEventResponse }>(
       `/api/v1/items/${itemId}/tend`,
       {
         method: "POST",
-        body: tendedAt ? { tendedAt } : {},
+        body: tendedOn ? { tendedOn } : {},
       },
+    );
+  }
+
+  async removeItemDay(itemId: string, date: string) {
+    return this.request<{ item: ItemResponse; deletedEvents: number }>(
+      `/api/v1/items/${itemId}/days/${date}`,
+      { method: "DELETE" },
     );
   }
 
@@ -202,25 +215,18 @@ export class TendApi {
     );
   }
 
-  async saveReflection(entryDate: string, body: string) {
-    return this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
-      method: "PUT",
-      body: { body },
-    });
-  }
-
   async listActivity(limitOrOptions?: number | ActivityListParams) {
     return this.request<{ events: ActivityEntryResponse[] }>(
       `/api/v1/activity${buildActivityListQuery(limitOrOptions)}`,
     );
   }
 
-  async updateActivity(eventId: string, tendedAt: string) {
+  async updateActivity(eventId: string, tendedOn: string) {
     return this.request<{ item: ItemResponse; event: TendEventResponse }>(
       `/api/v1/activity/${eventId}`,
       {
         method: "PATCH",
-        body: { tendedAt },
+        body: { tendedOn },
       },
     );
   }
@@ -276,6 +282,23 @@ export class TendApi {
     });
   }
 
+  private createReflectionWriter() {
+    return createReflectionWriter((entryDate, body, order) =>
+      this.request<{ entry: ReflectionResponse | null }>(`/api/v1/reflections/${entryDate}`, {
+        method: "PUT",
+        body: { body, order },
+      }),
+    );
+  }
+
+  private changeSession(sessionCookie: string | null) {
+    if (sessionCookie !== this.sessionCookie) {
+      this.reflectionWriter.close();
+      this.reflectionWriter = this.createReflectionWriter();
+    }
+    this.sessionCookie = sessionCookie;
+  }
+
   private async request<T>(
     path: string,
     options: { method?: string; body?: JsonRecord } = {},
@@ -325,7 +348,7 @@ export class TendApi {
     }
 
     const sessionCookie = rawCookie.split(";")[0];
-    this.sessionCookie = sessionCookie;
+    this.changeSession(sessionCookie);
     await storage.setString(SESSION_COOKIE_STORAGE_KEY, sessionCookie);
   }
 }

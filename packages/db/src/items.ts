@@ -260,8 +260,8 @@ export interface TendItemTally {
   count: number;
 }
 
-export interface TendDayTally {
-  date: string;
+export interface TendTimeTally {
+  tendedAt: Date;
   count: number;
 }
 
@@ -280,31 +280,23 @@ export async function tallyTendsByItemForUser(
     .orderBy(desc(max(tendEvents.tendedAt)));
 }
 
-/** Tend counts per calendar day in `timeZone` over the whole period. */
-export async function tallyTendsByDayForUser(
+/**
+ * Tend counts per quarter hour over the whole period. Time zone offsets are multiples of 15 minutes,
+ * so callers can place each tally on a local day without Postgres having to know the zone's name.
+ */
+export async function tallyTendsByQuarterHourForUser(
   database: Database,
   userId: string,
-  timeZone: string,
   from?: Date,
-): Promise<TendDayTally[]> {
-  const localTime = sql`${tendEvents.tendedAt} at time zone ${postgresTimeZone(timeZone)}`;
+): Promise<TendTimeTally[]> {
+  const quarterHour = sql<Date>`date_bin('15 minutes', ${tendEvents.tendedAt}, 'epoch'::timestamptz)`;
 
-  // Grouped by position: repeating the expression would bind the zone as a second, unequal parameter.
   return database
-    .select({ date: sql<string>`to_char(${localTime}, 'YYYY-MM-DD')`, count: count() })
+    .select({ tendedAt: quarterHour.mapWith(tendEvents.tendedAt), count: count() })
     .from(tendEvents)
     .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
     .where(and(userItemsFilter(userId), ...activityEventFilterConditions({ from })))
-    .groupBy(sql`1`);
-}
-
-// Postgres reads a bare "+05:30" as POSIX, meaning west of UTC; Intl means east.
-function postgresTimeZone(timeZone: string): string {
-  if (!/^[+-]\d/.test(timeZone)) {
-    return timeZone;
-  }
-
-  return `${timeZone.startsWith("+") ? "-" : "+"}${timeZone.slice(1)}`;
+    .groupBy(quarterHour);
 }
 
 export const ITEM_EVENT_LIST_LIMIT = 20;

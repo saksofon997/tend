@@ -176,20 +176,22 @@ describe("check-in integration", () => {
       await database.insert(tendEvents).values(fixture);
 
       const names = new Map(inserted.map((item) => [item.id, item.name]));
-      const expected = buildCheckInSummary(
-        inserted,
-        fixture.map((event, index) => ({
-          id: String(index),
-          itemId: event.itemId,
-          itemName: names.get(event.itemId) ?? "",
-          tendedAt: event.tendedAt,
-        })),
-        "Europe/Belgrade",
-      );
-      const { attentionCounts: _, ...expectedHistory } = expected;
+      const expectedHistory = (zone: string) => {
+        const { attentionCounts: _, ...history } = buildCheckInSummary(
+          inserted,
+          fixture.map((event, index) => ({
+            id: String(index),
+            itemId: event.itemId,
+            itemName: names.get(event.itemId) ?? "",
+            tendedAt: event.tendedAt,
+          })),
+          zone,
+        );
+        return history;
+      };
 
       const all = await loadCheckInSummary(database, user.id, "all", now);
-      expect(all).toMatchObject(expectedHistory);
+      expect(all).toMatchObject(expectedHistory("Europe/Belgrade"));
       expect(all.totalTends).toBe(501);
       expect(all.careDays).toBe(6);
       expect(all.weekdayCounts[0]).toEqual({ weekday: 0, count: 1 });
@@ -202,9 +204,17 @@ describe("check-in integration", () => {
       expect(week.careDays).toBe(1);
       expect(week.mostTendedItem).toEqual({ itemId: walk.id, name: "Walk", count: 50 });
 
-      await updateUserTimezone(database, user.id, "+05:30");
-      const offsetZone = await loadCheckInSummary(database, user.id, "all", now);
-      expect(offsetZone.weekdayCounts[0]).toEqual({ weekday: 0, count: 1 });
+      // Zones the app accepts but Postgres rejects or reads with the opposite sign.
+      for (const [zone, oldestWeekday] of [
+        ["+05:30", 0],
+        ["+0530", 0],
+        ["-0800", 6],
+      ] as const) {
+        await updateUserTimezone(database, user.id, zone);
+        const summary = await loadCheckInSummary(database, user.id, "all", now);
+        expect(summary).toMatchObject(expectedHistory(zone));
+        expect(summary.weekdayCounts[oldestWeekday]).toEqual({ weekday: oldestWeekday, count: 1 });
+      }
     } finally {
       await deleteItemsForUser(database, user.id);
       await deleteUserByEmail(database, email);

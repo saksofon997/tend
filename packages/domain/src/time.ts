@@ -100,28 +100,6 @@ export function calendarDaysBetween(earlier: Date, later: Date, timeZone?: strin
   return Math.floor((Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / MS_PER_DAY);
 }
 
-const WEEKDAY_INDEX: Record<string, number> = {
-  Sun: 0,
-  Mon: 1,
-  Tue: 2,
-  Wed: 3,
-  Thu: 4,
-  Fri: 5,
-  Sat: 6,
-};
-
-export function weekdayInTimeZone(date: Date, zone?: string): number {
-  if (!zone) {
-    return date.getDay();
-  }
-
-  // Not `{ timeZone }` shorthand: Next's minifier inlines this function and leaves the name undefined.
-  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(
-    date,
-  );
-  return WEEKDAY_INDEX[weekday] ?? date.getUTCDay();
-}
-
 /** Serbian calendars start on Monday, English ones on Sunday. */
 export function firstWeekday(locale: "en" | "sr"): 0 | 1 {
   return locale === "sr" ? 1 : 0;
@@ -166,9 +144,17 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-function zonedParts(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+// Building a formatter costs far more than using one, and long histories convert thousands of dates.
+const zonedFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function zonedFormatter(zone: string): Intl.DateTimeFormat {
+  const cached = zonedFormatters.get(zone);
+  if (cached) {
+    return cached;
+  }
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -176,7 +162,13 @@ function zonedParts(date: Date, timeZone: string) {
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
-  }).formatToParts(date);
+  });
+  zonedFormatters.set(zone, formatter);
+  return formatter;
+}
+
+function zonedParts(date: Date, timeZone: string) {
+  const parts = zonedFormatter(timeZone).formatToParts(date);
 
   const values = new Map(parts.map((part) => [part.type, Number(part.value)]));
   const hour = values.get("hour") ?? 0;

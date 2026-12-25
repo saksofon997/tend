@@ -1,9 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  buildCheckInSummary,
-  eventsInCheckInPeriod,
-  summarizeCheckInTallies,
-} from "../src/check-in";
+import { buildCheckInSummary, summarizeCheckInTallies } from "../src/check-in";
 import type { CheckInEventInput, CheckInItemInput } from "../src/check-in";
 
 const items: CheckInItemInput[] = [
@@ -95,19 +91,6 @@ describe("buildCheckInSummary", () => {
     expect(summary.weekdayCounts.every((entry) => entry.count === 0)).toBe(true);
   });
 
-  it("keeps only events inside the selected check-in period", () => {
-    const now = new Date("2026-07-14T12:00:00.000Z");
-    const filtered = eventsInCheckInPeriod(events, "week", now);
-
-    expect(filtered.map((event) => event.id)).toEqual(["event-3", "event-4"]);
-    expect(buildCheckInSummary(items, filtered).totalTends).toBe(2);
-  });
-
-  it("leaves all events in place for the all-time period", () => {
-    const now = new Date("2026-07-14T12:00:00.000Z");
-    expect(eventsInCheckInPeriod(events, "all", now)).toEqual(events);
-  });
-
   it("counts care days in the user's timezone", () => {
     const summary = buildCheckInSummary(
       items,
@@ -128,7 +111,7 @@ describe("buildCheckInSummary", () => {
 });
 
 describe("summarizeCheckInTallies", () => {
-  it("adds item tallies into area and shared totals, and day tallies into weekdays", () => {
+  it("adds item tallies into area and shared totals, and time tallies into weekdays", () => {
     const summary = summarizeCheckInTallies(
       [
         ...items,
@@ -148,9 +131,10 @@ describe("summarizeCheckInTallies", () => {
         { itemId: "archived", itemName: "Archived tend", count: 1 },
       ],
       [
-        { date: "2026-07-06", count: 400 },
-        { date: "2026-07-13", count: 250 },
-        { date: "2025-01-05", count: 1 },
+        { tendedAt: "2026-07-06T08:00:00.000Z", count: 390 },
+        { tendedAt: "2026-07-06T20:15:00.000Z", count: 10 },
+        { tendedAt: "2026-07-13T08:00:00.000Z", count: 250 },
+        { tendedAt: "2025-01-05T08:00:00.000Z", count: 1 },
       ],
     );
 

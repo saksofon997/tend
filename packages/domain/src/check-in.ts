@@ -23,22 +23,6 @@ export function checkInPeriodStart(period: CheckInPeriod, now: Date): Date | nul
   return new Date(now.getTime() - CHECK_IN_PERIOD_DAYS[period] * MS_PER_DAY);
 }
 
-export function eventsInCheckInPeriod(
-  events: CheckInEventInput[],
-  period: CheckInPeriod,
-  now: Date,
-): CheckInEventInput[] {
-  const start = checkInPeriodStart(period, now);
-  if (!start) {
-    return events;
-  }
-
-  return events.filter((event) => {
-    const tendedAt = event.tendedAt instanceof Date ? event.tendedAt : new Date(event.tendedAt);
-    return !Number.isNaN(tendedAt.getTime()) && tendedAt.getTime() >= start.getTime();
-  });
-}
-
 export interface CheckInSharedUserInput {
   id?: string;
   displayName: string;
@@ -66,8 +50,8 @@ export interface CheckInItemTally {
   count: number;
 }
 
-export interface CheckInDayTally {
-  date: string;
+export interface CheckInTimeTally {
+  tendedAt: Date | string;
   count: number;
 }
 
@@ -128,33 +112,33 @@ export function buildCheckInSummary(
   timeZone = "UTC",
 ): CheckInSummary {
   const itemTallies = new Map<string, CheckInItemTally>();
-  const dayTallies = new Map<string, CheckInDayTally>();
 
-  for (const { itemId, itemName, tendedAt } of events) {
-    const itemCount = itemTallies.get(itemId)?.count ?? 0;
-    itemTallies.set(itemId, { itemId, itemName, count: itemCount + 1 });
-
-    const instant = new Date(tendedAt);
-    if (!Number.isNaN(instant.getTime())) {
-      const date = calendarDateString(instant, timeZone);
-      dayTallies.set(date, { date, count: (dayTallies.get(date)?.count ?? 0) + 1 });
-    }
+  for (const { itemId, itemName } of events) {
+    const count = (itemTallies.get(itemId)?.count ?? 0) + 1;
+    itemTallies.set(itemId, { itemId, itemName, count });
   }
 
-  return summarizeCheckInTallies(items, [...itemTallies.values()], [...dayTallies.values()]);
+  return summarizeCheckInTallies(
+    items,
+    [...itemTallies.values()],
+    events.map(({ tendedAt }) => ({ tendedAt, count: 1 })),
+    timeZone,
+  );
 }
 
 /** Ties go to the earliest entry in `itemTallies`, so pass the most recently tended item first. */
 export function summarizeCheckInTallies(
   items: CheckInItemInput[],
   itemTallies: CheckInItemTally[],
-  dayTallies: CheckInDayTally[],
+  timeTallies: CheckInTimeTally[],
+  timeZone = "UTC",
 ): CheckInSummary {
   const itemById = new Map(items.map((item) => [item.id, item]));
   const topItems: CheckInTopItem[] = [];
   const sharedCounts = new Map<string, CheckInTopSharedPerson>();
   const lifeAreaCounts = new Map<LifeArea, CheckInTopLifeArea>();
   const weekdayCounts = WEEKDAY_COUNT_TEMPLATE.map((entry) => ({ ...entry }));
+  const careDays = new Set<string>();
 
   for (const { itemId, itemName, count } of itemTallies) {
     const item = itemById.get(itemId);
@@ -178,14 +162,19 @@ export function summarizeCheckInTallies(
     }
   }
 
-  for (const { date, count } of dayTallies) {
-    weekdayCounts[new Date(`${date}T00:00:00.000Z`).getUTCDay()].count += count;
+  for (const { tendedAt, count } of timeTallies) {
+    const instant = new Date(tendedAt);
+    if (!Number.isNaN(instant.getTime())) {
+      const date = calendarDateString(instant, timeZone);
+      careDays.add(date);
+      weekdayCounts[new Date(`${date}T00:00:00.000Z`).getUTCDay()].count += count;
+    }
   }
 
   return {
     totalTends: itemTallies.reduce((total, { count }) => total + count, 0),
     tendedItemCount: itemTallies.length,
-    careDays: dayTallies.length,
+    careDays: careDays.size,
     activeItemCount: items.length,
     sharedItemCount: items.filter((item) => item.sharedWith).length,
     mostTendedItem: topByCount(topItems),

@@ -6,7 +6,7 @@ interface FormFieldProps {
   label: string;
   helper?: string;
   error?: string;
-  errorRef?: Ref<Text>;
+  fieldRef?: Ref<View>;
   required?: boolean;
   counter?: { length: number; max: number };
   children: ReactNode;
@@ -16,7 +16,7 @@ export function FormField({
   label,
   helper,
   error,
-  errorRef,
+  fieldRef,
   required,
   counter,
   children,
@@ -24,7 +24,7 @@ export function FormField({
   const counterAtMax = counter ? counter.length >= counter.max : false;
 
   return (
-    <View style={styles.field}>
+    <View ref={fieldRef} collapsable={false} style={styles.field}>
       <Text style={styles.fieldLabel}>
         {label}
         {required ? <Text style={styles.fieldRequired}> *</Text> : null}
@@ -34,7 +34,7 @@ export function FormField({
       {counter || error ? (
         <View style={[styles.fieldMetaRow, error ? styles.fieldMetaRowWithError : null]}>
           {error ? (
-            <Text ref={errorRef} accessibilityRole="alert" style={styles.fieldError}>
+            <Text accessibilityRole="alert" style={styles.fieldError}>
               {error}
             </Text>
           ) : null}

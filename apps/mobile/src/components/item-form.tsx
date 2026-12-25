@@ -30,7 +30,7 @@ interface ItemFormProps {
   submittingLabel: string;
   submitting?: boolean;
   formError?: string | null;
-  onRevealError?: (target: Text) => void;
+  onRevealError?: (field: View) => void;
   /** Keeps area, last tended, and sharing folded away until asked for. */
   foldOptional?: boolean;
 }
@@ -52,7 +52,7 @@ export function ItemForm({
 
   const [errorFeedback, setErrorFeedback] =
     useState<ReturnType<typeof getItemFormErrorFeedback>>(null);
-  const errorRef = useRef<Text>(null);
+  const errorFieldRef = useRef<View>(null);
   const firstError = errorFeedback?.firstError;
   const optionsSummary = !optionalOpen ? getItemFormOptionsSummary(values, todayDate) : "";
 
@@ -61,7 +61,7 @@ export function ItemForm({
 
     // Wait for the newly expanded fields and inline error to be laid out.
     const frame = requestAnimationFrame(() => {
-      if (errorRef.current) onRevealError?.(errorRef.current);
+      if (errorFieldRef.current) onRevealError?.(errorFieldRef.current);
       AccessibilityInfo.announceForAccessibility(firstError.message);
     });
     return () => cancelAnimationFrame(frame);
@@ -103,7 +103,7 @@ export function ItemForm({
         label={t("items.add.name.label")}
         required
         error={fieldErrors.name}
-        errorRef={firstError?.field === "name" ? errorRef : undefined}
+        fieldRef={firstError?.field === "name" ? errorFieldRef : undefined}
         counter={{ length: values.name.length, max: ITEM_NAME_MAX_LENGTH }}
       >
         <TextInput
@@ -124,7 +124,7 @@ export function ItemForm({
       <FormField
         label={t("items.add.rhythm.label")}
         error={fieldErrors.rhythmDays}
-        errorRef={firstError?.field === "rhythmDays" ? errorRef : undefined}
+        fieldRef={firstError?.field === "rhythmDays" ? errorFieldRef : undefined}
       >
         <RhythmPicker
           value={values.rhythmDays}
@@ -163,7 +163,7 @@ export function ItemForm({
           <FormField
             label={t("items.add.lastTended.label")}
             error={fieldErrors.lastTendedDate}
-            errorRef={firstError?.field === "lastTendedDate" ? errorRef : undefined}
+            fieldRef={firstError?.field === "lastTendedDate" ? errorFieldRef : undefined}
           >
             <DatePickerField
               value={values.lastTendedDate}
@@ -177,7 +177,7 @@ export function ItemForm({
             label={t("items.add.sharedWith.label")}
             helper={t("items.add.sharedWith.helper")}
             error={fieldErrors.sharedWithEmail}
-            errorRef={firstError?.field === "sharedWithEmail" ? errorRef : undefined}
+            fieldRef={firstError?.field === "sharedWithEmail" ? errorFieldRef : undefined}
           >
             <TextInput
               autoCapitalize="none"

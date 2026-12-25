@@ -2468,12 +2468,12 @@ function ActivityEventRow({
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
   const scrollRef = useRef<ScrollView>(null);
 
-  const scrollToError = useCallback((target: Text) => {
+  const scrollToError = useCallback((field: View) => {
     const scrollView = scrollRef.current;
     const scrollNode = scrollView?.getNativeScrollRef();
     if (!scrollView || !scrollNode) return;
 
-    target.measureLayout(scrollNode, (_x, y) => {
+    field.measureLayout(scrollNode, (_x, y) => {
       scrollView.scrollTo({ y: Math.max(0, y - spacing.md), animated: false });
     });
   }, []);

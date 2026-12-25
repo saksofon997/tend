@@ -30,6 +30,7 @@ mock.module("react-native", () => ({
       constructor(readonly value: number) {}
     },
     View: "Animated.View",
+    multiply: () => 0,
     loop: () => ({ start: () => undefined, stop: () => undefined }),
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
@@ -38,12 +39,14 @@ mock.module("react-native", () => ({
   ActivityIndicator: "ActivityIndicator",
   Easing: {},
   PanResponder: { create: () => ({ panHandlers: {} }) },
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
   Platform: platformState,
   Pressable: "Pressable",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
   Text: "Text",
+  TextInput: "TextInput",
   View: "View",
   useWindowDimensions: () => ({ width: 360, height: 640 }),
 }));
@@ -53,7 +56,9 @@ mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
 mock.module("lucide-react-native", () =>
   Object.fromEntries(
     [
-      ..."Baby Car CircleDot CookingPot Feather FileText Flower2 Hammer Heart".split(" "),
+      ..."Baby Car ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart".split(
+        " ",
+      ),
       ..."HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet".split(" "),
     ].map((name) => [name, name]),
   ),

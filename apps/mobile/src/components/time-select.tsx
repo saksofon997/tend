@@ -1,5 +1,7 @@
 import { colors, fonts, radius, spacing } from "@/theme";
+import { useFocusReturn } from "@hooks/useFocusReturn";
 import { t } from "@i18n";
+import { pickerTriggerAccessibility } from "@utils/pickerAccessibility";
 import { centeredScrollOffset, timeMenuPosition } from "@utils/timeMenu";
 import { endTimeOptions, normalizeTimeValue, startTimeOptions } from "@utils/timeOptions";
 import { Check, ChevronDown } from "lucide-react-native";
@@ -35,6 +37,7 @@ export function TimeSelect({ value, onChange, afterTime, day, endpoint }: TimeSe
   const viewportHeight = useRef(0);
   const selectedRow = useRef<{ y: number; height: number } | null>(null);
   const triggerRef = useRef<View>(null);
+  const { ref: buttonRef, returnFocus } = useFocusReturn();
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
@@ -59,7 +62,8 @@ export function TimeSelect({ value, onChange, afterTime, day, endpoint }: TimeSe
 
   const closeMenu = useCallback(() => {
     setOpen(false);
-  }, []);
+    returnFocus();
+  }, [returnFocus]);
 
   const openMenu = useCallback(() => {
     viewportHeight.current = 0;
@@ -97,9 +101,8 @@ export function TimeSelect({ value, onChange, afterTime, day, endpoint }: TimeSe
     <>
       <View ref={triggerRef} collapsable={false} style={styles.wrap}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={describe(displayValue)}
-          accessibilityState={{ expanded: open }}
+          ref={buttonRef}
+          {...pickerTriggerAccessibility(`${day}, ${endpoint}`, displayValue, open)}
           style={styles.button}
           onPress={toggleMenu}
         >

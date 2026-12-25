@@ -50,6 +50,7 @@ import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
+import { useCheckIn } from "@hooks/useCheckIn";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
@@ -2128,49 +2129,10 @@ const CHECK_IN_PERIOD_LABELS = {
 
 function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: () => void }) {
   const [period, setPeriod] = useState<CheckInPeriod>("week");
-  const [summary, setSummary] = useState<CheckInSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadCheckIn = useCallback(
-    async (showRefreshing = false) => {
-      if (showRefreshing) {
-        setRefreshing(true);
-      }
-
-      setError(null);
-      try {
-        const body = await api.listCheckIn(period);
-        setSummary(body.summary);
-      } catch (loadError) {
-        setError(getErrorMessage(loadError, t("errors.checkIn.load")));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [api, period],
-  );
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadInitialCheckIn() {
-      await loadCheckIn();
-      if (!mounted) {
-        return;
-      }
-    }
-
-    loadInitialCheckIn();
-    return () => {
-      mounted = false;
-    };
-  }, [loadCheckIn]);
+  const { summary, error, loading, refreshing, refresh } = useCheckIn(api, period);
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={() => loadCheckIn(true)}>
+    <ScreenScroll refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2197,13 +2159,7 @@ function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: 
               key={entry}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onPress={() => {
-                if (entry === period) {
-                  return;
-                }
-                setPeriod(entry);
-                setLoading(true);
-              }}
+              onPress={() => setPeriod(entry)}
               style={[styles.periodChip, selected ? styles.periodChipSelected : null]}
             >
               <Text

@@ -30,6 +30,7 @@ import {
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
 import { BackLink } from "@components/back-link";
+import { CheckInResult } from "@components/check-in-result";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
 import { ItemCard } from "@components/item-card";
@@ -39,12 +40,7 @@ import { LifeAreaFilter } from "@components/life-area-filter";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
-import {
-  ActivitySkeleton,
-  AvailabilitySkeleton,
-  CheckInSkeleton,
-  HomeItemsSkeleton,
-} from "@components/skeleton";
+import { ActivitySkeleton, AvailabilitySkeleton, HomeItemsSkeleton } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
@@ -2160,9 +2156,9 @@ function CheckInScreen({ api, onOpenActivity }: { api: TendApi; onOpenActivity: 
 
       {error ? <AlertBox message={error} tone="error" /> : null}
 
-      {loading ? <CheckInSkeleton label={t("common.loadingCheckIn")} /> : null}
-
-      {!loading && summary ? <CheckInSummaryContent summary={summary} /> : null}
+      <CheckInResult loading={loading} loadingLabel={t("common.loadingCheckIn")}>
+        {summary ? <CheckInSummaryContent summary={summary} /> : null}
+      </CheckInResult>
     </ScreenScroll>
   );
 }

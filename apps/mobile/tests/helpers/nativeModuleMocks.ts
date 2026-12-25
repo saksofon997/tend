@@ -25,6 +25,10 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
+  AccessibilityInfo: {
+    addEventListener: () => ({ remove: () => undefined }),
+    isReduceMotionEnabled: async () => false,
+  },
   Animated: {
     Value: class {
       constructor(readonly value: number) {}

@@ -1,13 +1,19 @@
 import { colors, radius, spacing } from "@/theme";
 import { skeletonColors } from "@/utils/skeletonColors";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { Animated, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 
 function useSkeletonPulse() {
   const opacity = useRef(new Animated.Value(0.55)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      return;
+    }
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, {
@@ -25,7 +31,7 @@ function useSkeletonPulse() {
 
     animation.start();
     return () => animation.stop();
-  }, [opacity]);
+  }, [opacity, reduceMotion]);
 
   return opacity;
 }

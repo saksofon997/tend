@@ -761,7 +761,7 @@ A **History** button sits near the top so mobile web can reach `/history` after 
 
 **File:** `components/tend/check-in-period-filter.tsx`
 
-Quiet chip row for `week`, `month`, `ninety`, and `all`. Used on Check In and the marketing Check In preview. Minimum hit target 44px.
+Quiet chip row for `week`, `month`, `ninety`, and `all`. Used on Check In. Minimum hit target 44px.
 
 ---
 

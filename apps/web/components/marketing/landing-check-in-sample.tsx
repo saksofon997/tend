@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/client";
 import { WEEKDAY_TRANSLATION_KEYS } from "@/lib/i18n/labels";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ export function LandingCheckInSample() {
     .join(", ");
 
   return (
-    <article className="tend-thought-card mx-auto mt-8 max-w-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+    <Card className="mx-auto mt-8 max-w-2xl p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-display text-lg font-medium text-foreground">
           {t("landing.checkIn.sample.title")}
@@ -59,6 +60,6 @@ export function LandingCheckInSample() {
       <p className="mt-4 text-base leading-relaxed text-foreground text-pretty">
         {t("landing.checkIn.sample.observation", { count: mostWalksOnOneDay, total: totalWalks })}
       </p>
-    </article>
+    </Card>
   );
 }

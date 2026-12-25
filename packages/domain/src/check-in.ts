@@ -1,4 +1,4 @@
-import { MS_PER_DAY, calendarDateString, weekdayInTimeZone } from "./time";
+import { MS_PER_DAY, calendarDateString } from "./time";
 import type { LifeArea, TendItemType, TendStatus } from "./types";
 
 export const CHECK_IN_PERIODS = ["week", "month", "ninety", "all"] as const;
@@ -60,6 +60,17 @@ export interface CheckInEventInput {
   tendedAt: Date | string;
 }
 
+export interface CheckInItemTally {
+  itemId: string;
+  itemName: string;
+  count: number;
+}
+
+export interface CheckInDayTally {
+  date: string;
+  count: number;
+}
+
 export interface CheckInTopItem {
   itemId: string;
   name: string;
@@ -114,65 +125,70 @@ const WEEKDAY_COUNT_TEMPLATE: CheckInWeekdayCount[] = [
 export function buildCheckInSummary(
   items: CheckInItemInput[],
   events: CheckInEventInput[],
-  timeZone?: string,
+  timeZone = "UTC",
+): CheckInSummary {
+  const itemTallies = new Map<string, CheckInItemTally>();
+  const dayTallies = new Map<string, CheckInDayTally>();
+
+  for (const { itemId, itemName, tendedAt } of events) {
+    const itemCount = itemTallies.get(itemId)?.count ?? 0;
+    itemTallies.set(itemId, { itemId, itemName, count: itemCount + 1 });
+
+    const instant = new Date(tendedAt);
+    if (!Number.isNaN(instant.getTime())) {
+      const date = calendarDateString(instant, timeZone);
+      dayTallies.set(date, { date, count: (dayTallies.get(date)?.count ?? 0) + 1 });
+    }
+  }
+
+  return summarizeCheckInTallies(items, [...itemTallies.values()], [...dayTallies.values()]);
+}
+
+/** Ties go to the earliest entry in `itemTallies`, so pass the most recently tended item first. */
+export function summarizeCheckInTallies(
+  items: CheckInItemInput[],
+  itemTallies: CheckInItemTally[],
+  dayTallies: CheckInDayTally[],
 ): CheckInSummary {
   const itemById = new Map(items.map((item) => [item.id, item]));
-  const itemCounts = new Map<string, CheckInTopItem>();
+  const topItems: CheckInTopItem[] = [];
   const sharedCounts = new Map<string, CheckInTopSharedPerson>();
   const lifeAreaCounts = new Map<LifeArea, CheckInTopLifeArea>();
   const weekdayCounts = WEEKDAY_COUNT_TEMPLATE.map((entry) => ({ ...entry }));
-  const tendedItemIds = new Set<string>();
-  const careDays = new Set<string>();
 
-  for (const event of events) {
-    tendedItemIds.add(event.itemId);
-    const item = itemById.get(event.itemId);
-    const itemName = item?.name ?? event.itemName;
-    const currentItemCount = itemCounts.get(event.itemId);
-
-    itemCounts.set(event.itemId, {
-      itemId: event.itemId,
-      name: itemName,
-      count: (currentItemCount?.count ?? 0) + 1,
-    });
+  for (const { itemId, itemName, count } of itemTallies) {
+    const item = itemById.get(itemId);
+    topItems.push({ itemId, name: item?.name ?? itemName, count });
 
     if (item?.sharedWith) {
-      const key = item.sharedWith.id ?? item.sharedWith.displayName;
-      const currentSharedCount = sharedCounts.get(key);
+      const { id, displayName } = item.sharedWith;
+      const key = id ?? displayName;
       sharedCounts.set(key, {
-        displayName: item.sharedWith.displayName,
-        count: (currentSharedCount?.count ?? 0) + 1,
+        displayName,
+        count: (sharedCounts.get(key)?.count ?? 0) + count,
       });
     }
 
     if (item?.lifeArea) {
-      const currentLifeAreaCount = lifeAreaCounts.get(item.lifeArea);
-      lifeAreaCounts.set(item.lifeArea, {
-        lifeArea: item.lifeArea,
-        count: (currentLifeAreaCount?.count ?? 0) + 1,
+      const { lifeArea } = item;
+      lifeAreaCounts.set(lifeArea, {
+        lifeArea,
+        count: (lifeAreaCounts.get(lifeArea)?.count ?? 0) + count,
       });
-    }
-
-    const tendedAt = event.tendedAt instanceof Date ? event.tendedAt : new Date(event.tendedAt);
-    if (!Number.isNaN(tendedAt.getTime())) {
-      const weekday = weekdayInTimeZone(tendedAt, timeZone);
-      weekdayCounts[weekday] = {
-        weekday,
-        count: (weekdayCounts[weekday]?.count ?? 0) + 1,
-      };
-      careDays.add(
-        timeZone ? calendarDateString(tendedAt, timeZone) : tendedAt.toISOString().slice(0, 10),
-      );
     }
   }
 
+  for (const { date, count } of dayTallies) {
+    weekdayCounts[new Date(`${date}T00:00:00.000Z`).getUTCDay()].count += count;
+  }
+
   return {
-    totalTends: events.length,
-    tendedItemCount: tendedItemIds.size,
-    careDays: careDays.size,
+    totalTends: itemTallies.reduce((total, { count }) => total + count, 0),
+    tendedItemCount: itemTallies.length,
+    careDays: dayTallies.length,
     activeItemCount: items.length,
     sharedItemCount: items.filter((item) => item.sharedWith).length,
-    mostTendedItem: topByCount([...itemCounts.values()]),
+    mostTendedItem: topByCount(topItems),
     mostTendedWith: topByCount([...sharedCounts.values()]),
     mostTendedLifeArea: topByCount([...lifeAreaCounts.values()]),
     mostActiveWeekday: topByCount(weekdayCounts.filter((entry) => entry.count > 0)),

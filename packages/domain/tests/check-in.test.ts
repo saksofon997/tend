@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { buildCheckInSummary, eventsInCheckInPeriod } from "../src/check-in";
+import {
+  buildCheckInSummary,
+  eventsInCheckInPeriod,
+  summarizeCheckInTallies,
+} from "../src/check-in";
 import type { CheckInEventInput, CheckInItemInput } from "../src/check-in";
 
 const items: CheckInItemInput[] = [
@@ -120,5 +124,56 @@ describe("buildCheckInSummary", () => {
 
     expect(summary.careDays).toBe(1);
     expect(summary.mostActiveWeekday).toEqual({ weekday: 2, count: 1 });
+  });
+});
+
+describe("summarizeCheckInTallies", () => {
+  it("adds item tallies into area and shared totals, and day tallies into weekdays", () => {
+    const summary = summarizeCheckInTallies(
+      [
+        ...items,
+        {
+          id: "call",
+          name: "Call Maya",
+          type: "want",
+          status: "fresh",
+          lifeArea: "relationships",
+          sharedWith: { id: "maya", displayName: "Maya" },
+        },
+      ],
+      [
+        { itemId: "plants", itemName: "Water plants", count: 300 },
+        { itemId: "dinner", itemName: "Dinner with Maya", count: 200 },
+        { itemId: "call", itemName: "Call Maya", count: 150 },
+        { itemId: "archived", itemName: "Archived tend", count: 1 },
+      ],
+      [
+        { date: "2026-07-06", count: 400 },
+        { date: "2026-07-13", count: 250 },
+        { date: "2025-01-05", count: 1 },
+      ],
+    );
+
+    expect(summary.totalTends).toBe(651);
+    expect(summary.tendedItemCount).toBe(4);
+    expect(summary.careDays).toBe(3);
+    expect(summary.mostTendedItem).toEqual({ itemId: "plants", name: "Water plants", count: 300 });
+    expect(summary.mostTendedWith).toEqual({ displayName: "Maya", count: 350 });
+    expect(summary.mostTendedLifeArea).toEqual({ lifeArea: "relationships", count: 350 });
+    expect(summary.weekdayCounts.map((entry) => entry.count)).toEqual([1, 650, 0, 0, 0, 0, 0]);
+  });
+
+  it("gives a tie to the most recently tended item", () => {
+    const summary = summarizeCheckInTallies(
+      items,
+      [
+        { itemId: "meds", itemName: "Refill medication", count: 2 },
+        { itemId: "plants", itemName: "Water plants", count: 2 },
+      ],
+      [],
+    );
+
+    expect(summary.mostTendedItem?.itemId).toBe("meds");
+    expect(summary.mostTendedLifeArea?.lifeArea).toBe("health");
   });
 });

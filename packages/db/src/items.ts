@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, isNull, max, or, sql } from "drizzle-orm";
 import { type ActivityEventFilter, activityEventFilterConditions } from "./activity-filters";
 import type { Database, DbClient } from "./client";
 import { tendEvents, tendItems } from "./schema";
@@ -252,6 +252,59 @@ export async function listRecentEventsForUser(
     .where(and(userItemsFilter(userId), ...filterConditions))
     .orderBy(desc(tendEvents.tendedAt))
     .limit(limit);
+}
+
+export interface TendItemTally {
+  itemId: string;
+  itemName: string;
+  count: number;
+}
+
+export interface TendDayTally {
+  date: string;
+  count: number;
+}
+
+/** Tend counts per item over the whole period, most recently tended item first. */
+export async function tallyTendsByItemForUser(
+  database: Database,
+  userId: string,
+  from?: Date,
+): Promise<TendItemTally[]> {
+  return database
+    .select({ itemId: tendItems.id, itemName: tendItems.name, count: count() })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(and(userItemsFilter(userId), ...activityEventFilterConditions({ from })))
+    .groupBy(tendItems.id)
+    .orderBy(desc(max(tendEvents.tendedAt)));
+}
+
+/** Tend counts per calendar day in `timeZone` over the whole period. */
+export async function tallyTendsByDayForUser(
+  database: Database,
+  userId: string,
+  timeZone: string,
+  from?: Date,
+): Promise<TendDayTally[]> {
+  const localTime = sql`${tendEvents.tendedAt} at time zone ${postgresTimeZone(timeZone)}`;
+
+  // Grouped by position: repeating the expression would bind the zone as a second, unequal parameter.
+  return database
+    .select({ date: sql<string>`to_char(${localTime}, 'YYYY-MM-DD')`, count: count() })
+    .from(tendEvents)
+    .innerJoin(tendItems, eq(tendEvents.itemId, tendItems.id))
+    .where(and(userItemsFilter(userId), ...activityEventFilterConditions({ from })))
+    .groupBy(sql`1`);
+}
+
+// Postgres reads a bare "+05:30" as POSIX, meaning west of UTC; Intl means east.
+function postgresTimeZone(timeZone: string): string {
+  if (!/^[+-]\d/.test(timeZone)) {
+    return timeZone;
+  }
+
+  return `${timeZone.startsWith("+") ? "-" : "+"}${timeZone.slice(1)}`;
 }
 
 export const ITEM_EVENT_LIST_LIMIT = 20;

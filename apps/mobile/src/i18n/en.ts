@@ -62,6 +62,7 @@ export const en = {
     "Tend surfaces what matters with context: name, rhythm, and the last time you cared for it.",
   "auth.splash.reminder.title": "A reminder can be gentle and still useful.",
   "availability.addWindow": "Add window",
+  "availability.closeTimeMenu": "Close time menu",
   "availability.day.friday": "Friday",
   "availability.day.monday": "Monday",
   "availability.day.saturday": "Saturday",
@@ -78,6 +79,7 @@ export const en = {
   "availability.saving": "Saving…",
   "availability.subtitle":
     "Set when you are usually free to tend things. Notifications wait for these windows; musts still get priority over wants.",
+  "availability.timeLabel": "{{day}}, {{endpoint}}, {{value}}",
   "availability.title": "Availability",
   "checkIn.note.present": "Care found a few moments in this stretch. That is plenty.",
   "checkIn.note.quiet": "This stretch can stay light. One tend is enough when there is room.",

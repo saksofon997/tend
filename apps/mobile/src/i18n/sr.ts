@@ -64,6 +64,7 @@ export const sr = {
     "Tend prikazuje ono što je važno sa kontekstom: naziv, ritam i kada je poslednji put obavljeno.",
   "auth.splash.reminder.title": "Podsetnik može biti blag i koristan.",
   "availability.addWindow": "Dodaj termin",
+  "availability.closeTimeMenu": "Zatvori izbor vremena",
   "availability.day.friday": "Petak",
   "availability.day.monday": "Ponedeljak",
   "availability.day.saturday": "Subota",
@@ -80,6 +81,7 @@ export const sr = {
   "availability.saving": "Čuvanje…",
   "availability.subtitle":
     "Podesi kada obično imaš vremena da se pobrineš za stvari. Obaveštenja čekaju ove termine; stavke „Mora” imaju prednost nad stavkama „Želja”.",
+  "availability.timeLabel": "{{day}}, {{endpoint}}, {{value}}",
   "availability.title": "Dostupnost",
   "checkIn.note.present":
     "Briga je našla nekoliko trenutaka u ovom periodu. To je sasvim dovoljno.",

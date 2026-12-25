@@ -63,13 +63,7 @@ import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
-import {
-  CHECK_IN_PERIODS,
-  PRESETS_BY_AREA,
-  parseTimeToMinutes,
-  weekOrder,
-  weeklySupportTone,
-} from "@tend/domain";
+import { CHECK_IN_PERIODS, PRESETS_BY_AREA, weekOrder, weeklySupportTone } from "@tend/domain";
 import type {
   CheckInPeriod,
   CheckInSummary,
@@ -85,7 +79,7 @@ import { applyLocale } from "@utils/localePreference";
 import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { storage } from "@utils/storage";
-import { timeOptionsAfter } from "@utils/timeOptions";
+import { endTimeForStart } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -2742,22 +2736,21 @@ function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void
                   <View key={window.key} style={styles.windowRow}>
                     <TimeSelect
                       value={window.startTime}
-                      accessibilityLabel={t("availability.startTime")}
-                      onChange={(startTime) => {
-                        const endAfterStart = timeOptionsAfter(startTime);
-                        const endTime =
-                          parseTimeToMinutes(window.endTime) <= parseTimeToMinutes(startTime)
-                            ? (endAfterStart[0] ?? window.endTime)
-                            : window.endTime;
-
-                        updateWindow(window.key, { startTime, endTime });
-                      }}
+                      day={label}
+                      endpoint={t("availability.startTime")}
+                      onChange={(startTime) =>
+                        updateWindow(window.key, {
+                          startTime,
+                          endTime: endTimeForStart(startTime, window.endTime),
+                        })
+                      }
                     />
                     <Text style={styles.toText}>{t("common.to")}</Text>
                     <TimeSelect
                       value={window.endTime}
                       afterTime={window.startTime}
-                      accessibilityLabel={t("availability.endTime")}
+                      day={label}
+                      endpoint={t("availability.endTime")}
                       onChange={(endTime) => updateWindow(window.key, { endTime })}
                     />
                     <IconButton
@@ -3893,11 +3886,14 @@ const styles = StyleSheet.create({
   dayHeader: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
     justifyContent: "space-between",
   },
   windowRow: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   toText: {

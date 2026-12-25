@@ -46,12 +46,14 @@ import {
   HomeItemsSkeleton,
 } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
+import { CARD_GAP } from "@components/swipe-to-tend";
 import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
+import { useReducedMotion } from "@hooks/useReducedMotion";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
@@ -72,11 +74,13 @@ import type {
 } from "@tend/domain";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
+import { type Undoable, undoableAfterFailure } from "@utils/homeTends";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
-import { getErrorMessage } from "@utils/networkError";
+import { getActionErrorMessage, getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
+import { createSingleFlight } from "@utils/singleFlight";
 import { storage } from "@utils/storage";
 import { timeOptionsAfter } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
@@ -1740,15 +1744,21 @@ function PromoPager({
   );
 }
 
+const shownTendErrors = new WeakSet<object>();
+
 function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
-  const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
+  const [undoable, setUndoable] = useState<Undoable | null>(null);
   const swipeHint = useSwipeHint();
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
   const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
+  const reducedMotion = useReducedMotion();
+  const [tendOnce] = useState(() => createSingleFlight<boolean>());
   const {
+    arrivingId,
     error,
     groups,
+    isTending,
     items,
     lifeAreaFilter,
     loadItems,
@@ -1756,6 +1766,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
+    undoTend,
   } = useHomeItems(api);
 
   const sectionDefaults = useMemo(
@@ -1789,26 +1800,38 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     return () => clearInterval(interval);
   }, [fetchReminders]);
 
-  async function handleMarkTended(itemId: string): Promise<boolean> {
+  function handleMarkTended(itemId: string, rowClosed: Promise<void>): Promise<boolean> {
+    return tendOnce(itemId, () => saveTend(itemId, rowClosed));
+  }
+
+  function resumeTend(itemId: string): Promise<boolean> | null {
+    return isTending(itemId) ? handleMarkTended(itemId, Promise.resolve()) : null;
+  }
+
+  async function saveTend(itemId: string, rowClosed: Promise<void>): Promise<boolean> {
     try {
-      const { event, item } = await markTendedItem(itemId);
+      const { event, item } = await markTendedItem(itemId, rowClosed);
       setUndoable({ eventId: event.id, name: item.name });
       swipeHint.markLearned();
       void fetchReminders();
       return true;
     } catch (tendError) {
-      Alert.alert(t("errors.item.mark"), getErrorMessage(tendError, t("errors.retry")));
+      // Home remounted by a tab switch joins the same save, and with it the same error.
+      if (!shownTendErrors.has(tendError as object)) {
+        shownTendErrors.add(tendError as object);
+        Alert.alert(t("errors.item.mark"), getActionErrorMessage(tendError));
+      }
       return false;
     }
   }
 
-  async function handleUndo(eventId: string) {
-    setUndoable(null);
+  async function handleUndo(undone: Undoable) {
     try {
-      await api.deleteActivity(eventId);
-      await Promise.all([loadItems(), fetchReminders()]);
+      await undoTend(undone.eventId);
+      void fetchReminders();
     } catch (undoError) {
-      Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));
+      setUndoable((current) => undoableAfterFailure(current, undone));
+      Alert.alert(t("errors.item.undo"), getActionErrorMessage(undoError));
     }
   }
 
@@ -1818,7 +1841,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
 
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <ScreenScroll keepsPlace refreshing={refreshing} onRefresh={handleRefresh}>
         <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
@@ -1847,31 +1870,40 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               </View>
             ) : null}
             <AttentionSection
-              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
               title={t("sections.needsAttention")}
               count={groups.needsAttention.length}
               defaultOpen={sectionDefaults.needsAttention}
               items={groups.needsAttention}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
+              arrivingId={arrivingId}
+              isTending={isTending}
+              onResume={resumeTend}
+              reducedMotion={reducedMotion}
             />
             <AttentionSection
-              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
               title={t("sections.gettingStale")}
               count={groups.gettingStale.length}
               defaultOpen={sectionDefaults.gettingStale}
               items={groups.gettingStale}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
+              arrivingId={arrivingId}
+              isTending={isTending}
+              onResume={resumeTend}
+              reducedMotion={reducedMotion}
             />
             <AttentionSection
-              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
               title={t("sections.lookingGood")}
               count={groups.lookingGood.length}
               defaultOpen={sectionDefaults.lookingGood}
               items={groups.lookingGood}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
+              arrivingId={arrivingId}
+              isTending={isTending}
+              onResume={resumeTend}
+              reducedMotion={reducedMotion}
             />
           </>
         ) : null}
@@ -1926,10 +1958,11 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
       </ScreenScroll>
       {undoable ? (
         <UndoToast
-          key={undoable.eventId}
+          undoable={undoable}
+          reducedMotion={reducedMotion}
           message={t("items.tendedNamed", { name: undoable.name })}
-          onUndo={() => void handleUndo(undoable.eventId)}
-          onDismiss={() => setUndoable(null)}
+          onUndo={() => void handleUndo(undoable)}
+          onDismiss={() => setUndoable((current) => (current === undoable ? null : current))}
         />
       ) : null}
     </View>
@@ -3019,15 +3052,30 @@ function AttentionSection({
   items,
   onOpen,
   onTend,
+  arrivingId,
+  isTending,
+  onResume,
+  reducedMotion,
 }: {
   title: string;
   count: number;
   defaultOpen?: boolean;
   items: ItemResponse[];
   onOpen: (item: ItemResponse) => void;
-  onTend: (id: string) => Promise<boolean>;
+  onTend: (id: string, rowClosed: Promise<void>) => Promise<boolean>;
+  arrivingId: string | null;
+  isTending: (id: string) => boolean;
+  onResume: (id: string) => Promise<boolean> | null;
+  reducedMotion: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [followedDefault, setFollowedDefault] = useState(defaultOpen);
+
+  // Remounting on a new default would cut off other rows that are still moving.
+  if (followedDefault !== defaultOpen) {
+    setFollowedDefault(defaultOpen);
+    setOpen(defaultOpen);
+  }
 
   if (count === 0) {
     return null;
@@ -3054,7 +3102,11 @@ function AttentionSection({
               key={item.id}
               item={item}
               onOpen={() => onOpen(item)}
-              onTend={() => onTend(item.id)}
+              onTend={(rowClosed) => onTend(item.id, rowClosed)}
+              arriving={item.id === arrivingId}
+              saving={isTending(item.id)}
+              onResume={() => onResume(item.id)}
+              reducedMotion={reducedMotion}
             />
           ))}
         </View>
@@ -3264,13 +3316,18 @@ function EmptyState({ title, body }: { title: string; body: string }) {
   );
 }
 
+const KEEP_PLACE = { minIndexForVisible: 0 };
+
 function ScreenScroll({
   children,
+  keepsPlace = false,
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
 }: {
   children: ReactNode;
+  /** Rows that come and go above the visible part do not move what is being read. */
+  keepsPlace?: boolean;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
@@ -3282,6 +3339,7 @@ function ScreenScroll({
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         keyboardDismissMode="on-drag"
+        maintainVisibleContentPosition={keepsPlace ? KEEP_PLACE : undefined}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -3550,7 +3608,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "180deg" }],
   },
   listStack: {
-    gap: 10,
+    gap: CARD_GAP,
   },
   cardTitle: {
     color: colors.text,

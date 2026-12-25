@@ -684,6 +684,8 @@ Drag a card left or right to mark it tended. The hands icon grows in behind it a
 
 `SwipeHint` explains the gesture until it has worked once on that device. `UndoToast` offers **Undo** for 6 seconds after a tend from home.
 
+In the app, the save is sent once, when the finger lets go, and the list holds still until the row has closed. The row then opens its space in its new group. The "Mark tended" accessibility action runs the same motion. A row that leaves the screen while its save is still out comes back closed and joins that save, so a tend is never sent twice. A failed save turns the card around from wherever it is; Undo eases the message out and opens the row in its original group, or leaves it still when its place has not changed, and a failed Undo brings the message back. A newer tend replaces the message in place and restarts its 6 seconds. With reduced motion, including when it is switched on mid-swipe, every step jumps to its final state.
+
 ### Home highlight
 
 The greeting subtitle names one thing to start with: the first surfaced reminder that needs attention, want or must. See "What comes first" in `design-language.md`.

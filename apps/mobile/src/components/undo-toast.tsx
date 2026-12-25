@@ -1,36 +1,76 @@
 import { colors, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
-import { useEffect, useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { Undoable } from "@utils/homeTends";
+import { createTransition } from "@utils/transition";
+import { createUndoMotion } from "@utils/undoMotion";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
-const UNDO_MS = 6000;
+const RISE_PX = 12;
 
 interface UndoToastProps {
+  undoable: Undoable;
   message: string;
+  reducedMotion: boolean;
   onUndo: () => void;
   onDismiss: () => void;
 }
 
-export function UndoToast({ message, onUndo, onDismiss }: UndoToastProps) {
-  const dismiss = useRef(onDismiss);
-  dismiss.current = onDismiss;
+/** Stays mounted when a newer tend takes over, so Undo keeps its place, focus and full time. */
+export function UndoToast({ undoable, message, reducedMotion, onUndo, onDismiss }: UndoToastProps) {
+  const latest = useRef({ onDismiss, reducedMotion });
+  latest.current = { onDismiss, reducedMotion };
+  const [{ shown, motion }] = useState(() => {
+    const shown = new Animated.Value(0);
+    const motion = createUndoMotion({
+      shown: createTransition(shown, 0, true),
+      reducedMotion: () => latest.current.reducedMotion,
+      onDismiss: () => latest.current.onDismiss(),
+      schedule: (action, ms) => {
+        const timer = setTimeout(action, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    return { motion, shown };
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a newer tend restarts the time to undo.
+  useEffect(() => motion.show(), [undoable, motion]);
 
   useEffect(() => {
-    const timer = setTimeout(() => dismiss.current(), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, []);
+    if (reducedMotion) {
+      motion.finish();
+    }
+  }, [reducedMotion, motion]);
+
+  useEffect(() => () => motion.stop(), [motion]);
 
   return (
-    <View pointerEvents="box-none" style={styles.wrap}>
-      <View accessibilityLiveRegion="polite" style={styles.toast}>
-        <Text numberOfLines={1} style={styles.message}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[
+        styles.wrap,
+        {
+          transform: [
+            { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE_PX, 0] }) },
+          ],
+        },
+      ]}
+    >
+      {/* Android draws an elevation shadow at full strength unless its own view fades. */}
+      <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, { opacity: shown }]}>
+        <Text numberOfLines={2} style={styles.message}>
           {message}
         </Text>
-        <Pressable accessibilityRole="button" onPress={onUndo} style={styles.undo}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => motion.undo(onUndo)}
+          style={styles.undo}
+        >
           <Text style={styles.undoText}>{t("common.undo")}</Text>
         </Pressable>
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -63,6 +103,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: fonts.body,
     fontSize: 14,
+    paddingVertical: spacing.sm,
   },
   undo: {
     justifyContent: "center",

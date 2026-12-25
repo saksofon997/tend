@@ -1,100 +1,105 @@
 import { colors, radius, spacing } from "@/theme";
 import { HandsGivingIcon } from "@components/hands-giving-icon";
-import { SWIPE_COMMIT_PX, commitsSwipe, isSwipe } from "@utils/swipe";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { SWIPE_COMMIT_PX, isSwipe } from "@utils/swipe";
+import { type TendAction, createSwipeMotion } from "@utils/swipeMotion";
+import { createTransition } from "@utils/transition";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   Animated,
-  Easing,
+  type GestureResponderEvent,
   PanResponder,
+  type PanResponderGestureState,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
 
+export const CARD_GAP = 10;
+
 interface SwipeToTendProps {
-  /** Resolves to whether it saved; the card comes back when it did not. */
-  onTend: () => Promise<boolean>;
-  children: ReactNode;
+  onTend: TendAction;
+  /** The list just put this row here, so its space opens instead of appearing. */
+  arriving: boolean;
+  /** Read on mount: this row's tend is still being saved, so it starts closed. */
+  saving: boolean;
+  /** Joins that save, or null when it has just finished. */
+  onResume: () => Promise<boolean> | null;
+  reducedMotion: boolean;
+  /** `tend` moves the card exactly as a committed swipe does. */
+  children: (tend: () => void) => ReactNode;
 }
 
-function run(animation: Animated.CompositeAnimation) {
-  return new Promise<void>((resolve) => animation.start(() => resolve()));
-}
-
-export function SwipeToTend({ onTend, children }: SwipeToTendProps) {
+export function SwipeToTend({
+  onTend,
+  arriving,
+  saving,
+  onResume,
+  reducedMotion,
+  children,
+}: SwipeToTendProps) {
   const { width } = useWindowDimensions();
-  const dx = useRef(new Animated.Value(0)).current;
-  const collapse = useRef(new Animated.Value(1)).current;
-  const height = useRef(0);
-  const busy = useRef(false);
-  const reduceMotion = useRef(false);
-  const mounted = useRef(true);
-  const latest = useRef({ onTend, width });
-  latest.current = { onTend, width };
+  const latest = useRef({ onResume, onTend, reducedMotion, width });
+  latest.current = { onResume, onTend, reducedMotion, width };
   const [armed, setArmed] = useState(false);
-  const [closingFrom, setClosingFrom] = useState<number | null>(null);
+  const [resumes] = useState(saving);
+  const startsClosed = arriving || resumes;
+  const [foldedFrom, setFoldedFrom] = useState<number | null>(startsClosed ? 0 : null);
+  const [saves, setSaves] = useState(0);
+
+  const [{ dx, space, motion, responder }] = useState(() => {
+    const dx = new Animated.Value(0);
+    const space = new Animated.Value(startsClosed ? 0 : 1);
+    const motion = createSwipeMotion({
+      slide: createTransition(dx, 0, true),
+      // Height cannot use the native driver.
+      space: createTransition(space, startsClosed ? 0 : 1, false),
+      width: () => latest.current.width,
+      reducedMotion: () => latest.current.reducedMotion,
+      onTend: (rowClosed) => latest.current.onTend(rowClosed),
+      onArmed: setArmed,
+      onFold: setFoldedFrom,
+      onSaved: () => setSaves((count) => count + 1),
+    });
+    const claims = (_event: GestureResponderEvent, gesture: PanResponderGestureState) =>
+      motion.canGrab() && isSwipe(gesture.dx, gesture.dy);
+    const responder = PanResponder.create({
+      onMoveShouldSetPanResponder: claims,
+      onMoveShouldSetPanResponderCapture: claims,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => motion.grab(),
+      onPanResponderMove: (_event, gesture) => motion.drag(gesture.dx),
+      onPanResponderRelease: (_event, gesture) => motion.release(gesture.dx),
+      onPanResponderTerminate: () => motion.settle(),
+    });
+    return { dx, motion, responder, space };
+  });
+
+  useLayoutEffect(() => {
+    if (resumes) {
+      void motion.resume(latest.current.onResume() ?? Promise.resolve(false));
+    }
+  }, [resumes, motion]);
+
+  useLayoutEffect(() => {
+    if (arriving) {
+      motion.arrive();
+    }
+  }, [arriving, motion]);
+
+  // Runs only if the row outlived its save; a row that changed group is unmounted by now.
+  useLayoutEffect(() => {
+    if (saves > 0) {
+      motion.arrive();
+    }
+  }, [saves, motion]);
 
   useEffect(() => {
-    mounted.current = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      reduceMotion.current = enabled;
-    });
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  const responder = useMemo(() => {
-    function springBack() {
-      setArmed(false);
-      Animated.spring(dx, { bounciness: 0, toValue: 0, useNativeDriver: true }).start();
+    if (reducedMotion) {
+      motion.finish();
     }
+  }, [reducedMotion, motion]);
 
-    async function commit(direction: number) {
-      busy.current = true;
-      const duration = reduceMotion.current ? 0 : 220;
-      await run(
-        Animated.timing(dx, {
-          duration,
-          easing: Easing.out(Easing.quad),
-          toValue: direction * latest.current.width,
-          useNativeDriver: true,
-        }),
-      );
-      setClosingFrom(height.current);
-      // Height cannot use the native driver.
-      await run(Animated.timing(collapse, { duration, toValue: 0, useNativeDriver: false }));
-      await latest.current.onTend();
-      busy.current = false;
-      if (mounted.current) {
-        dx.setValue(0);
-        collapse.setValue(1);
-        setArmed(false);
-        setClosingFrom(null);
-      }
-    }
-
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        !busy.current && isSwipe(gesture.dx, gesture.dy),
-      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-        !busy.current && isSwipe(gesture.dx, gesture.dy),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_event, gesture) => {
-        dx.setValue(gesture.dx);
-        setArmed(commitsSwipe(gesture.dx));
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (commitsSwipe(gesture.dx)) {
-          void commit(Math.sign(gesture.dx));
-        } else {
-          springBack();
-        }
-      },
-      onPanResponderTerminate: springBack,
-    });
-  }, [collapse, dx]);
+  useEffect(() => () => motion.stop(), [motion]);
 
   const iconFor = (direction: 1 | -1) => {
     const reached = direction * SWIPE_COMMIT_PX;
@@ -122,22 +127,18 @@ export function SwipeToTend({ onTend, children }: SwipeToTendProps) {
 
   return (
     <Animated.View
-      onLayout={(event) => {
-        if (closingFrom === null) {
-          height.current = event.nativeEvent.layout.height;
-        }
-      }}
       style={
-        closingFrom === null
+        foldedFrom === null
           ? null
           : [
-              styles.closing,
+              styles.folded,
               {
-                height: collapse.interpolate({
+                height: space.interpolate({ inputRange: [0, 1], outputRange: [0, foldedFrom] }),
+                marginBottom: space.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0, closingFrom],
+                  outputRange: [-CARD_GAP, 0],
                 }),
-                opacity: collapse,
+                opacity: space,
               },
             ]
       }
@@ -167,6 +168,7 @@ export function SwipeToTend({ onTend, children }: SwipeToTendProps) {
       </Animated.View>
       <Animated.View
         {...responder.panHandlers}
+        onLayout={(event) => motion.measure(event.nativeEvent.layout.height)}
         style={{
           opacity: dx.interpolate({
             extrapolate: "clamp",
@@ -176,14 +178,14 @@ export function SwipeToTend({ onTend, children }: SwipeToTendProps) {
           transform: [{ translateX: dx }],
         }}
       >
-        <View>{children}</View>
+        <View>{children(() => void motion.tend())}</View>
       </Animated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  closing: {
+  folded: {
     overflow: "hidden",
   },
   underlay: {

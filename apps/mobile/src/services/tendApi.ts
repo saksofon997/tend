@@ -226,7 +226,9 @@ export class TendApi {
   }
 
   async deleteActivity(eventId: string) {
-    return this.request<{ ok: true }>(`/api/v1/activity/${eventId}`, { method: "DELETE" });
+    return this.request<{ item: ItemResponse }>(`/api/v1/activity/${eventId}`, {
+      method: "DELETE",
+    });
   }
 
   async listAvailability() {

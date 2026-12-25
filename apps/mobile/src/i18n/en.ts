@@ -148,6 +148,7 @@ export const en = {
   "errors.item.rhythmMin": "Rhythm must be at least 1 day",
   "errors.notifications.enable": "Could not enable notifications on this device.",
   "errors.notifications.disable": "Could not disable notifications on this device.",
+  "errors.offline": "Check your connection, then try again.",
   "errors.retry": "Please try again.",
   "errors.createAccount": "Unable to create account",
   "errors.forgotPassword": "Unable to send a reset link",

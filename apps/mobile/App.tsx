@@ -29,6 +29,7 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { ActivityFilters } from "@components/activity-filters";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
@@ -70,6 +71,11 @@ import type {
   TendItemType,
   TendPreset,
 } from "@tend/domain";
+import {
+  EMPTY_ACTIVITY_FILTERS,
+  isDateRangeReversed,
+  toActivityListParams,
+} from "@utils/activityFilters";
 import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
@@ -1936,28 +1942,21 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
 }
 
 function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
-  const [name, setName] = useState("");
+  const [values, setValues] = useState(EMPTY_ACTIVITY_FILTERS);
   const [debouncedName, setDebouncedName] = useState("");
-  const [type, setType] = useState<"" | "must" | "want">("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const { name, type, from, to } = values;
 
   useEffect(() => {
-    const handle = setTimeout(() => setDebouncedName(name), 250);
+    const handle = setTimeout(() => setDebouncedName(name), name ? 250 : 0);
     return () => clearTimeout(handle);
   }, [name]);
 
-  const invertedDates = Boolean(from && to && from > to);
   const filters = useMemo(
-    () => ({
-      q: debouncedName.trim() || undefined,
-      type: type || undefined,
-      from: from && !invertedDates ? from : undefined,
-      to: to && !invertedDates ? to : undefined,
-    }),
-    [debouncedName, type, from, to, invertedDates],
+    () => toActivityListParams({ name: debouncedName, type, from, to }),
+    [debouncedName, type, from, to],
   );
   const filtersActive = Boolean(filters.q || filters.type || filters.from || filters.to);
+  const reversedDates = isDateRangeReversed(values);
   const { deleteActivity, error, events, groups, loading, updateActivity } = useActivityEvents(
     api,
     filters,
@@ -1984,8 +1983,8 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
   }
 
   return (
-    <ScreenScroll>
-      <View style={styles.pageHeader}>
+    <ScreenScroll keyboardShouldPersistTaps="handled">
+      <View style={styles.activityHeader}>
         {onBack ? (
           <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
             <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
@@ -1995,93 +1994,18 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
         <Text style={styles.pageSubtitle}>{t("activity.subtitle")}</Text>
       </View>
 
-      <View style={styles.settingsCard}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.cardTitle}>{t("activity.search.title")}</Text>
-          {filtersActive ? (
-            <Pressable
-              onPress={() => {
-                setName("");
-                setDebouncedName("");
-                setType("");
-                setFrom("");
-                setTo("");
-              }}
-              style={styles.authTextButton}
-            >
-              <Text style={styles.authTextButtonLabel}>{t("activity.search.clear")}</Text>
-            </Pressable>
-          ) : null}
-        </View>
+      <ActivityFilters values={values} onChange={setValues} />
 
-        <Field label={t("activity.search.name")}>
-          <TextInput
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder={t("activity.search.namePlaceholder")}
-            placeholderTextColor={colors.textMuted}
-            value={name}
-            onChangeText={setName}
-            style={styles.input}
-          />
-        </Field>
-
-        <Field label={t("activity.search.type")}>
-          <View style={styles.chipRow}>
-            <Chip
-              label={t("activity.search.typeAll")}
-              selected={type === ""}
-              onPress={() => setType("")}
-            />
-            <Chip
-              label={t("type.must")}
-              selected={type === "must"}
-              onPress={() => setType("must")}
-            />
-            <Chip
-              label={t("type.want")}
-              selected={type === "want"}
-              onPress={() => setType("want")}
-            />
-          </View>
-        </Field>
-
-        <View style={styles.activityDateFilterRow}>
-          <View style={styles.activityDateFilterField}>
-            <Field label={t("activity.search.from")}>
-              <DatePickerField
-                value={from}
-                onChange={setFrom}
-                placeholder={t("activity.search.anyDate")}
-                accessibilityLabel={t("activity.search.from")}
-                invalid={invertedDates}
-              />
-            </Field>
-          </View>
-          <View style={styles.activityDateFilterField}>
-            <Field label={t("activity.search.to")}>
-              <DatePickerField
-                value={to}
-                onChange={setTo}
-                placeholder={t("activity.search.anyDate")}
-                accessibilityLabel={t("activity.search.to")}
-                invalid={invertedDates}
-              />
-            </Field>
-          </View>
-        </View>
-      </View>
-
-      {error ? <AlertBox message={error} tone="error" /> : null}
-      {loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
-      {!loading && events.length === 0 ? (
+      {!reversedDates && error ? <AlertBox message={error} tone="error" /> : null}
+      {!reversedDates && loading ? <ActivitySkeleton label={t("common.loadingActivity")} /> : null}
+      {!reversedDates && !loading && events.length === 0 ? (
         <EmptyState
           title={t(filtersActive ? "activity.empty.filtered.title" : "activity.empty.title")}
           body={t(filtersActive ? "activity.empty.filtered.body" : "activity.empty.body")}
         />
       ) : null}
 
-      {!loading
+      {!reversedDates && !loading
         ? groups.map((group) => (
             <View key={group.label} style={styles.section}>
               <View style={styles.sectionHeader}>
@@ -3782,12 +3706,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  activityDateFilterRow: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  activityDateFilterField: {
-    flex: 1,
+  activityHeader: {
+    marginBottom: spacing.md,
   },
   activityRow: {
     alignItems: "center",

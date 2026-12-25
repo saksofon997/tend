@@ -81,35 +81,28 @@ export function LandingPage() {
   return (
     <div className="relative flex min-h-screen flex-col">
       <TendSceneBackground />
-      <header className="tend-marketing-column relative z-10 flex items-center justify-between py-6">
-        <TendLogoLink imageClassName="h-8 w-auto" priority />
-        <div className="flex items-center gap-2">
-          <LanguageSelect id="landing-language" />
-          <Button variant="ghost" size="sm" asChild>
+      <header className="tend-marketing-column relative z-10 flex items-center justify-between gap-2 py-3 sm:py-5">
+        <TendLogoLink imageClassName="h-7 w-auto sm:h-8" priority />
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <LanguageSelect id="landing-language" className="w-[6.25rem]" />
+          <Button variant="secondary" size="sm" className="h-9" asChild>
             <Link href={appUrl("/login")}>{t("landing.signIn")}</Link>
           </Button>
         </div>
       </header>
 
-      <main className="tend-marketing-column relative z-10 flex flex-1 flex-col pb-12 pt-4 lg:pt-10">
-        <section className="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-12 xl:gap-16">
-          <div className="max-w-xl">
-            <p className="text-sm font-medium text-primary">{t("landing.eyebrow")}</p>
-            <h1 className="mt-3 font-display text-[length:var(--tend-text-2xl)] font-medium leading-tight text-balance text-foreground sm:text-[length:var(--tend-text-3xl)]">
+      <main className="tend-marketing-column relative z-10 flex flex-1 flex-col pb-12 pt-3 sm:pt-6 lg:pt-10">
+        <section className="grid gap-8 sm:gap-10 lg:grid-cols-2 lg:items-center lg:gap-12 xl:gap-16">
+          <div className="min-w-0 max-w-xl">
+            <h1 className="font-display text-[length:var(--tend-text-hero)] font-medium leading-[1.15] text-balance text-foreground">
               {t("landing.title")}
             </h1>
-            <p className="mt-4 max-w-prose text-base leading-relaxed text-muted-foreground text-pretty">
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground text-pretty sm:text-[length:var(--tend-text-lg)]">
               {t("landing.subtitle")}
             </p>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button size="lg" asChild>
-                <Link href={appUrl("/register")}>{t("landing.createAccount")}</Link>
-              </Button>
-              <Button variant="secondary" size="lg" asChild>
-                <Link href={appUrl("/login")}>{t("landing.signIn")}</Link>
-              </Button>
-            </div>
+            <Button size="lg" className="mt-6 h-12 w-full px-8 sm:mt-8 sm:w-auto" asChild>
+              <Link href={appUrl("/register")}>{t("landing.createAccount")}</Link>
+            </Button>
           </div>
 
           <div className="w-full min-w-0">
@@ -179,20 +172,30 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        <section aria-labelledby="landing-closing-title" className={LANDING_SECTION_CLASS}>
+          <LandingSectionIntro id="landing-closing-title" title={t("landing.closing.title")}>
+            <Button size="lg" className="mt-5" asChild>
+              <Link href={appUrl("/register")}>{t("landing.createAccount")}</Link>
+            </Button>
+          </LandingSectionIntro>
+        </section>
       </main>
 
       <div className="relative z-10">
-        <SiteFooter />
+        <SiteFooter variant="landing" />
       </div>
     </div>
   );
 }
 
 function LandingSectionIntro({
+  children,
   id,
   subtitle,
   title,
 }: {
+  children?: ReactNode;
   id: string;
   subtitle?: string;
   title: string;
@@ -205,6 +208,7 @@ function LandingSectionIntro({
       {subtitle ? (
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground text-pretty">{subtitle}</p>
       ) : null}
+      {children}
     </div>
   );
 }

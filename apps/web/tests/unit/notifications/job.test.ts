@@ -248,6 +248,70 @@ describe("notification job", () => {
     );
   });
 
+  it("does not claim nothing needed tending when zero events are logged and an item needs attention", async () => {
+    const { logger } = createLogger();
+    const now = new Date("2026-06-24T12:00:00.000Z");
+    listPushSubscriptions.mockImplementation(() =>
+      Promise.resolve([
+        subscription({
+          id: "sub-weekly-attention",
+          userId: "user-weekly-attention",
+          lastWeeklySupportAt: null,
+        }),
+      ]),
+    );
+    listRecentEventsForUser.mockImplementation(() => Promise.resolve([]));
+    getReminderResponseForUser.mockImplementation(() =>
+      Promise.resolve({
+        reminders: [
+          {
+            itemId: "item-attention-1",
+            name: "Water plants",
+            type: "must",
+            rhythmDays: 7,
+            lifeArea: "household",
+            status: "needs_attention",
+            daysSinceLastTended: 10,
+            lastTendedAt: "2026-06-14T12:00:00.000Z",
+            emphasis: "strong",
+            visibility: "now",
+          },
+        ],
+        surfaceNow: [
+          {
+            itemId: "item-attention-1",
+            name: "Water plants",
+            type: "must",
+            rhythmDays: 7,
+            lifeArea: "household",
+            status: "needs_attention",
+            daysSinceLastTended: 10,
+            lastTendedAt: "2026-06-14T12:00:00.000Z",
+            emphasis: "strong",
+            visibility: "now",
+          },
+        ],
+        nextWindowAt: null,
+        inAvailabilityWindow: true,
+      }),
+    );
+
+    let sentBody = "";
+    const result = await runNotificationJob({} as never, {
+      now,
+      logger,
+      sendPush: async (_subscription, request) => {
+        expect(request.kind).toBe("weekly_support");
+        sentBody = request.body;
+        return { ok: true, invalidToken: false, error: null };
+      },
+    });
+
+    expect(result.sent).toBe(1);
+    expect(sentBody.toLowerCase()).not.toContain("nothing needed");
+    expect(sentBody.toLowerCase()).not.toContain("nothing was tended");
+  });
+
   it("sends at most one reminder during an availability window even when the job runs again", async () => {
     const { logger, messages } = createLogger();
     const now = new Date("2026-06-15T18:30:00.000Z");

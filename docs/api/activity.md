@@ -47,7 +47,8 @@ Correct a tended event date. Recomputes the parent item's `lastTendedAt` from th
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| tendedAt | ISO datetime | yes | Corrected tended timestamp |
+| tendedOn | `YYYY-MM-DD` | one of the two | Corrected calendar day, read in the user's saved timezone. Today is stored as now. Wins over `tendedAt` |
+| tendedAt | ISO datetime | one of the two | Corrected tended timestamp |
 
 **Responses**
 

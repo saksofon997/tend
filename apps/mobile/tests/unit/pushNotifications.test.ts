@@ -1,23 +1,5 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { storageCalls } from "../helpers/nativeModuleMocks";
-import "../helpers/nativeModuleMocks";
-
-let permissionStatus = "granted";
-let cancelScheduledCalls = 0;
-
-mock.module("expo-notifications", () => ({
-  AndroidImportance: { DEFAULT: 3 },
-  cancelAllScheduledNotificationsAsync: async () => {
-    cancelScheduledCalls += 1;
-  },
-  getDevicePushTokenAsync: async () => {
-    return { data: "native-fcm-token-test" };
-  },
-  getPermissionsAsync: async () => ({ status: permissionStatus }),
-  requestPermissionsAsync: async () => ({ status: permissionStatus }),
-  setNotificationChannelAsync: async () => undefined,
-  setNotificationHandler: () => undefined,
-}));
+import { beforeEach, describe, expect, it } from "bun:test";
+import { notificationsState, storageCalls, storedValues } from "../helpers/nativeModuleMocks";
 
 const { clearScheduledPushNotifications, disablePushNotifications, registerForPushNotifications } =
   await import("@api/pushNotifications");
@@ -25,12 +7,13 @@ const { clearScheduledPushNotifications, disablePushNotifications, registerForPu
 describe("push notifications", () => {
   beforeEach(() => {
     storageCalls.length = 0;
-    permissionStatus = "granted";
-    cancelScheduledCalls = 0;
+    storedValues.clear();
+    notificationsState.permissionStatus = "granted";
+    notificationsState.cancelScheduledCalls = 0;
   });
 
   it("registers a native device push token for server-side FCM sends", async () => {
-    const result = await registerForPushNotifications();
+    const result = await registerForPushNotifications("ana");
 
     expect(result).toEqual({
       status: "registered",
@@ -38,13 +21,14 @@ describe("push notifications", () => {
     });
     expect(storageCalls).toEqual([
       { action: "set", key: "tend.pushToken", value: "native-fcm-token-test" },
+      { action: "set", key: "tend.pushTokenOwner", value: "ana" },
     ]);
   });
 
   it("does not store a token when permission is denied", async () => {
-    permissionStatus = "denied";
+    notificationsState.permissionStatus = "denied";
 
-    const result = await registerForPushNotifications();
+    const result = await registerForPushNotifications("ana");
 
     expect(result.status).toBe("denied");
     expect(storageCalls).toEqual([]);
@@ -53,13 +37,16 @@ describe("push notifications", () => {
   it("clears any local schedules left from older app versions", async () => {
     await clearScheduledPushNotifications();
 
-    expect(cancelScheduledCalls).toBe(1);
+    expect(notificationsState.cancelScheduledCalls).toBe(1);
   });
 
   it("removes local token state when notifications are disabled", async () => {
     await disablePushNotifications();
 
-    expect(storageCalls).toEqual([{ action: "remove", key: "tend.pushToken" }]);
-    expect(cancelScheduledCalls).toBe(1);
+    expect(storageCalls).toEqual([
+      { action: "remove", key: "tend.pushToken" },
+      { action: "remove", key: "tend.pushTokenOwner" },
+    ]);
+    expect(notificationsState.cancelScheduledCalls).toBe(1);
   });
 });

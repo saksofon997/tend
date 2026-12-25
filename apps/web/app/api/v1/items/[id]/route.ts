@@ -7,13 +7,14 @@ import {
   resolveSharedWithUserId,
   sharedUserForItem,
 } from "@/lib/items/sharing";
+import { tendedInstant } from "@/lib/items/tended-day";
 import { formatZodError, updateItemSchema } from "@/lib/items/validation";
 import { timezoneForUser } from "@/lib/users/timezone";
 import {
-  ITEM_EVENT_LIST_LIMIT,
   deleteItemForUser,
-  getEventsForItem,
   getItemForUser,
+  getRecentEventsForItem,
+  getTendedInstantsForItem,
   updateItemForUser,
 } from "@tend/db";
 import { buildItemRegularity, calendarDaysBetween } from "@tend/domain";
@@ -39,8 +40,9 @@ export async function GET(_request: Request, context: RouteContext) {
     return jsonError("Item not found", 404);
   }
 
-  const [events, sharedUserMap, timeZone] = await Promise.all([
-    getEventsForItem(database, userOrError.id, id),
+  const [recentEvents, tendedInstants, sharedUserMap, timeZone] = await Promise.all([
+    getRecentEventsForItem(database, userOrError.id, id),
+    getTendedInstantsForItem(database, userOrError.id, id),
     getSharedUserMapForItems(database, userOrError.id, [item]),
     timezoneForUser(database, userOrError.id),
   ]);
@@ -53,8 +55,8 @@ export async function GET(_request: Request, context: RouteContext) {
       userOrError.id,
       timeZone,
     ),
-    recentEvents: events.slice(0, ITEM_EVENT_LIST_LIMIT).map(serializeTendEvent),
-    regularity: buildItemRegularity(events, now, timeZone),
+    recentEvents: recentEvents.map(serializeTendEvent),
+    regularity: buildItemRegularity(tendedInstants, now, timeZone),
   });
 }
 
@@ -86,15 +88,25 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const now = new Date();
   const timeZone = await timezoneForUser(database, userOrError.id);
-  // Forms send a whole date at noon UTC, so the same day means the user left it alone.
+  const requestedLastTendedAt = tendedInstant(
+    parsed.data.lastTendedOn,
+    parsed.data.lastTendedAt,
+    timeZone,
+    now,
+  );
+  // Forms send a whole date without its real time, so the same day means the user left it alone.
   const keepsLastTendedDay =
-    parsed.data.lastTendedAt &&
+    requestedLastTendedAt &&
     existing.lastTendedAt &&
-    calendarDaysBetween(existing.lastTendedAt, parsed.data.lastTendedAt, timeZone) === 0;
-  const nextLastTendedAt =
-    parsed.data.lastTendedAt === undefined || keepsLastTendedDay
+    calendarDaysBetween(existing.lastTendedAt, requestedLastTendedAt, timeZone) === 0;
+  let nextLastTendedAt =
+    requestedLastTendedAt === undefined || keepsLastTendedDay
       ? existing.lastTendedAt
-      : parsed.data.lastTendedAt;
+      : requestedLastTendedAt;
+  if (requestedLastTendedAt === null) {
+    const [latest] = await getRecentEventsForItem(database, userOrError.id, id, 1);
+    nextLastTendedAt = latest?.tendedAt ?? null;
+  }
   const nextRhythmDays = parsed.data.rhythmDays ?? existing.rhythmDays;
 
   const updatePayload: {
@@ -120,8 +132,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (parsed.data.lifeArea !== undefined) {
     updatePayload.lifeArea = parsed.data.lifeArea;
   }
-  if (parsed.data.lastTendedAt !== undefined && !keepsLastTendedDay) {
-    updatePayload.lastTendedAt = parsed.data.lastTendedAt;
+  if (requestedLastTendedAt !== undefined && !keepsLastTendedDay) {
+    updatePayload.lastTendedAt = requestedLastTendedAt;
   }
   if (parsed.data.archived === true) {
     updatePayload.archivedAt = now;
@@ -132,11 +144,15 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   if (parsed.data.sharedWithEmail !== undefined) {
     try {
-      updatePayload.sharedWithUserId = await resolveSharedWithUserId(
+      const sharedWithUserId = await resolveSharedWithUserId(
         database,
         userOrError,
         parsed.data.sharedWithEmail,
       );
+      // A collaborator sees the owner as their friend; resending that email must not replace the collaborator.
+      if (sharedWithUserId !== existing.userId) {
+        updatePayload.sharedWithUserId = sharedWithUserId;
+      }
     } catch (error) {
       return jsonError(error instanceof Error ? error.message : "Unable to share this item", 400);
     }

@@ -1,19 +1,21 @@
 import { colors, dewSoft, fonts, radius, spacing } from "@/theme";
-import type { LucideIcon } from "lucide-react-native";
+import { type LucideIcon, X } from "lucide-react-native";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 interface ChipProps {
   label: string;
-  selected: boolean;
+  selected?: boolean;
   onPress: () => void;
   Icon?: LucideIcon;
+  removeLabel?: string;
 }
 
-export function Chip({ label, selected, onPress, Icon }: ChipProps) {
+export function Chip({ label, selected = false, onPress, Icon, removeLabel }: ChipProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityLabel={removeLabel}
+      accessibilityState={removeLabel ? undefined : { selected }}
       style={({ pressed }) => [
         styles.chip,
         selected ? styles.chipSelected : null,
@@ -31,6 +33,7 @@ export function Chip({ label, selected, onPress, Icon }: ChipProps) {
         />
       ) : null}
       <Text style={[styles.label, selected ? styles.labelSelected : null]}>{label}</Text>
+      {removeLabel ? <X size={16} strokeWidth={1.5} color={colors.textMuted} /> : null}
     </Pressable>
   );
 }
@@ -44,8 +47,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 6,
     justifyContent: "center",
+    maxWidth: "100%",
     minHeight: 44,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   chipSelected: {
     backgroundColor: colors.primaryMuted,
@@ -55,6 +60,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   label: {
+    flexShrink: 1,
     color: colors.textMuted,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,

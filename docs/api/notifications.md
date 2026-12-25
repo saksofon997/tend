@@ -1,3 +1,18 @@
+### `GET /api/v1/push-subscriptions`
+
+List the signed-in user's registered devices. The mobile app uses it to check that a token stored by an older app version belongs to the current account before reusing it.
+
+**Auth:** Session cookie (required)
+
+**Responses**
+
+| Status | Body | Description |
+|--------|------|-------------|
+| 200 | `{ subscriptions: PushSubscription[] }` | The user's devices, oldest first |
+| 401 | `{ error: string }` | Not signed in |
+
+---
+
 ### `POST /api/v1/push-subscriptions`
 
 Save or refresh the signed-in user's native FCM device token for server-side reminder notifications.
@@ -10,6 +25,7 @@ Save or refresh the signed-in user's native FCM device token for server-side rem
 |-------|------|----------|-------------|
 | token | string | yes | Native FCM device token returned by the mobile app |
 | platform | `"ios"` \| `"android"` | yes | Device platform |
+| locale | `"en"` \| `"sr"` | no | Language for notifications on this device. When omitted, a language saved earlier for the token is kept |
 
 **Responses**
 
@@ -22,14 +38,14 @@ Save or refresh the signed-in user's native FCM device token for server-side rem
 **Example**
 
 ```json
-{ "token": "fcm-device-token-example", "platform": "android" }
+{ "token": "fcm-device-token-example", "platform": "android", "locale": "sr" }
 ```
 
 ---
 
 ### `DELETE /api/v1/push-subscriptions`
 
-Remove a saved push token for the signed-in user.
+Remove a saved push token for the signed-in user. The user's other devices stay registered. The mobile app calls this for the current device before `POST /api/v1/auth/logout`, which does not remove push tokens itself.
 
 **Auth:** Session cookie (required)
 
@@ -80,4 +96,5 @@ Run the server-side reminder notification job. Production scheduling is handled 
 - Notifications defer to the user's next availability window when one is configured.
 - At most one push is sent during each availability-window occurrence (for example a 17:00–19:00 window). Later job runs in that same window are skipped, including a different item.
 - When no availability window is configured, repeats on the same device are throttled for 23 hours regardless of item.
+- Reminder and weekly note text exists in English and Serbian (`en`, `sr`); the job uses the `locale` saved with each device and falls back to English when it is missing.
 - Re-saving the same device token does not clear notification history.

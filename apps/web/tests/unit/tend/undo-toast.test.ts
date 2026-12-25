@@ -3,9 +3,10 @@ import { UndoToast } from "@/components/tend/undo-toast";
 import { I18nProvider } from "@/lib/i18n/client";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
-import { type Root, createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 
 let root: Root;
+let createRoot: typeof import("react-dom/client").createRoot;
 let dismissed = 0;
 let undone = 0;
 
@@ -15,8 +16,10 @@ const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
 const pointer = (type: "pointerover" | "pointerout") =>
   act(() => void toast().dispatchEvent(new PointerEvent(type, { bubbles: true })));
 
-beforeAll(() => {
+beforeAll(async () => {
   GlobalRegistrator.register();
+  // react-dom decides at import whether a DOM exists, and other test files share that module.
+  ({ createRoot } = await import("react-dom/client"));
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 });
 

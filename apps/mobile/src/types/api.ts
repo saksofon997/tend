@@ -59,6 +59,7 @@ export interface TendEventResponse {
 
 export interface ItemRegularityResponse {
   tendedDates: string[];
+  tendedDayEventCounts?: Record<string, number>;
   tendedDayCount: number;
   tendedDaysThisMonth: number;
   typicalGapDays: number | null;
@@ -108,6 +109,7 @@ export interface PushSubscriptionResponse {
   id: string;
   token: string;
   platform: "ios" | "android";
+  locale: "en" | "sr" | null;
   createdAt: string;
   updatedAt: string;
 }

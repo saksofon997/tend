@@ -7,16 +7,18 @@ import { t } from "@i18n";
 import { formatRelativeFromDays, formatRelativeShort } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
 import { Clock3, Repeat } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 interface ItemCardProps {
   item: ItemResponse;
   onOpen: () => void;
   /** Resolves to whether it saved. */
   onTend: () => Promise<boolean>;
+  /** 1 shows the sage wash on newly added care, 0 is plain paper. */
+  highlight?: Animated.Value;
 }
 
-export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
+export function ItemCard({ item, onOpen, onTend, highlight }: ItemCardProps) {
   const mustAttention = item.type === "must" && item.status === "needs_attention";
   const spoken = [
     item.name,
@@ -41,6 +43,15 @@ export function ItemCard({ item, onOpen, onTend }: ItemCardProps) {
         onPress={onOpen}
         style={[styles.card, mustAttention ? styles.mustAttention : null]}
       >
+        {highlight ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.highlight,
+              { opacity: highlight.interpolate({ inputRange: [0, 1], outputRange: [0, 0.22] }) },
+            ]}
+          />
+        ) : null}
         <LifeAreaTile area={item.lifeArea} status={item.status} raised={mustAttention} />
         <View style={styles.text}>
           <Text style={styles.name}>{item.name}</Text>
@@ -71,6 +82,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.md,
     padding: spacing.lg,
+    ...thoughtRadius,
+  },
+  highlight: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.sage,
     ...thoughtRadius,
   },
   mustAttention: {

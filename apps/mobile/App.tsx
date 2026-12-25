@@ -10,6 +10,7 @@ import {
 import { tendFonts } from "@/fonts";
 import { colors, dew, dewSoft, fonts, radius, spacing, thoughtRadius } from "@/theme";
 import type { ActivityEntryResponse, ItemResponse, ReminderResponse, UserResponse } from "@/types";
+import { type Arrival, saveNewCare } from "@/utils/arrival";
 import { formatDisplayDate } from "@/utils/dates";
 import {
   DEW_DROP_SIZE,
@@ -49,6 +50,7 @@ import { StatRow } from "@components/stat-row";
 import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
+import { useArrivalReveal } from "@hooks/useArrivalReveal";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
@@ -103,7 +105,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -543,6 +554,15 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
+  const [arrival, setArrival] = useState<Arrival | null>(null);
+  const clearArrival = useCallback(() => setArrival(null), []);
+
+  useEffect(() => {
+    if (activeTab !== "home") {
+      clearArrival();
+    }
+  }, [activeTab, clearArrival]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -564,7 +584,16 @@ function AuthedApp({
       <AnimatedTabScreen activeTab={activeTab}>
         {(tab) => {
           if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
+            return (
+              <HomeScreen
+                api={api}
+                user={user}
+                arrival={arrival}
+                onArrivalRevealed={clearArrival}
+                lifeAreaFilter={lifeAreaFilter}
+                onLifeAreaFilterChange={setLifeAreaFilter}
+              />
+            );
           }
 
           if (tab === "reflections") {
@@ -576,7 +605,15 @@ function AuthedApp({
           }
 
           if (tab === "add") {
-            return <AddItemScreen api={api} onSaved={() => setActiveTab("home")} />;
+            return (
+              <AddItemScreen
+                api={api}
+                onSaved={(saved) => {
+                  setArrival(saved);
+                  setActiveTab("home");
+                }}
+              />
+            );
           }
 
           if (tab === "checkIn") {
@@ -1740,7 +1777,21 @@ function PromoPager({
   );
 }
 
-function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
+function HomeScreen({
+  api,
+  user,
+  arrival,
+  onArrivalRevealed,
+  lifeAreaFilter,
+  onLifeAreaFilterChange,
+}: {
+  api: TendApi;
+  user: UserResponse;
+  arrival: Arrival | null;
+  onArrivalRevealed: () => void;
+  lifeAreaFilter: LifeArea | null;
+  onLifeAreaFilterChange: (area: LifeArea | null) => void;
+}) {
   const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint();
@@ -1750,13 +1801,18 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     error,
     groups,
     items,
-    lifeAreaFilter,
     loadItems,
     loading,
     markTended: markTendedItem,
     refreshing,
-    setLifeAreaFilter,
-  } = useHomeItems(api);
+  } = useHomeItems(api, lifeAreaFilter);
+  const reveal = useArrivalReveal({
+    arrival,
+    filter: lifeAreaFilter,
+    items,
+    loading,
+    onRevealed: onArrivalRevealed,
+  });
 
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
@@ -1818,63 +1874,86 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
 
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
-        <View style={styles.pageHeader}>
-          <Image
-            accessibilityLabel={t("app.logo")}
-            resizeMode="contain"
-            source={require("./assets/tend-logo.png")}
-            style={styles.homeLogo}
-          />
-          <Text style={styles.pageTitle}>{t("home.title", { name: user.displayName })}</Text>
-          {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
+      <ScreenScroll
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        scrollRef={reveal.scrollRef}
+        onScrollBeginDrag={reveal.keepUserScroll}
+      >
+        <View ref={reveal.contentRef} collapsable={false}>
+          <View style={styles.pageHeader}>
+            <Image
+              accessibilityLabel={t("app.logo")}
+              resizeMode="contain"
+              source={require("./assets/tend-logo.png")}
+              style={styles.homeLogo}
+            />
+            <Text style={styles.pageTitle}>{t("home.title", { name: user.displayName })}</Text>
+            {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
+          </View>
+
+          {error ? <AlertBox message={error} tone="error" /> : null}
+          {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
+
+          {!loading && items.length === 0 ? (
+            <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
+          ) : null}
+
+          {!loading && items.length > 0 ? (
+            <>
+              <LifeAreaFilter
+                items={items}
+                selected={lifeAreaFilter}
+                onChange={onLifeAreaFilterChange}
+              />
+              {reveal.hiddenName !== undefined ? (
+                <ArrivalNotice
+                  name={reveal.hiddenName}
+                  onShow={() => {
+                    reveal.allowScroll();
+                    onLifeAreaFilterChange(null);
+                  }}
+                />
+              ) : null}
+              {swipeHint.visible ? (
+                <View style={styles.swipeHint}>
+                  <MoveHorizontal size={16} strokeWidth={1.5} color={colors.textMuted} />
+                  <Text style={styles.swipeHintText}>{t("home.swipeHint")}</Text>
+                </View>
+              ) : null}
+              <AttentionSection
+                key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
+                title={t("sections.needsAttention")}
+                count={groups.needsAttention.length}
+                defaultOpen={sectionDefaults.needsAttention}
+                items={groups.needsAttention}
+                onOpen={setDetailItem}
+                onTend={handleMarkTended}
+                reveal={reveal}
+              />
+              <AttentionSection
+                key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
+                title={t("sections.gettingStale")}
+                count={groups.gettingStale.length}
+                defaultOpen={sectionDefaults.gettingStale}
+                items={groups.gettingStale}
+                onOpen={setDetailItem}
+                onTend={handleMarkTended}
+                reveal={reveal}
+              />
+              <AttentionSection
+                key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
+                title={t("sections.lookingGood")}
+                count={groups.lookingGood.length}
+                defaultOpen={sectionDefaults.lookingGood}
+                items={groups.lookingGood}
+                onOpen={setDetailItem}
+                onTend={handleMarkTended}
+                reveal={reveal}
+              />
+            </>
+          ) : null}
         </View>
-
-        {error ? <AlertBox message={error} tone="error" /> : null}
-        {loading ? <HomeItemsSkeleton label={t("common.loadingItems")} /> : null}
-
-        {!loading && items.length === 0 ? (
-          <EmptyState title={t("home.empty.title")} body={t("home.empty.body")} />
-        ) : null}
-
-        {!loading && items.length > 0 ? (
-          <>
-            <LifeAreaFilter items={items} selected={lifeAreaFilter} onChange={setLifeAreaFilter} />
-            {swipeHint.visible ? (
-              <View style={styles.swipeHint}>
-                <MoveHorizontal size={16} strokeWidth={1.5} color={colors.textMuted} />
-                <Text style={styles.swipeHintText}>{t("home.swipeHint")}</Text>
-              </View>
-            ) : null}
-            <AttentionSection
-              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
-              title={t("sections.needsAttention")}
-              count={groups.needsAttention.length}
-              defaultOpen={sectionDefaults.needsAttention}
-              items={groups.needsAttention}
-              onOpen={setDetailItem}
-              onTend={handleMarkTended}
-            />
-            <AttentionSection
-              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
-              title={t("sections.gettingStale")}
-              count={groups.gettingStale.length}
-              defaultOpen={sectionDefaults.gettingStale}
-              items={groups.gettingStale}
-              onOpen={setDetailItem}
-              onTend={handleMarkTended}
-            />
-            <AttentionSection
-              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
-              title={t("sections.lookingGood")}
-              count={groups.lookingGood.length}
-              defaultOpen={sectionDefaults.lookingGood}
-              items={groups.lookingGood}
-              onOpen={setDetailItem}
-              onTend={handleMarkTended}
-            />
-          </>
-        ) : null}
 
         <Modal
           animationType="slide"
@@ -2457,7 +2536,13 @@ function ActivityEventRow({
   );
 }
 
-function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
+function AddItemScreen({
+  api,
+  onSaved,
+}: {
+  api: TendApi;
+  onSaved: (arrival: Arrival) => void;
+}) {
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [values, setValues] = useState({
     name: "",
@@ -2492,26 +2577,31 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
     setError(null);
 
     try {
-      await api.createItem({
-        name: formValues.name.trim(),
-        type: formValues.type,
-        rhythmDays: formValues.rhythmDays,
-        lifeArea: formValues.lifeArea,
-        lastTendedAt: dateInputToIso(formValues.lastTendedDate),
-        sharedWithEmail: formValues.sharedWithEmail.trim() || null,
-      });
-      setValues({
-        name: "",
-        type: "want",
-        rhythmDays: 7,
-        lifeArea: null,
-        lastTendedDate: todayDate,
-        sharedWithEmail: "",
-      });
-      setSelectedPresetName(undefined);
-      setShowSuggestions(false);
-      setFormKey((current) => current + 1);
-      onSaved();
+      await saveNewCare(
+        () =>
+          api.createItem({
+            name: formValues.name.trim(),
+            type: formValues.type,
+            rhythmDays: formValues.rhythmDays,
+            lifeArea: formValues.lifeArea,
+            lastTendedAt: dateInputToIso(formValues.lastTendedDate),
+            sharedWithEmail: formValues.sharedWithEmail.trim() || null,
+          }),
+        (arrival) => {
+          setValues({
+            name: "",
+            type: "want",
+            rhythmDays: 7,
+            lifeArea: null,
+            lastTendedDate: todayDate,
+            sharedWithEmail: "",
+          });
+          setSelectedPresetName(undefined);
+          setShowSuggestions(false);
+          setFormKey((current) => current + 1);
+          onSaved(arrival);
+        },
+      );
     } catch (saveError) {
       setError(getErrorMessage(saveError, t("errors.item.create")));
     } finally {
@@ -3019,6 +3109,7 @@ function AttentionSection({
   items,
   onOpen,
   onTend,
+  reveal,
 }: {
   title: string;
   count: number;
@@ -3026,8 +3117,18 @@ function AttentionSection({
   items: ItemResponse[];
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
+  reveal: ReturnType<typeof useArrivalReveal>;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const revealId = items.some((item) => item.id === reveal.revealId) ? reveal.revealId : null;
+  const [open, setOpen] = useState(defaultOpen || revealId !== null);
+  const [openedFor, setOpenedFor] = useState(revealId);
+
+  if (revealId !== openedFor) {
+    setOpenedFor(revealId);
+    if (revealId !== null) {
+      setOpen(true);
+    }
+  }
 
   if (count === 0) {
     return null;
@@ -3050,12 +3151,18 @@ function AttentionSection({
       {open ? (
         <View style={styles.listStack}>
           {items.map((item) => (
-            <ItemCard
+            <View
               key={item.id}
-              item={item}
-              onOpen={() => onOpen(item)}
-              onTend={() => onTend(item.id)}
-            />
+              ref={item.id === revealId ? reveal.cardRef : undefined}
+              collapsable={false}
+            >
+              <ItemCard
+                item={item}
+                highlight={item.id === revealId ? reveal.highlight : undefined}
+                onOpen={() => onOpen(item)}
+                onTend={() => onTend(item.id)}
+              />
+            </View>
           ))}
         </View>
       ) : null}
@@ -3254,6 +3361,17 @@ function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }
   );
 }
 
+function ArrivalNotice({ name, onShow }: { name: string; onShow: () => void }) {
+  return (
+    <View style={styles.arrivalNotice}>
+      <Text style={styles.arrivalNoticeText}>{t("items.add.arrivedHidden", { name })}</Text>
+      <Pressable accessibilityRole="link" onPress={onShow} style={styles.arrivalNoticeLink}>
+        <Text style={styles.arrivalNoticeLinkText}>{t("items.add.showAdded")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.emptyState}>
@@ -3269,15 +3387,21 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollRef,
+  onScrollBeginDrag,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollRef?: RefObject<ScrollView | null>;
+  onScrollBeginDrag?: () => void;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        ref={scrollRef}
+        onScrollBeginDrag={onScrollBeginDrag}
         style={styles.screen}
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
@@ -3551,6 +3675,30 @@ const styles = StyleSheet.create({
   },
   listStack: {
     gap: 10,
+  },
+  arrivalNotice: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: radius.md,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
+  arrivalNoticeText: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  arrivalNoticeLink: {
+    alignSelf: "flex-start",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  arrivalNoticeLinkText: {
+    color: colors.primary,
+    fontFamily: fonts.bodySemibold,
+    fontSize: 14,
+    textDecorationLine: "underline",
   },
   cardTitle: {
     color: colors.text,

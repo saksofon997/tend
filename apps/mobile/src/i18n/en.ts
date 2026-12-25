@@ -124,6 +124,7 @@ export const en = {
   "common.none": "None",
   "common.refresh": "Refresh",
   "common.remove": "Remove",
+  "common.retry": "Retry",
   "common.saving": "Saving…",
   "common.saveSettings": "Save settings",
   "common.settingsSaved": "Settings saved.",

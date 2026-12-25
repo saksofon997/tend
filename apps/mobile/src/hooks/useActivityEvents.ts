@@ -16,11 +16,11 @@ import {
 export function createActivityLoader({
   setError,
   setEvents,
-  setLoading,
+  onLoaded,
 }: {
   setError: (error: string | null) => void;
   setEvents: Dispatch<SetStateAction<ActivityEntryResponse[]>>;
-  setLoading: (loading: boolean) => void;
+  onLoaded?: (filters: ActivityListParams) => void;
 }) {
   let latestRequest = 0;
   let reload = async () => {};
@@ -33,14 +33,11 @@ export function createActivityLoader({
       const body = await api.listActivity(filters);
       if (request === latestRequest) {
         setEvents(body.events);
+        onLoaded?.(filters);
       }
     } catch (loadError) {
       if (request === latestRequest) {
         setError(getErrorMessage(loadError, t("errors.activity.load")));
-      }
-    } finally {
-      if (request === latestRequest) {
-        setLoading(false);
       }
     }
   }
@@ -52,7 +49,6 @@ export function createActivityLoader({
     },
     load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
       reload = () => fetchLatest(api, filters);
-      setLoading(true);
       return reload();
     },
     async deleteEvent(api: Pick<TendApi, "deleteActivity">, eventId: string) {
@@ -78,16 +74,18 @@ export function createActivityLoader({
 
 export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedFilters, setLoadedFilters] = useState<ActivityListParams | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [loader] = useState(() => createActivityLoader({ setError, setEvents, setLoading }));
+  const [loader] = useState(() =>
+    createActivityLoader({ setError, setEvents, onLoaded: setLoadedFilters }),
+  );
 
   const loadActivity = useCallback(() => loader.load(api, filters), [loader, api, filters]);
 
   useEffect(() => {
     if (!enabled) {
-      setLoading(false);
+      setLoadedFilters(null);
       setError(null);
       setEvents((current) => (current.length > 0 ? [] : current));
       return;
@@ -116,7 +114,7 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
     events: visibleEvents,
     groups,
     loadActivity,
-    loading,
+    loaded: loadedFilters === filters,
     updateActivity,
   };
 }

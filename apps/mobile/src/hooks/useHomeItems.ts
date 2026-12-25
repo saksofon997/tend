@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 export function useHomeItems(api: TendApi) {
   const [items, setItems] = useState<ItemResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
@@ -23,11 +23,11 @@ export function useHomeItems(api: TendApi) {
       try {
         const body = await api.listItems();
         setItems(body.items);
+        setLoaded(true);
         setLifeAreaFilter((selected) => retainLifeAreaFilter(selected, body.items));
       } catch (loadError) {
         setError(getErrorMessage(loadError, t("errors.item.load")));
       } finally {
-        setLoading(false);
         setRefreshing(false);
       }
     },
@@ -76,7 +76,7 @@ export function useHomeItems(api: TendApi) {
     items,
     lifeAreaFilter,
     loadItems,
-    loading,
+    loaded,
     markTended,
     refreshing,
     setLifeAreaFilter,

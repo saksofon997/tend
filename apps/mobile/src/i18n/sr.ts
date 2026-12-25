@@ -2,6 +2,8 @@ import type { en } from "@/i18n/en";
 
 export const sr = {
   "app.logo": "Tend",
+  "app.startup.error": "Tend nije mogao da se pokrene. Pokušaj ponovo.",
+  "app.startup.retry": "Pokušaj ponovo",
   "auth.apiUrl.label": "API URL",
   "auth.apiUrl.placeholder": "http://192.168.1.64:3000",
   "auth.backToWelcome": "Nazad na dobrodošlicu",

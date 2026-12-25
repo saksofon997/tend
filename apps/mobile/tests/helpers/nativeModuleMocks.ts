@@ -34,12 +34,30 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  AccessibilityInfo: { isReduceMotionEnabled: async () => false },
+  ActivityIndicator: "ActivityIndicator",
+  Easing: {},
+  PanResponder: { create: () => ({ panHandlers: {} }) },
   Platform: platformState,
+  Pressable: "Pressable",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
   View: "View",
+  useWindowDimensions: () => ({ width: 360, height: 640 }),
 }));
+
+mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
+
+mock.module("lucide-react-native", () =>
+  Object.fromEntries(
+    [
+      ..."Baby Car CircleDot CookingPot Feather FileText Flower2 Hammer Heart".split(" "),
+      ..."HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet".split(" "),
+    ].map((name) => [name, name]),
+  ),
+);
 
 mock.module("@utils/storage", () => ({
   storage: {

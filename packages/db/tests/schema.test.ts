@@ -38,6 +38,8 @@ describe("schema enums", () => {
 
   it("defines push subscription notification history columns", () => {
     expect(pushSubscriptions.token.name).toBe("token");
+    expect(pushSubscriptions.locale.name).toBe("locale");
+    expect(pushSubscriptions.locale.notNull).toBe(false);
     expect(pushSubscriptions.lastNotifiedItemId.name).toBe("last_notified_item_id");
     expect(pushSubscriptions.lastNotifiedAt.name).toBe("last_notified_at");
     expect(pushSubscriptions.lastWeeklySupportAt.name).toBe("last_weekly_support_at");

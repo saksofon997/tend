@@ -51,7 +51,7 @@ import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
-import { usePushNotifications } from "@hooks/usePushNotifications";
+import { syncStoredPushToken, usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
@@ -345,6 +345,9 @@ function AppBootstrap() {
     applyLocale(nextLocale);
     setLocaleState(nextLocale);
     void storage.setString(LOCALE_STORAGE_KEY, nextLocale);
+    if (api && user) {
+      void syncStoredPushToken(api);
+    }
   }
 
   if (booting || !api || !fontsReady || checkingSession) {
@@ -542,6 +545,10 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+
+  useEffect(() => {
+    void syncStoredPushToken(api);
+  }, [api]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {

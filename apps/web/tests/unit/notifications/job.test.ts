@@ -60,6 +60,7 @@ function subscription(overrides: Partial<PushSubscriptionRow> = {}): PushSubscri
     userId: "user-1",
     token: "native-fcm-token-test",
     platform: "ios",
+    locale: null,
     lastNotifiedItemId: null,
     lastNotifiedAt: null,
     lastWeeklySupportAt: new Date("2026-06-24T12:00:00.000Z"),
@@ -251,14 +252,11 @@ describe("notification job", () => {
   describe("notification language", () => {
     const now = new Date("2026-06-24T12:00:00.000Z");
 
-    async function pushedText(
-      localeForSubscription?: (row: PushSubscriptionRow) => string | null | undefined,
-    ) {
+    async function pushedText() {
       const pushed: Record<string, { title: string; body: string }> = {};
       await runNotificationJob({} as never, {
         now,
         logger: createLogger().logger,
-        localeForSubscription,
         sendPush: async (row, { title, body }) => {
           pushed[row.id] = { title, body };
           return { ok: true, invalidToken: false, error: null };
@@ -274,19 +272,24 @@ describe("notification job", () => {
     ]) {
       it(`sends the Serbian weekly note after ${count} tends`, async () => {
         listPushSubscriptions.mockImplementation(() =>
-          Promise.resolve([subscription({ lastWeeklySupportAt: null })]),
+          Promise.resolve([subscription({ lastWeeklySupportAt: null, locale: "sr" })]),
         );
         listRecentEventsForUser.mockImplementation(() =>
           Promise.resolve(Array.from({ length: count }) as never),
         );
 
-        expect((await pushedText(() => "sr"))["sub-1"]?.title).toBe(title);
+        expect((await pushedText())["sub-1"]?.title).toBe(title);
       });
     }
 
     it("sends reminders in each device's language and falls back to English", async () => {
       listPushSubscriptions.mockImplementation(() =>
-        Promise.resolve(["sr", "en", "de", "missing"].map((id) => subscription({ id }))),
+        Promise.resolve([
+          subscription({ id: "sr", locale: "sr" }),
+          subscription({ id: "en", locale: "en" }),
+          subscription({ id: "unknown", locale: "de" }),
+          subscription({ id: "missing", locale: null }),
+        ]),
       );
       getReminderResponseForUser.mockImplementation(() =>
         Promise.resolve({
@@ -313,16 +316,15 @@ describe("notification job", () => {
         body: "Past its usual rhythm. Take a look when there is room.",
       };
 
-      expect(await pushedText((row) => (row.id === "missing" ? null : row.id))).toEqual({
+      expect(await pushedText()).toEqual({
         sr: {
           title: "Posteljina bi moglo da se odradi",
           body: "Prešlo je svoj uobičajeni ritam. Pogledaj kada nađeš vremena.",
         },
         en: english,
-        de: english,
+        unknown: english,
         missing: english,
       });
-      expect((await pushedText()).sr).toEqual(english);
     });
   });
 

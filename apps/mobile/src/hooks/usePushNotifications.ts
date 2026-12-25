@@ -6,7 +6,7 @@ import {
   registerForPushNotifications,
 } from "@api/pushNotifications";
 import type { TendApi } from "@api/tendApi";
-import { t } from "@i18n";
+import { type Locale, getLocale, t } from "@i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 
@@ -31,7 +31,35 @@ function currentPushPlatform(): "ios" | "android" {
 
 interface PushSubscriptionApi {
   deletePushSubscription(token: string): Promise<unknown>;
-  savePushSubscription(token: string, platform: "ios" | "android"): Promise<unknown>;
+  savePushSubscription(
+    token: string,
+    platform: "ios" | "android",
+    locale: Locale,
+  ): Promise<unknown>;
+}
+
+let pushTokenQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Token requests run one at a time. Otherwise a slow save could restore an older language,
+ * or register the device again after reminders were turned off.
+ */
+function enqueuePushTokenWork<T>(work: () => Promise<T>): Promise<T> {
+  const result = pushTokenQueue.then(work);
+  pushTokenQueue = result.catch(() => undefined);
+  return result;
+}
+
+/** Does nothing while reminders are off. A failed save is retried when the app next opens. */
+export function syncStoredPushToken(
+  api: Pick<PushSubscriptionApi, "savePushSubscription">,
+): Promise<void> {
+  return enqueuePushTokenWork(async () => {
+    const storedToken = await getStoredPushToken();
+    if (storedToken && isNativePushToken(storedToken)) {
+      await api.savePushSubscription(storedToken, currentPushPlatform(), getLocale());
+    }
+  }).catch(() => undefined);
 }
 
 export async function saveRegisteredPushToken(
@@ -44,7 +72,7 @@ export async function saveRegisteredPushToken(
     await api.deletePushSubscription(previousToken).catch(() => null);
   }
 
-  await api.savePushSubscription(token, platform);
+  await api.savePushSubscription(token, platform, getLocale());
 }
 
 export async function deleteRegisteredPushToken(
@@ -82,7 +110,7 @@ export function usePushNotifications(api: TendApi) {
         setPushToken(storedToken);
       }
       if (storedToken) {
-        await api.savePushSubscription(storedToken, currentPushPlatform()).catch(() => null);
+        await syncStoredPushToken(api);
         await clearScheduledPushNotifications().catch(() => null);
       }
     }
@@ -98,10 +126,15 @@ export function usePushNotifications(api: TendApi) {
     setStatusMessage(null);
 
     try {
-      const previousToken = await getStoredPushToken();
-      const result = await registerForPushNotifications();
+      const result = await enqueuePushTokenWork(async () => {
+        const previousToken = await getStoredPushToken();
+        const registration = await registerForPushNotifications();
+        if (registration.status === "registered") {
+          await saveRegisteredPushToken(api, registration.token, previousToken);
+        }
+        return registration;
+      });
       if (result.status === "registered") {
-        await saveRegisteredPushToken(api, result.token, previousToken);
         await clearScheduledPushNotifications().catch(() => null);
         setPushToken(result.token);
         setStatusMessage(t("settings.notifications.enabled"));
@@ -121,9 +154,11 @@ export function usePushNotifications(api: TendApi) {
     setStatusMessage(null);
 
     try {
-      const storedToken = await getStoredPushToken();
-      await deleteRegisteredPushToken(api, pushToken, storedToken);
-      await disablePushNotifications();
+      await enqueuePushTokenWork(async () => {
+        const storedToken = await getStoredPushToken();
+        await deleteRegisteredPushToken(api, pushToken, storedToken);
+        await disablePushNotifications();
+      });
       setPushToken(null);
       setStatusMessage(t("settings.notifications.disabled"));
     } catch {

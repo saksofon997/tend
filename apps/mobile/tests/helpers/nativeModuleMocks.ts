@@ -15,6 +15,8 @@ export const deviceState = {
 
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
+export const storedValues = new Map<string, string>();
+
 mock.module("expo-constants", () => ({
   default: constantsState,
 }));
@@ -43,7 +45,7 @@ mock.module("react-native", () => ({
 
 mock.module("@utils/storage", () => ({
   storage: {
-    getString: async () => null,
+    getString: async (key: string) => storedValues.get(key) ?? null,
     remove: async (key: string) => {
       storageCalls.push({ action: "remove", key });
     },

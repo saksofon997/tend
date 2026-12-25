@@ -74,8 +74,6 @@ export async function runNotificationJob(
     now?: Date;
     sendPush?: SendPushNotification;
     logger?: NotificationJobLogger;
-    /** The language choice lives only on the device today, so without this every push is English. */
-    localeForSubscription?: (subscription: PushSubscriptionRow) => string | null | undefined;
   } = {},
 ): Promise<NotificationJobResult> {
   const logger = options.logger ?? console;
@@ -119,7 +117,7 @@ export async function runNotificationJob(
 
   for (const subscription of subscriptions) {
     result.checked += 1;
-    const locale = localeOrEnglish(options.localeForSubscription?.(subscription));
+    const locale = localeOrEnglish(subscription.locale);
 
     const weeklyRequest = await buildWeeklySupportRequestIfDue(
       database,

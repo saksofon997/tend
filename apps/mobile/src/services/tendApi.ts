@@ -262,10 +262,10 @@ export class TendApi {
     return this.request<RemindersResponse>("/api/v1/reminders");
   }
 
-  async savePushSubscription(token: string, platform: "ios" | "android") {
+  async savePushSubscription(token: string, platform: "ios" | "android", locale: "en" | "sr") {
     return this.request<{ subscription: PushSubscriptionResponse }>("/api/v1/push-subscriptions", {
       method: "POST",
-      body: { token, platform },
+      body: { token, platform, locale },
     });
   }
 

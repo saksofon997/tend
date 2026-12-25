@@ -2,7 +2,10 @@ import { describe, expect, it } from "bun:test";
 import {
   TIME_OPTIONS,
   buildTimeOptions,
+  endTimeForStart,
+  endTimeOptions,
   normalizeTimeValue,
+  startTimeOptions,
   timeOptionsAfter,
   timeOptionsIncluding,
 } from "../../src/utils/timeOptions";
@@ -89,5 +92,27 @@ describe("timeOptions", () => {
       "23:30",
     ]);
     expect(timeOptionsAfter("23:30")).toEqual([]);
+  });
+
+  it("does not offer a start time that has no later end time", () => {
+    expect(startTimeOptions("18:00")).not.toContain("23:30");
+    expect(startTimeOptions("18:00").at(-1)).toBe("23:00");
+  });
+
+  it("keeps a saved start time that is off the grid or late", () => {
+    expect(startTimeOptions("18:15")).toContain("18:15");
+    expect(startTimeOptions("23:30")).toContain("23:30");
+  });
+
+  it("keeps a saved off-grid end time only when it follows the start", () => {
+    expect(endTimeOptions("23:45", "23:00")).toEqual(["23:30", "23:45"]);
+    expect(endTimeOptions("17:00", "18:00")).not.toContain("17:00");
+    expect(endTimeOptions("18:00", "18:00")).not.toContain("18:00");
+  });
+
+  it("moves the end only when the new start reaches it", () => {
+    expect(endTimeForStart("18:00", "20:15")).toBe("20:15");
+    expect(endTimeForStart("20:15", "20:00")).toBe("20:30");
+    expect(endTimeForStart("23:00", "20:00")).toBe("23:30");
   });
 });

@@ -1,21 +1,30 @@
 import { colors, fonts, radius, spacing } from "@/theme";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 interface FormFieldProps {
   label: string;
   helper?: string;
   error?: string;
+  fieldRef?: Ref<View>;
   required?: boolean;
   counter?: { length: number; max: number };
   children: ReactNode;
 }
 
-export function FormField({ label, helper, error, required, counter, children }: FormFieldProps) {
+export function FormField({
+  label,
+  helper,
+  error,
+  fieldRef,
+  required,
+  counter,
+  children,
+}: FormFieldProps) {
   const counterAtMax = counter ? counter.length >= counter.max : false;
 
   return (
-    <View style={styles.field}>
+    <View ref={fieldRef} collapsable={false} style={styles.field}>
       <Text style={styles.fieldLabel}>
         {label}
         {required ? <Text style={styles.fieldRequired}> *</Text> : null}

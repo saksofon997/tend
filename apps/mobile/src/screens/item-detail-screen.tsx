@@ -23,6 +23,7 @@ import { dateLocale, formatDateInSentence, formatDisplayDate } from "@utils/date
 import { getErrorMessage } from "@utils/networkError";
 import { formatRelativeFromDays } from "@utils/relativeTime";
 import { formatRhythm } from "@utils/rhythm";
+import { dayRemovalCopy, removalButtons, tendEventRows, tendRemovalCopy } from "@utils/tendRemoval";
 import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -107,12 +108,11 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
   const events = detail?.recentEvents ?? [];
   const tendedDates = useMemo(() => new Set(regularity?.tendedDates ?? []), [regularity]);
 
-  const shownEvents = showAllEvents ? events : events.slice(0, RECENT_EVENTS_SHOWN);
+  const eventRows = tendEventRows(events, timeZone, regularity?.tendedDayEventCounts);
+  const shownRows = showAllEvents ? eventRows : eventRows.slice(0, RECENT_EVENTS_SHOWN);
   const selectedTended = tendedDates.has(selectedDate);
-  const selectedEvents = events.filter(
-    (event) => calendarDateString(new Date(event.tendedAt), timeZone) === selectedDate,
-  );
   const sentenceDate = formatDateInSentence(selectedDate);
+  const dayRemoval = dayRemovalCopy(selectedDate, regularity?.tendedDayEventCounts?.[selectedDate]);
   const mustAttention = currentItem.type === "must" && currentItem.status === "needs_attention";
 
   async function change(action: () => Promise<unknown>, fallback: string) {
@@ -137,20 +137,16 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     void change(() => api.tendItem(currentItem.id, tendedAt), t("errors.item.mark"));
   }
 
-  function confirmRemove(eventIds: string[]) {
-    Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("items.detail.calendar.removeDay"),
-        style: "destructive",
-        onPress: () =>
-          void change(async () => {
-            for (const eventId of eventIds) {
-              await api.deleteActivity(eventId);
-            }
-          }, t("errors.activity.delete")),
-      },
-    ]);
+  function confirmRemove(
+    copy: { title: string; message: string; confirmLabel: string },
+    remove: () => Promise<unknown>,
+    fallback: string,
+  ) {
+    Alert.alert(
+      copy.title,
+      copy.message,
+      removalButtons(copy.confirmLabel, () => void change(remove, fallback)),
+    );
   }
 
   const leadingBlanks =
@@ -335,12 +331,19 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
                 disabled={pending}
                 onPress={addSelectedDay}
               />
-            ) : selectedEvents.length > 0 ? (
+            ) : selectedTended ? (
               <SecondaryButton
                 Icon={Trash2}
-                label={t("items.detail.calendar.removeDay")}
+                label={dayRemoval.confirmLabel}
+                accessibilityLabel={dayRemoval.accessibilityLabel}
                 disabled={pending}
-                onPress={() => confirmRemove(selectedEvents.map((event) => event.id))}
+                onPress={() =>
+                  confirmRemove(
+                    dayRemoval,
+                    () => api.removeItemDay(currentItem.id, selectedDate),
+                    t("errors.item.removeDay"),
+                  )
+                }
               />
             ) : null}
           </View>
@@ -352,21 +355,25 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
         ) : null}
         {events.length > 0 ? (
           <View style={styles.eventList}>
-            {shownEvents.map((event, index) => {
-              const date = formatDisplayDate(
-                calendarDateString(new Date(event.tendedAt), timeZone),
-              );
+            {shownRows.map((row, index) => {
+              const removal = tendRemovalCopy(row);
               return (
                 <View
-                  key={event.id}
+                  key={row.id}
                   style={[styles.eventRow, index > 0 ? styles.eventDivider : null]}
                 >
-                  <Text style={styles.eventDate}>{date}</Text>
+                  <Text style={styles.eventDate}>{row.label}</Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${t("items.detail.calendar.removeDay")}: ${date}`}
+                    accessibilityLabel={removal.accessibilityLabel}
                     disabled={pending}
-                    onPress={() => confirmRemove([event.id])}
+                    onPress={() =>
+                      confirmRemove(
+                        removal,
+                        () => api.deleteActivity(row.id),
+                        t("errors.activity.delete"),
+                      )
+                    }
                     style={styles.monthNav}
                   >
                     <Trash2 size={16} strokeWidth={1.5} color={colors.textMuted} />
@@ -428,12 +435,15 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderSubtle,
     borderTopWidth: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.md,
     minHeight: 60,
     paddingTop: spacing.md,
   },
   selectedText: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 160,
   },
   eventList: {
     backgroundColor: colors.card,
@@ -447,6 +457,7 @@ const styles = StyleSheet.create({
   },
   eventDate: {
     color: colors.text,
+    flex: 1,
     fontFamily: fonts.body,
     fontSize: 14,
   },

@@ -24,6 +24,12 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const accessibilityState = {
+  screenReader: false,
+  recommendedTimeout: null as number | null,
+  screenReaderListeners: new Set<(enabled: boolean) => void>(),
+};
+
 export const notificationsState = {
   cancelScheduledCalls: 0,
   permissionStatus: "granted",
@@ -80,9 +86,16 @@ const animation = { start: () => undefined, stop: () => undefined };
 mock.module("react-native", () => ({
   AccessibilityInfo: {
     addEventListener: (_event: string, listener: (enabled: boolean) => void) => {
-      motionState.listeners.add(listener);
-      return { remove: () => motionState.listeners.delete(listener) };
+      const listeners =
+        _event === "screenReaderChanged"
+          ? accessibilityState.screenReaderListeners
+          : motionState.listeners;
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
     },
+    getRecommendedTimeoutMillis: async (original: number) =>
+      accessibilityState.recommendedTimeout ?? original,
+    isScreenReaderEnabled: async () => accessibilityState.screenReader,
     isReduceMotionEnabled: async () => motionState.reduceMotion,
     sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
   },

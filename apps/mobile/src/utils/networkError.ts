@@ -1,4 +1,5 @@
 import { ApiError } from "@api/apiError";
+import { t } from "@i18n";
 
 const NETWORK_ERROR_PATTERN =
   /java\.io\.|IOException|ECONNREFUSED|ENETUNREACH|Failed to connect|Failed to fetch|Network request failed|timed out/i;
@@ -38,4 +39,11 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   }
 
   return fallback;
+}
+
+/** For actions people repeat themselves: says what to do when nothing reached the server. */
+export function getActionErrorMessage(error: unknown): string {
+  return error instanceof ApiError && error.status === 0
+    ? t("errors.offline")
+    : getErrorMessage(error, t("errors.retry"));
 }

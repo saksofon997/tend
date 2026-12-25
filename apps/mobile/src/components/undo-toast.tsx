@@ -2,7 +2,7 @@ import { colors, fonts, radius, spacing } from "@/theme";
 import { t } from "@i18n";
 import { createTransition } from "@utils/transition";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
 const ENTER_MS = 240;
 const LEAVE_MS = 180;
@@ -52,21 +52,21 @@ export function UndoToast({ eventId, message, reducedMotion, onUndo, onDismiss }
       style={[
         styles.wrap,
         {
-          opacity: shown,
           transform: [
             { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [RISE_PX, 0] }) },
           ],
         },
       ]}
     >
-      <View accessibilityLiveRegion="polite" style={styles.toast}>
-        <Text numberOfLines={1} style={styles.message}>
+      {/* Android draws an elevation shadow at full strength unless its own view fades. */}
+      <Animated.View accessibilityLiveRegion="polite" style={[styles.toast, { opacity: shown }]}>
+        <Text numberOfLines={2} style={styles.message}>
           {message}
         </Text>
         <Pressable accessibilityRole="button" onPress={onUndo} style={styles.undo}>
           <Text style={styles.undoText}>{t("common.undo")}</Text>
         </Pressable>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -100,6 +100,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontFamily: fonts.body,
     fontSize: 14,
+    paddingVertical: spacing.sm,
   },
   undo: {
     justifyContent: "center",

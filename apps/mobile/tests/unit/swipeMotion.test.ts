@@ -126,6 +126,7 @@ describe("swipe motion", () => {
     const { motion, requests, slide, space, state } = await setUp();
     void motion.tend();
     expect(requests).toHaveLength(1);
+    expect(state.armed).toBe(true);
     requests[0].resolve(true);
 
     await advanceAnimations(240);

@@ -153,6 +153,7 @@ export const sr = {
   "errors.item.rhythmMin": "Ritam mora biti najmanje 1 dan",
   "errors.notifications.enable": "Nije moguće uključiti obaveštenja na ovom uređaju.",
   "errors.notifications.disable": "Nije moguće isključiti obaveštenja na ovom uređaju.",
+  "errors.offline": "Proveri internet vezu, pa pokušaj ponovo.",
   "errors.retry": "Pokušaj ponovo.",
   "errors.createAccount": "Nije moguće napraviti nalog",
   "errors.forgotPassword": "Nije moguće poslati link za reset",

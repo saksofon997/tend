@@ -62,6 +62,7 @@ export function createSwipeMotion(options: SwipeMotionOptions) {
       return;
     }
     saving = true;
+    onArmed(true);
     const saved = await options.onTend(leave(direction));
     saving = false;
     onArmed(false);

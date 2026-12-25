@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { setLocale } from "../../src/i18n";
 import { ApiError } from "../../src/services/apiError";
 import {
+  getActionErrorMessage,
   getErrorMessage,
   isNetworkFailureMessage,
   toNetworkApiError,
@@ -35,5 +37,18 @@ describe("networkError", () => {
     expect(getErrorMessage(new TypeError("Failed to fetch"), "Could not load activity")).toBe(
       "Could not load activity",
     );
+  });
+
+  it("asks to check the connection in the chosen language when offline", () => {
+    const offline = toNetworkApiError(new Error("Network request failed"), "https://example.com");
+
+    expect(getActionErrorMessage(offline)).toBe("Check your connection, then try again.");
+    setLocale("sr");
+    expect(getActionErrorMessage(offline)).toBe("Proveri internet vezu, pa pokušaj ponovo.");
+    setLocale("en");
+  });
+
+  it("keeps what the server said when it answered", () => {
+    expect(getActionErrorMessage(new ApiError("Item not found", 404))).toBe("Item not found");
   });
 });

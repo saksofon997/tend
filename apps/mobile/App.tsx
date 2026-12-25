@@ -76,7 +76,7 @@ import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
 import { itemFormValuesFromItem } from "@utils/itemFormValues";
 import { applyLocale, localeFromStorage } from "@utils/localePreference";
-import { getErrorMessage } from "@utils/networkError";
+import { getActionErrorMessage, getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
@@ -1802,7 +1802,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
       void fetchReminders();
       return true;
     } catch (tendError) {
-      Alert.alert(t("errors.item.mark"), getErrorMessage(tendError, t("errors.retry")));
+      Alert.alert(t("errors.item.mark"), getActionErrorMessage(tendError));
       return false;
     }
   }
@@ -1814,7 +1814,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
       void fetchReminders();
     } catch (undoError) {
       setUndoable((newer) => newer ?? undone);
-      Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));
+      Alert.alert(t("errors.item.undo"), getActionErrorMessage(undoError));
     }
   }
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import type { UserResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { type ReactTestInstance, type ReactTestRenderer, act, create } from "react-test-renderer";
@@ -11,6 +11,7 @@ import {
 
 import { type Locale, setLocale, t } from "@i18n";
 import { SettingsScreen } from "@screens/settings-screen";
+import { ACCESSIBILITY_FOCUS_DELAY_MS } from "@utils/accessibilityFocus";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -105,18 +106,22 @@ async function hardwareBack() {
   return consumed;
 }
 
-function lastFocusLabel() {
+function settledFocusLabel() {
+  accessibilityFocusCalls.length = 0;
+  jest.advanceTimersByTime(ACCESSIBILITY_FOCUS_DELAY_MS);
   return (accessibilityFocusCalls.at(-1) as { accessibilityLabel?: string } | undefined)
     ?.accessibilityLabel;
 }
 
 beforeEach(() => {
+  jest.useFakeTimers();
   accessibilityFocusCalls.length = 0;
   alertCalls.length = 0;
 });
 
 afterEach(async () => {
   await act(async () => screen.unmount());
+  jest.useRealTimers();
   setLocale("en");
   constantsState.appOwnership = "standalone";
 });
@@ -188,7 +193,7 @@ describe("Settings pages", () => {
 
       await press("Settings");
 
-      expect(lastFocusLabel()).toBe(row);
+      expect(settledFocusLabel()).toBe(row);
     });
   }
 
@@ -199,7 +204,18 @@ describe("Settings pages", () => {
 
     await act(async () => closeAvailability());
 
-    expect(lastFocusLabel()).toBe("Availability");
+    expect(settledFocusLabel()).toBe("Availability");
+  });
+
+  it("holds the focus request until TalkBack has settled on the new content", async () => {
+    await open(fakeApi().api);
+    await press("Language, English");
+    await press("Settings");
+
+    jest.advanceTimersByTime(ACCESSIBILITY_FOCUS_DELAY_MS - 1);
+    expect(accessibilityFocusCalls).toHaveLength(0);
+    jest.advanceTimersByTime(1);
+    expect(accessibilityFocusCalls).toHaveLength(1);
   });
 
   it("uses Android Back to leave a page, then lets the menu pass it on", async () => {
@@ -207,7 +223,7 @@ describe("Settings pages", () => {
     await press("Notifications, Off");
 
     expect(await hardwareBack()).toBe(true);
-    expect(lastFocusLabel()).toBe("Notifications, Off");
+    expect(settledFocusLabel()).toBe("Notifications, Off");
     expect(await hardwareBack()).toBe(false);
   });
 

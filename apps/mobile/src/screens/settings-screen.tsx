@@ -10,6 +10,7 @@ import { ScreenScroll } from "@components/screen-scroll";
 import { type SettingsFeedback, SettingsGroup, SettingsRow } from "@components/settings-menu";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { LOCALE_OPTIONS, type Locale, t } from "@i18n";
+import { focusAfterContentChange } from "@utils/accessibilityFocus";
 import { isDevMode } from "@utils/devMode";
 import { getErrorMessage } from "@utils/networkError";
 import { deviceTimeZone, markTimezoneChosen } from "@utils/timezone";
@@ -24,7 +25,6 @@ import {
 } from "lucide-react-native";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   Alert,
   BackHandler,
   Pressable,
@@ -134,9 +134,9 @@ export function SettingsScreen({
       return () => subscription.remove();
     }
 
-    const row = originRow.current ? rows.current[originRow.current] : null;
-    if (row) {
-      AccessibilityInfo.sendAccessibilityEvent(row, "focus");
+    const origin = originRow.current;
+    if (origin) {
+      return focusAfterContentChange(() => rows.current[origin]);
     }
   }, [closePage, page]);
 
@@ -248,7 +248,7 @@ export function SettingsScreen({
           }}
         />
         {shownTimezoneFeedback ? <AlertBox {...shownTimezoneFeedback} /> : null}
-        <View style={styles.pageAction}>
+        <View style={shownTimezoneFeedback ? null : styles.pageAction}>
           <PrimaryButton
             label={timezoneSaving ? t("settings.timezone.saving") : t("settings.timezone.save")}
             disabled={timezoneSaving}
@@ -371,7 +371,11 @@ export function SettingsScreen({
           {resetFeedback ? <AlertBox {...resetFeedback} /> : null}
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.resetButton, resetting ? styles.disabled : null]}
+            style={[
+              styles.resetButton,
+              resetFeedback ? null : styles.resetButtonSpaced,
+              resetting ? styles.disabled : null,
+            ]}
             disabled={resetting}
             onPress={confirmReset}
           >
@@ -422,11 +426,7 @@ function SettingsPageLayout({
 }) {
   const heading = useRef<Text>(null);
 
-  useEffect(() => {
-    if (heading.current) {
-      AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
-    }
-  }, []);
+  useEffect(() => focusAfterContentChange(() => heading.current), []);
 
   return (
     <ScreenScroll>
@@ -593,9 +593,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     justifyContent: "center",
-    marginTop: spacing.md,
     minHeight: 44,
     paddingHorizontal: spacing.md,
+  },
+  resetButtonSpaced: {
+    marginTop: spacing.md,
   },
   resetButtonText: {
     color: colors.error,

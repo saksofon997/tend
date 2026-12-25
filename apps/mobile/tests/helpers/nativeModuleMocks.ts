@@ -24,6 +24,12 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const motionState = {
+  reduceMotion: false,
+  listeners: new Set<(enabled: boolean) => void>(),
+  runningLoops: 0,
+};
+
 export const hardwareBackHandlers = new Set<() => boolean>();
 
 export const windowState = { width: 360, height: 640, fontScale: 1 };
@@ -44,8 +50,11 @@ const animation = { start: () => undefined, stop: () => undefined };
 
 mock.module("react-native", () => ({
   AccessibilityInfo: {
-    addEventListener: () => ({ remove: () => undefined }),
-    isReduceMotionEnabled: async () => false,
+    addEventListener: (_event: string, listener: (enabled: boolean) => void) => {
+      motionState.listeners.add(listener);
+      return { remove: () => motionState.listeners.delete(listener) };
+    },
+    isReduceMotionEnabled: async () => motionState.reduceMotion,
     sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
   },
   ActivityIndicator: "ActivityIndicator",
@@ -62,7 +71,14 @@ mock.module("react-native", () => ({
     View: "Animated.View",
     add: () => 0,
     multiply: () => 0,
-    loop: () => animation,
+    loop: () => ({
+      start: () => {
+        motionState.runningLoops += 1;
+      },
+      stop: () => {
+        motionState.runningLoops -= 1;
+      },
+    }),
     parallel: () => animation,
     sequence: () => animation,
     timing: () => animation,

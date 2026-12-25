@@ -1,1 +1,1 @@
-ALTER TABLE "push_subscriptions" ADD COLUMN "locale" text;
+ALTER TABLE "push_subscriptions" ADD COLUMN IF NOT EXISTS "locale" text;

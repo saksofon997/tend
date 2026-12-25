@@ -10,6 +10,7 @@ Reference for exposed HTTP endpoints. Update this index and the linked resource 
 - JSON request and response bodies unless noted otherwise
 - Errors: `{ "error": "<message>" }` with an appropriate HTTP status
 - Auth: document per endpoint once auth is implemented
+- `X-Tend-User-Id` (optional): the user a signed-in request was written for. If the session belongs to someone else, the server answers `409` and does nothing
 
 ## Resources
 
@@ -31,6 +32,7 @@ Reference for exposed HTTP endpoints. Update this index and the linked resource 
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | Signed-in endpoints accept an optional `X-Tend-User-Id` header and answer `409` when the session belongs to someone else |
 | 2026-12-24 | `POST /api/v1/items/:id/tend` keeps `lastTendedAt` at the latest tend time when a backdated event is logged |
 | 2026-12-24 | `GET /api/v1/items/:id` returns item regularity and uses timezone calendar days for status |
 | 2026-12-24 | Register and onboarding accept an optional timezone; activity `from`/`to` use the user's timezone calendar days |

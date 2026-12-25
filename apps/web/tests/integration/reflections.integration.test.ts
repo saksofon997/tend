@@ -170,6 +170,40 @@ describe("reflections integration", () => {
     }
   });
 
+  it("refuses a draft written by someone who is no longer signed in", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const first = await registerTestUser();
+    const second = await registerTestUser();
+    const url = "http://localhost/api/v1/reflections/2026-08-26";
+    const save = (sessionId: string, body: string) =>
+      putReflection(
+        authedRequest(url, sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ body }),
+          headers: { "X-Tend-User-Id": first.userId },
+        }),
+        dateContext("2026-08-26"),
+      );
+
+    try {
+      expect((await save(second.sessionId, "Private to the first person")).status).toBe(409);
+      const untouched = await getReflection(
+        authedRequest(url, second.sessionId),
+        dateContext("2026-08-26"),
+      );
+      expect(await untouched.json()).toEqual({ entry: null });
+      expect((await save(first.sessionId, "Private to the first person")).status).toBe(200);
+    } finally {
+      const { getDb } = await import("@/lib/db");
+      await deleteUserByEmail(getDb(), first.email);
+      await deleteUserByEmail(getDb(), second.email);
+    }
+  });
+
   it("requires auth", async () => {
     const response = await listReflections(new Request("http://localhost/api/v1/reflections"));
     expect(response.status).toBe(401);

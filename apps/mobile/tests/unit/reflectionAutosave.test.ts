@@ -10,7 +10,7 @@ function openReflections(userId: string) {
   const connection = { online: true };
   const listeners = new Set<(state: AppStateStatus) => void>();
   const api = {
-    saveReflection: async (entryDate: string, body: string) => {
+    saveReflection: async (_userId: string, entryDate: string, body: string) => {
       if (!connection.online) {
         throw new Error("offline");
       }

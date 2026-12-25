@@ -1,14 +1,14 @@
 import type { ReflectionResponse } from "@/lib/reflections/serialize";
-import { type ReflectionAutosave, ReflectionAutosaves } from "@tend/domain";
+import { EXPECTED_USER_HEADER, type ReflectionAutosave, ReflectionAutosaves } from "@tend/domain";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
 const browserAutosaves = new ReflectionAutosaves();
 
-async function putReflection(entryDate: string, body: string) {
+async function putReflection(userId: string, entryDate: string, body: string) {
   const response = await fetch(`/api/v1/reflections/${entryDate}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", [EXPECTED_USER_HEADER]: userId },
     body: JSON.stringify({ body }),
     // Lets the save finish after the tab is closed or the page is replaced.
     keepalive: true,
@@ -20,8 +20,11 @@ async function putReflection(entryDate: string, body: string) {
   }
 }
 
-export async function listReflections(): Promise<ReflectionResponse[]> {
-  const response = await fetch("/api/v1/reflections", { cache: "no-store" });
+export async function listReflections(userId: string): Promise<ReflectionResponse[]> {
+  const response = await fetch("/api/v1/reflections", {
+    cache: "no-store",
+    headers: { [EXPECTED_USER_HEADER]: userId },
+  });
   if (!response.ok) {
     throw new Error("load-failed");
   }
@@ -32,11 +35,11 @@ export async function listReflections(): Promise<ReflectionResponse[]> {
 export function reflectionAutosaveFor(userId: string): ReflectionAutosave {
   // Server module state is shared by every visitor, so rendering there must not register anyone.
   const autosaves = typeof window === "undefined" ? new ReflectionAutosaves() : browserAutosaves;
-  return autosaves.forUser(userId, putReflection);
+  return autosaves.open(userId, (entryDate, body) => putReflection(userId, entryDate, body));
 }
 
-export function flushReflectionEdits() {
-  return browserAutosaves.flushAll();
+export function flushReflectionsForSignOut() {
+  return browserAutosaves.flushForSignOut();
 }
 
 /** Returns a cleanup for leaving the route, which saves whatever autosave has not sent yet. */

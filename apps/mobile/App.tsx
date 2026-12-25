@@ -22,7 +22,7 @@ import { pickHighlight } from "@/utils/highlight";
 import { getAttentionSectionDefaults } from "@/utils/homeGroups";
 import { refreshHomeData } from "@/utils/homeRefresh";
 import { keyboardAvoidingBehavior } from "@/utils/keyboardAvoidance";
-import { flushReflectionEdits } from "@/utils/reflectionAutosave";
+import { flushReflectionsForSignOut } from "@/utils/reflectionAutosave";
 import {
   type AppScreenKey,
   type TabKey,
@@ -2867,7 +2867,7 @@ function SettingsScreen({
   }
 
   async function signOut() {
-    await flushReflectionEdits();
+    await flushReflectionsForSignOut();
     await api.logout();
     onSignedOut();
   }

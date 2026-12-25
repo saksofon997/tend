@@ -77,13 +77,13 @@ export function ReflectionsScreen({ api, userId }: { api: TendApi; userId: strin
   const loadReflections = useCallback(async () => {
     setLoadError(null);
     try {
-      setEntries(await autosave.reload(async () => (await api.listReflections()).entries));
+      setEntries(await autosave.reload(async () => (await api.listReflections(userId)).entries));
     } catch (error) {
       setLoadError(getErrorMessage(error, t("errors.reflections.load")));
     } finally {
       setLoading(false);
     }
-  }, [api, autosave]);
+  }, [api, autosave, userId]);
 
   useEffect(() => {
     const stopListening = saveReflectionsOnLeave(autosave, AppState);

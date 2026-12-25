@@ -106,6 +106,28 @@ describe("ReflectionAutosave", () => {
     expect(autosave.getSnapshot().saveState).toBe("saved");
   });
 
+  it("keeps the newest text unsaved when the save that corrects an overlap fails", async () => {
+    const { calls, bodies, save } = controlledSaves();
+    const autosave = new ReflectionAutosave(save);
+
+    autosave.edit(DAY, "Old");
+    autosave.flush();
+    autosave.edit(DAY, "New");
+    autosave.flushBeforeSuspend();
+    await calls[1]?.succeed();
+    await calls[0]?.succeed();
+    await calls[2]?.fail();
+    expect(autosave.getSnapshot().saveState).toBe("error");
+
+    await autosave.reload(async () => [{ entryDate: DAY, body: "Old" }]);
+    expect(autosave.getSnapshot().bodies[DAY]).toBe("New");
+
+    autosave.resume();
+    expect(bodies()).toEqual(["Old", "New", "New", "New"]);
+    await calls[3]?.succeed();
+    expect(autosave.getSnapshot().saveState).toBe("saved");
+  });
+
   it("waits for saves before reloading and then takes the listed text", async () => {
     const { calls, save } = controlledSaves();
     const autosave = new ReflectionAutosave(save);
@@ -152,20 +174,38 @@ describe("ReflectionAutosaves", () => {
   it("keeps each person's drafts apart and returns them to the same person", () => {
     const autosaves = new ReflectionAutosaves();
     const save = async () => undefined;
-    const first = autosaves.forUser("user-a", save);
+    const first = autosaves.open("user-a", save);
     first.edit(DAY, "Private");
     first.flush();
 
-    expect(autosaves.forUser("user-b", save).getSnapshot().bodies).toEqual({});
-    expect(autosaves.forUser("user-a", save)).toBe(first);
+    expect(autosaves.open("user-b", save).getSnapshot().bodies).toEqual({});
+    expect(autosaves.open("user-a", save)).toBe(first);
+  });
+
+  it("does not send a failed draft when the next person signs out", async () => {
+    const autosaves = new ReflectionAutosaves();
+    const first = controlledSaves();
+    const second = controlledSaves();
+    autosaves.open("user-a", first.save).edit(DAY, "Private");
+    const signingOut = autosaves.flushForSignOut();
+    await first.calls[0]?.fail();
+    await signingOut;
+
+    await autosaves.flushForSignOut();
+    autosaves.open("user-b", second.save);
+    await autosaves.flushForSignOut();
+
+    expect(first.calls).toHaveLength(1);
+    expect(second.calls).toHaveLength(0);
+    expect(autosaves.open("user-a", first.save).getSnapshot().bodies[DAY]).toBe("Private");
   });
 
   it("waits for flushed saves before a session ends", async () => {
     const { calls, save } = controlledSaves();
     const autosaves = new ReflectionAutosaves();
-    autosaves.forUser("user-a", save).edit(DAY, "Before signing out");
+    autosaves.open("user-a", save).edit(DAY, "Before signing out");
     let done = false;
-    const flushing = autosaves.flushAll().then(() => {
+    const flushing = autosaves.flushForSignOut().then(() => {
       done = true;
     });
     await Bun.sleep(0);

@@ -61,8 +61,11 @@ describe("leaving reflections before autosave runs", () => {
     leave();
     await autosave.settled();
 
-    expect(await listReflections()).toMatchObject([{ entryDate: DAY, body: "One last sentence." }]);
+    expect(await listReflections("user-a")).toMatchObject([
+      { entryDate: DAY, body: "One last sentence." },
+    ]);
     expect(requests[0]?.keepalive).toBe(true);
+    expect(new Headers(requests[0]?.headers).get("X-Tend-User-Id")).toBe("user-a");
   });
 
   it("saves when the tab is hidden or the page is closed", async () => {

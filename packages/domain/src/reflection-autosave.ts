@@ -164,8 +164,11 @@ export class ReflectionAutosave {
 
     leaf.inFlight -= 1;
     if (leaf.inFlight === 0 && (leaf.overlapped || leaf.queued)) {
-      // Overlapping saves can land in either order, so the newest text is sent once more.
-      leaf.overlapped = false;
+      if (leaf.overlapped) {
+        // Overlapping saves can land in either order, so neither proves what the server kept.
+        leaf.overlapped = false;
+        leaf.savedRevision = 0;
+      }
       cancelTimer(leaf);
       void this.send(entryDate, leaf);
       return;
@@ -215,26 +218,31 @@ function isSaved(leaf: Leaf) {
   return leaf.savedRevision === leaf.revision && leaf.inFlight === 0;
 }
 
-/** Keeps each signed-in person's edits apart, so a draft can never reach another account. */
+/** Sent with reflection requests so the server refuses them if someone else has since signed in. */
+export const EXPECTED_USER_HEADER = "X-Tend-User-Id";
+
+/** Keeps each person's edits apart when several people sign in on one device. */
 export class ReflectionAutosaves {
   private readonly byUser = new Map<string, ReflectionAutosave>();
 
-  forUser(userId: string, save: SaveReflectionBody): ReflectionAutosave {
-    const existing = this.byUser.get(userId);
-    if (existing) {
-      return existing;
-    }
-    const created = new ReflectionAutosave(save);
-    this.byUser.set(userId, created);
-    return created;
+  private current: ReflectionAutosave | null = null;
+
+  /** Opens this person's edits and makes them the ones `flushForSignOut` saves. */
+  open(userId: string, save: SaveReflectionBody): ReflectionAutosave {
+    const autosave = this.byUser.get(userId) ?? new ReflectionAutosave(save);
+    this.byUser.set(userId, autosave);
+    this.current = autosave;
+    return autosave;
   }
 
-  /** Await before ending a session: saves need the session that wrote them. */
-  async flushAll() {
-    const autosaves = [...this.byUser.values()];
-    for (const autosave of autosaves) {
-      autosave.flush();
-    }
-    await Promise.all(autosaves.map((autosave) => autosave.settled()));
+  /**
+   * Await before ending a session: saves need the session that wrote them. Afterwards nobody is
+   * current, so the next person signing out does not send drafts this one left behind.
+   */
+  async flushForSignOut() {
+    const autosave = this.current;
+    this.current = null;
+    autosave?.flush();
+    await autosave?.settled();
   }
 }

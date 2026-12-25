@@ -90,7 +90,7 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
     // The router can show a cached page from before these edits were saved.
     if (autosave.hasEdits) {
       autosave
-        .reload(listReflections)
+        .reload(() => listReflections(user.id))
         .then((latest) => {
           if (mounted) {
             setEntries(latest);
@@ -103,7 +103,7 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
       mounted = false;
       stopListening();
     };
-  }, [autosave]);
+  }, [autosave, user.id]);
 
   useEffect(() => {
     if (!notebookApi) {

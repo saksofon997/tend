@@ -8,11 +8,11 @@ export function reflectionAutosaveFor(
   userId: string,
   api: Pick<TendApi, "saveReflection">,
 ): ReflectionAutosave {
-  return autosaves.forUser(userId, (entryDate, body) => api.saveReflection(entryDate, body));
+  return autosaves.open(userId, (entryDate, body) => api.saveReflection(userId, entryDate, body));
 }
 
-export function flushReflectionEdits() {
-  return autosaves.flushAll();
+export function flushReflectionsForSignOut() {
+  return autosaves.flushForSignOut();
 }
 
 /** Returns a cleanup for leaving the screen, which saves whatever autosave has not sent yet. */

@@ -20,7 +20,7 @@ export function LandingPromoPreview() {
           slides={ONBOARDING_PROMO_SLIDES}
           activeIndex={activeIndex}
           onActiveIndexChange={setActiveIndex}
-          imageSizes="(max-width: 1024px) 100vw, 34rem"
+          imageSizes="(max-width: 1024px) 100vw, 38rem"
           {...SHARED_PROMO_CAROUSEL_OPTS}
         />
       </div>

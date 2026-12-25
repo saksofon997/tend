@@ -92,8 +92,10 @@ export function LandingPage() {
 
       <main className="tend-marketing-column relative z-10 flex flex-1 flex-col pb-12 pt-4 lg:pt-10">
         <section className={LANDING_GRID_CLASS}>
-          <div className="max-w-xl md:col-span-full lg:col-span-6">
-            <p className="text-sm font-medium text-primary">{t("landing.eyebrow")}</p>
+          <div className="max-w-xl md:col-span-full lg:col-span-5">
+            <p className="text-sm font-medium text-[var(--tend-primary-hover)]">
+              {t("landing.eyebrow")}
+            </p>
             <h1 className="mt-3 font-display text-[length:var(--tend-text-2xl)] font-medium leading-tight text-balance text-foreground sm:text-[length:var(--tend-text-3xl)]">
               {t("landing.title")}
             </h1>
@@ -111,7 +113,7 @@ export function LandingPage() {
             </div>
           </div>
 
-          <div className="w-full min-w-0 md:col-span-full lg:col-span-6">
+          <div className="w-full min-w-0 md:col-span-full lg:col-span-7">
             <LandingPromoPreview />
           </div>
         </section>
@@ -120,14 +122,11 @@ export function LandingPage() {
           <LandingSectionIntro
             id="landing-how-it-works-title"
             title={t("landing.howItWorks")}
-            className="md:col-span-4"
+            className="md:col-span-5"
           />
-          <ul className="tend-scene-wash grid gap-8 self-start md:col-span-8">
+          <ul className="tend-scene-wash grid gap-8 self-start md:col-span-7">
             {VALUE_POINTS.map((point) => (
-              <li
-                key={point.titleKey}
-                className="grid gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8"
-              >
+              <li key={point.titleKey} className="grid gap-2">
                 <LandingPointCopy title={t(point.titleKey)} body={t(point.bodyKey)} />
               </li>
             ))}
@@ -165,7 +164,7 @@ export function LandingPage() {
             id="landing-check-in-title"
             title={t("landing.checkIn.title")}
             subtitle={t("landing.checkIn.subtitle")}
-            className="md:col-span-full lg:col-span-8"
+            className="md:col-span-full lg:col-span-7"
           />
           <div className="min-w-0 md:col-span-7">
             <LandingCheckInScreenshot />

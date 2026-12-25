@@ -45,7 +45,7 @@ mock.module("react-native", () => ({
   Easing: {},
   PanResponder: { create: () => ({ panHandlers: {} }) },
   AppState: { addEventListener: () => ({ remove: () => undefined }) },
-  Keyboard: { dismiss: () => undefined },
+  Keyboard: { addListener: () => ({ remove: () => undefined }), dismiss: () => undefined },
   Modal: "Modal",
   Platform: platformState,
   Pressable: "Pressable",

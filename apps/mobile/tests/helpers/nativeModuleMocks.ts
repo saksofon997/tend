@@ -64,7 +64,7 @@ mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
 
 mock.module("lucide-react-native", () =>
   Object.fromEntries(
-    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot EllipsisVertical Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Pencil Sprout Trash2 TreePine Users Wallet"
+    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot EllipsisVertical Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Pencil Sprout Trash2 TreePine Users Wallet X"
       .split(" ")
       .map((name) => [name, name]),
   ),

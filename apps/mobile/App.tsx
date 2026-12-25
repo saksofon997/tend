@@ -34,6 +34,7 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import type { TendApi } from "@api/tendApi";
+import { ActivityFilters } from "@components/activity-filters";
 import {
   ActivityActionsMenu,
   ActivityRowSummary,
@@ -78,6 +79,7 @@ import type {
   TendItemType,
   TendPreset,
 } from "@tend/domain";
+import { EMPTY_ACTIVITY_FILTERS } from "@utils/activityFilters";
 import { confirmActivityRemoval } from "@utils/activityRemoval";
 import { resolveActivitySearch } from "@utils/activitySearch";
 import { isDevMode } from "@utils/devMode";
@@ -2028,14 +2030,12 @@ function ActivityScreen({
   onBack: () => void;
   onHistoryChange: () => void;
 }) {
-  const [name, setName] = useState("");
+  const [values, setValues] = useState(EMPTY_ACTIVITY_FILTERS);
   const [debouncedName, setDebouncedName] = useState("");
-  const [type, setType] = useState<"" | "must" | "want">("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const { name, type, from, to } = values;
 
   useEffect(() => {
-    const handle = setTimeout(() => setDebouncedName(name), 250);
+    const handle = setTimeout(() => setDebouncedName(name), name ? 250 : 0);
     return () => clearTimeout(handle);
   }, [name]);
 
@@ -2089,8 +2089,8 @@ function ActivityScreen({
   }
 
   return (
-    <ScreenScroll>
-      <View style={styles.pageHeader}>
+    <ScreenScroll keyboardShouldPersistTaps="handled">
+      <View style={styles.activityHeader}>
         <BackLink label={t("activity.back")} onPress={onBack} />
         <Text ref={titleRef} accessibilityRole="header" style={styles.pageTitle}>
           {t("activity.title")}
@@ -2098,88 +2098,7 @@ function ActivityScreen({
         <Text style={styles.pageSubtitle}>{t("activity.subtitle")}</Text>
       </View>
 
-      <View style={styles.settingsCard}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.cardTitle}>{t("activity.search.title")}</Text>
-          {hasFilters ? (
-            <Pressable
-              onPress={() => {
-                setName("");
-                setDebouncedName("");
-                setType("");
-                setFrom("");
-                setTo("");
-              }}
-              style={styles.authTextButton}
-            >
-              <Text style={styles.authTextButtonLabel}>{t("activity.search.clear")}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Field label={t("activity.search.name")}>
-          <TextInput
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder={t("activity.search.namePlaceholder")}
-            placeholderTextColor={colors.textMuted}
-            value={name}
-            onChangeText={setName}
-            style={styles.input}
-          />
-        </Field>
-
-        <Field label={t("activity.search.type")}>
-          <View style={styles.chipRow}>
-            <Chip
-              label={t("activity.search.typeAll")}
-              selected={type === ""}
-              onPress={() => setType("")}
-            />
-            <Chip
-              label={t("type.must")}
-              selected={type === "must"}
-              onPress={() => setType("must")}
-            />
-            <Chip
-              label={t("type.want")}
-              selected={type === "want"}
-              onPress={() => setType("want")}
-            />
-          </View>
-        </Field>
-
-        <View style={styles.activityDateFilterRow}>
-          <View style={styles.activityDateFilterField}>
-            <Field label={t("activity.search.from")}>
-              <DatePickerField
-                value={from}
-                onChange={setFrom}
-                placeholder={t("activity.search.anyDate")}
-                accessibilityLabel={t("activity.search.from")}
-                invalid={invertedDates}
-              />
-            </Field>
-          </View>
-          <View style={styles.activityDateFilterField}>
-            <Field label={t("activity.search.to")}>
-              <DatePickerField
-                value={to}
-                onChange={setTo}
-                placeholder={t("activity.search.anyDate")}
-                accessibilityLabel={t("activity.search.to")}
-                invalid={invertedDates}
-              />
-            </Field>
-          </View>
-        </View>
-
-        {invertedDates ? (
-          <Text accessibilityRole="alert" style={styles.activityDateGuidance}>
-            {t("activity.search.reversedDates")}
-          </Text>
-        ) : null}
-      </View>
+      <ActivityFilters values={values} onChange={setValues} />
 
       {!invertedDates && error ? (
         <LoadError message={error} onRetry={() => void loadActivity()} />
@@ -3760,12 +3679,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  activityDateFilterRow: {
-    flexDirection: "row",
-    gap: spacing.md,
-  },
-  activityDateFilterField: {
-    flex: 1,
+  activityHeader: {
+    marginBottom: spacing.md,
   },
   activityDateGuidance: {
     color: colors.error,

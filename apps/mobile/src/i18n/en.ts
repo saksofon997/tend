@@ -59,6 +59,10 @@ export const en = {
   "auth.splash.friend.description":
     "Add a friend's email so dinner, check-ins, or shared routines can appear for both of you.",
   "auth.splash.friend.title": "Some care is easier to share.",
+  "auth.splash.carousel": "About Tend",
+  "auth.splash.next": "Next slide",
+  "auth.splash.position": "Slide {{current}} of {{total}}",
+  "auth.splash.previous": "Previous slide",
   "auth.splash.remember.description":
     "Meditation, a walk, a call home, screen-off time — gathered without overdue badges.",
   "auth.splash.remember.title": "The stuff that drifts, remembered softly.",

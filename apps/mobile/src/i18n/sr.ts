@@ -61,6 +61,10 @@ export const sr = {
   "auth.splash.friend.description":
     "Dodaj email prijatelja da se večere, viđanja ili zajednički ritmovi pojave kod oboje.",
   "auth.splash.friend.title": "Neku brigu je lakše deliti.",
+  "auth.splash.carousel": "O aplikaciji Tend",
+  "auth.splash.next": "Sledeći slajd",
+  "auth.splash.position": "Slajd {{current}} od {{total}}",
+  "auth.splash.previous": "Prethodni slajd",
   "auth.splash.remember.description":
     "Meditacija, šetnja, poziv kući, vreme bez ekrana — skupljeni bez oznaka kašnjenja.",
   "auth.splash.remember.title": "Stvari koje se zapostave, zapamćene nežno.",

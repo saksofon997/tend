@@ -71,6 +71,7 @@ import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, presetLabel,
 import { AvailabilityScreen } from "@screens/availability-screen";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
+import { WelcomeScreen } from "@screens/welcome-screen";
 import {
   CHECK_IN_PERIODS,
   PRESETS_BY_AREA,
@@ -487,8 +488,9 @@ function AppBootstrap() {
     }
 
     return (
-      <AuthSplashScreen
+      <WelcomeScreen
         locale={locale}
+        slides={authPromoSlides()}
         onCreateAccount={() => openRegister("splash")}
         onLocaleChange={handleLocaleChange}
         onSignIn={() => setAuthMode("signIn")}
@@ -512,101 +514,6 @@ function AppBootstrap() {
         setAuthMode("splash");
       }}
     />
-  );
-}
-
-function AuthSplashScreen({
-  locale,
-  onCreateAccount,
-  onLocaleChange,
-  onSignIn,
-}: {
-  locale: Locale;
-  onCreateAccount: () => void;
-  onLocaleChange: (locale: Locale) => void;
-  onSignIn: () => void;
-}) {
-  const [activeSlide, setActiveSlide] = useState(0);
-  const carouselRef = useRef<ScrollView>(null);
-  const slides = authPromoSlides();
-  const { height, width } = useWindowDimensions();
-  const slideWidth = Math.max(1, width);
-  const imageWidth = Math.min(width - spacing.md * 2, 430);
-  const imageHeight = Math.min(imageWidth * 0.75, height * 0.38);
-  const carouselHeight = imageHeight + 124;
-
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      setActiveSlide((currentSlide) => {
-        const nextSlide = (currentSlide + 1) % slides.length;
-        carouselRef.current?.scrollTo({ x: nextSlide * slideWidth, animated: true });
-        return nextSlide;
-      });
-    }, 4_000);
-
-    return () => clearInterval(intervalId);
-  }, [slideWidth, slides.length]);
-
-  function handleScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const nextSlide = Math.round(event.nativeEvent.contentOffset.x / slideWidth);
-    setActiveSlide(Math.min(slides.length - 1, Math.max(0, nextSlide)));
-  }
-
-  return (
-    <SafeAreaView style={styles.authSplashScreen}>
-      <SceneBackground />
-      <View style={styles.splashHeader}>
-        <Image
-          accessibilityLabel={t("app.logo")}
-          resizeMode="contain"
-          source={require("./assets/tend-logo.png")}
-          style={styles.splashLogo}
-        />
-        <LanguageSwitch compact locale={locale} onLocaleChange={onLocaleChange} />
-      </View>
-
-      <View style={styles.splashCarouselArea}>
-        <ScrollView
-          ref={carouselRef}
-          horizontal
-          pagingEnabled
-          bounces={false}
-          decelerationRate="fast"
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handleScrollEnd}
-          style={[styles.splashCarousel, { height: carouselHeight }]}
-        >
-          {slides.map((slide) => (
-            <View key={slide.key} style={[styles.splashSlide, { width: slideWidth }]}>
-              <Image
-                resizeMode="contain"
-                source={slide.image}
-                style={[styles.splashImage, { height: imageHeight, width: imageWidth }]}
-              />
-              <View style={styles.splashCopyBlock}>
-                <Text style={styles.splashTitle}>{slide.title}</Text>
-                <Text style={styles.splashDescription}>{slide.description}</Text>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View style={styles.splashFooter}>
-        <View style={styles.splashDots} accessibilityRole="adjustable">
-          {slides.map((slide, index) => (
-            <View
-              key={slide.key}
-              style={[styles.splashDot, index === activeSlide ? styles.splashDotActive : null]}
-            />
-          ))}
-        </View>
-        <PrimaryButton label={t("auth.signIn.button")} onPress={onSignIn} />
-        <Pressable style={styles.authTextButton} onPress={onCreateAccount}>
-          <Text style={styles.authTextButtonLabel}>{t("auth.createAccount.button")}</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
   );
 }
 
@@ -3739,66 +3646,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     flex: 1,
   },
-  authSplashScreen: {
-    backgroundColor: colors.bg,
-    flex: 1,
-  },
-  splashHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
   splashLogo: {
     flexShrink: 1,
     height: 38,
     width: 132,
-  },
-  splashCarouselArea: {
-    flex: 1,
-    justifyContent: "center",
-    paddingBottom: spacing.md,
-    paddingTop: spacing.md,
-  },
-  splashCarousel: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  splashSlide: {
-    alignItems: "center",
-    paddingHorizontal: spacing.md,
-  },
-  splashImage: {
-    borderRadius: radius.md,
-  },
-  splashCopyBlock: {
-    marginTop: spacing.md,
-    minHeight: 96,
-    width: "100%",
-  },
-  splashTitle: {
-    color: colors.text,
-    fontFamily: fonts.display,
-    fontSize: 25,
-    lineHeight: 31,
-    textAlign: "center",
-  },
-  splashDescription: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: spacing.sm,
-    textAlign: "center",
-  },
-  splashFooter: {
-    gap: spacing.md,
-    paddingBottom: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xs,
   },
   splashDots: {
     alignItems: "center",

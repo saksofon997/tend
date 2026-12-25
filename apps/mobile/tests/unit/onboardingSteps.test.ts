@@ -5,7 +5,7 @@ import { setLocale } from "../../src/i18n";
 import { onboardingPreviousStep, onboardingStepNumber } from "../../src/utils/onboardingSteps";
 import "../helpers/nativeModuleMocks";
 
-mock.module("lucide-react-native", () => ({ ChevronLeft: "ChevronLeft" }));
+import "../helpers/nativeModuleMocks";
 
 const appSource = readFileSync(join(import.meta.dir, "../../App.tsx"), "utf8");
 

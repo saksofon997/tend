@@ -547,11 +547,12 @@ export function formatRelativeTended(date: Date | null, now: Date): string;
 
 **File:** `components/tend/tend-item-card.tsx` (mobile: `src/components/item-card.tsx`)
 
-One tend on home. A `LifeAreaTile` tinted by status, the full name, then type, last tended and rhythm on one quiet line. Names wrap; they are never cut off.
+One tend on home. A `LifeAreaTile` tinted by status and the full name. Names wrap; they are never cut off. Web follows with type, last tended and rhythm on one quiet line. The app follows with last tended, then rhythm, then type and sharing as quieter plain text.
 
-- **Touch:** no visible button. The card sits in `SwipeToTend`; swipe left or right to mark it tended.
+- **Touch:** the card sits in `SwipeToTend`; swipe left or right to mark it tended. Web shows no button. The app shows a quiet `MarkTendedButton` below the details, outside the target that opens them.
+- **Saving (app):** one write per item at a time across button, swipe and accessibility action.
 - **Mouse:** `MarkTendedButton` on the right.
-- **Not swiping:** on web the button stays in the page for screen readers. In the app the card exposes a "Mark tended" accessibility action. Item detail always has the button.
+- **Not swiping:** on web the button stays in the page for screen readers. In the app the details also expose a "Mark tended" accessibility action, and their spoken label includes the status. Item detail always has the button.
 - **Must + needs attention:** whole card tinted `--tend-type-must-bg`, normal border. No side stripe.
 - The whole card opens `/items/[id]`.
 

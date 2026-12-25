@@ -97,6 +97,7 @@ import { onboardingPreviousStep, onboardingStepNumber } from "@utils/onboardingS
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { presetFormValues } from "@utils/presets";
 import { formatRhythm } from "@utils/rhythm";
+import { createSingleFlight } from "@utils/singleFlight";
 import { storage } from "@utils/storage";
 import { endTimeForStart } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
@@ -1846,6 +1847,8 @@ function HomeScreen({
 }) {
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
   const swipeHint = useSwipeHint(memory.swipeHintVisible);
+  const [tendOnce] = useState(() => createSingleFlight<boolean>());
+  const [pendingTends, setPendingTends] = useState<ReadonlySet<string>>(new Set());
   const [{ detailItem, editingItem }, dispatchItemModal] = useReducer(
     itemModalReducer,
     closedItemModals,
@@ -1888,7 +1891,18 @@ function HomeScreen({
       ? t("home.allFresh.title")
       : null;
 
-  async function handleMarkTended(itemId: string): Promise<boolean> {
+  function handleMarkTended(itemId: string): Promise<boolean> {
+    return tendOnce(itemId, async () => {
+      setPendingTends((current) => new Set(current).add(itemId));
+      try {
+        return await saveTend(itemId);
+      } finally {
+        setPendingTends((current) => new Set([...current].filter((id) => id !== itemId)));
+      }
+    });
+  }
+
+  async function saveTend(itemId: string): Promise<boolean> {
     try {
       const { event, item } = await markTendedItem(itemId);
       setUndoable({ eventId: event.id, name: item.name });
@@ -1956,6 +1970,7 @@ function HomeScreen({
               items={groups.needsAttention}
               onOpen={openItem}
               onTend={handleMarkTended}
+              pendingTends={pendingTends}
             />
             <AttentionSection
               title={t("sections.gettingStale")}
@@ -1965,6 +1980,7 @@ function HomeScreen({
               items={groups.gettingStale}
               onOpen={openItem}
               onTend={handleMarkTended}
+              pendingTends={pendingTends}
             />
             <AttentionSection
               title={t("sections.lookingGood")}
@@ -1974,6 +1990,7 @@ function HomeScreen({
               items={groups.lookingGood}
               onOpen={openItem}
               onTend={handleMarkTended}
+              pendingTends={pendingTends}
             />
           </>
         ) : null}
@@ -3132,6 +3149,7 @@ function AttentionSection({
   items,
   onOpen,
   onTend,
+  pendingTends,
 }: {
   title: string;
   count: number;
@@ -3140,6 +3158,7 @@ function AttentionSection({
   items: ItemResponse[];
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
+  pendingTends: ReadonlySet<string>;
 }) {
   if (count === 0) {
     return null;
@@ -3165,6 +3184,7 @@ function AttentionSection({
             <ItemCard
               key={item.id}
               item={item}
+              pending={pendingTends.has(item.id)}
               onOpen={() => onOpen(item)}
               onTend={() => onTend(item.id)}
             />

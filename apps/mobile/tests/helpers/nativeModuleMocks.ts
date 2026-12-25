@@ -25,7 +25,6 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
-  ActivityIndicator: "ActivityIndicator",
   Animated: {
     Value: class {
       constructor(readonly value: number) {}
@@ -36,6 +35,10 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  AccessibilityInfo: { isReduceMotionEnabled: async () => false },
+  ActivityIndicator: "ActivityIndicator",
+  Easing: {},
+  PanResponder: { create: () => ({ panHandlers: {} }) },
   AppState: { addEventListener: () => ({ remove: () => undefined }) },
   Platform: platformState,
   Pressable: "Pressable",
@@ -45,7 +48,21 @@ mock.module("react-native", () => ({
   Text: "Text",
   TextInput: "TextInput",
   View: "View",
+  useWindowDimensions: () => ({ width: 360, height: 640 }),
 }));
+
+mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
+
+mock.module("lucide-react-native", () =>
+  Object.fromEntries(
+    [
+      ..."Baby Car ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart".split(
+        " ",
+      ),
+      ..."HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet".split(" "),
+    ].map((name) => [name, name]),
+  ),
+);
 
 mock.module("@utils/storage", () => ({
   storage: {

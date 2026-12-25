@@ -1,5 +1,11 @@
 import type { ReflectionResponse } from "@/types";
 
+const EDITOR_PAGE_RADIUS = 2;
+
+export function isNearSelectedPage(index: number, selectedIndex: number): boolean {
+  return Math.abs(index - selectedIndex) <= EDITOR_PAGE_RADIUS;
+}
+
 export function replaceReflectionEntry(
   entries: ReflectionResponse[],
   next: ReflectionResponse | null,

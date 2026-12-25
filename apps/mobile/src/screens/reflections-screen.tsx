@@ -13,7 +13,7 @@ import {
   paperLineCount,
   paperRuleOffset,
 } from "@utils/paperLines";
-import { replaceReflectionEntry } from "@utils/reflections";
+import { isNearSelectedPage, replaceReflectionEntry } from "@utils/reflections";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -41,34 +41,54 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   const pagerRef = useRef<PagerView>(null);
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [entries, setEntries] = useState<ReflectionResponse[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selectedDate, setSelectedDate] = useState(today);
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+  // Not state: a keystroke must not rebuild a list with a page for every written day.
+  const drafts = useRef<Record<string, string>>({});
+  const pagerPosition = useRef<number | null>(null);
+  const jumping = useRef(false);
 
-  const bodies = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const entry of entries) {
-      map.set(entry.entryDate, drafts[entry.entryDate] ?? entry.body);
-    }
-    for (const [date, body] of Object.entries(drafts)) {
-      map.set(date, body);
-    }
-    return map;
-  }, [drafts, entries]);
-
-  const pages = useMemo(
-    () =>
-      notebookDates({
-        today,
-        entryDates: [...bodies.entries()]
-          .filter(([, body]) => body.trim().length > 0)
-          .map(([date]) => date),
-        selectedDate,
-      }),
-    [bodies, selectedDate, today],
+  const savedBodies = useMemo(
+    () => new Map(entries.map((entry) => [entry.entryDate, entry.body])),
+    [entries],
   );
+
+  const pages = useMemo(() => {
+    const bodies = new Map([...savedBodies, ...Object.entries(drafts.current)]);
+    return notebookDates({
+      today,
+      entryDates: [...bodies].filter(([, body]) => body.trim().length > 0).map(([date]) => date),
+      selectedDate,
+    });
+  }, [savedBodies, selectedDate, today]);
+
+  const selectedIndex = pages.indexOf(selectedDate);
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+    const index = pages.indexOf(selectedDate);
+    const from = pagerPosition.current ?? index;
+    pagerPosition.current = from;
+    if (!jumping.current && from === index) {
+      return;
+    }
+    // The same commit can add or drop native pages, so move once they are in place.
+    const frame = requestAnimationFrame(() => {
+      const slide = jumping.current && Math.abs(index - from) === 1;
+      jumping.current = false;
+      pagerPosition.current = index;
+      if (slide) {
+        pagerRef.current?.setPage(index);
+      } else {
+        pagerRef.current?.setPageWithoutAnimation(index);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, pages, selectedDate]);
 
   const loadReflections = useCallback(async () => {
     setError(null);
@@ -109,38 +129,50 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     [api],
   );
 
-  function handleBodyChange(entryDate: string, body: string) {
-    if (body.length > REFLECTION_BODY_MAX_LENGTH) {
-      return;
-    }
-    setDrafts((current) => ({ ...current, [entryDate]: body }));
-    setSaveState("idle");
-    clearTimeout(saveTimers.current[entryDate]);
-    saveTimers.current[entryDate] = setTimeout(() => {
-      void persistLeaf(entryDate, body);
-    }, 600);
-  }
+  const handleBodyChange = useCallback(
+    (entryDate: string, body: string) => {
+      drafts.current[entryDate] = body;
+      setSaveState("idle");
+      clearTimeout(saveTimers.current[entryDate]);
+      saveTimers.current[entryDate] = setTimeout(() => {
+        void persistLeaf(entryDate, body);
+      }, 600);
+    },
+    [persistLeaf],
+  );
 
   function jumpToDate(nextDate: string) {
-    setSelectedDate(nextDate);
-    const index = pages.indexOf(nextDate);
-    if (index >= 0) {
-      pagerRef.current?.setPage(index);
+    if (nextDate !== selectedDate) {
+      jumping.current = !loading;
+      setSelectedDate(nextDate);
     }
   }
 
-  function labelFor(date: string) {
-    const kind = dayKind(date, today);
-    if (kind === "today") {
-      return t("reflections.today");
+  const pageViews = useMemo(() => {
+    function labelFor(date: string) {
+      const kind = dayKind(date, today);
+      if (kind === "today") {
+        return t("reflections.today");
+      }
+      if (kind === "yesterday") {
+        return t("reflections.yesterday");
+      }
+      return formatDisplayDate(date);
     }
-    if (kind === "yesterday") {
-      return t("reflections.yesterday");
-    }
-    return formatDisplayDate(date);
-  }
 
-  const selectedIndex = Math.max(0, pages.indexOf(selectedDate));
+    return pages.map((date, index) => (
+      <View key={date} collapsable={false} style={styles.page}>
+        {isNearSelectedPage(index, selectedIndex) ? (
+          <PaperLeaf
+            entryDate={date}
+            dateLabel={labelFor(date)}
+            initialBody={drafts.current[date] ?? savedBodies.get(date) ?? ""}
+            onChange={handleBodyChange}
+          />
+        ) : null}
+      </View>
+    ));
+  }, [pages, selectedIndex, savedBodies, today, handleBodyChange]);
 
   return (
     <View style={styles.screen}>
@@ -187,24 +219,15 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
           orientation="vertical"
           initialPage={selectedIndex}
           onPageSelected={(event) => {
-            const nextDate = pages[event.nativeEvent.position];
-            if (nextDate) {
+            const { position } = event.nativeEvent;
+            const nextDate = pages[position];
+            if (!jumping.current && nextDate) {
+              pagerPosition.current = position;
               setSelectedDate(nextDate);
             }
           }}
         >
-          {pages.map((item) => {
-            const body = bodies.get(item) ?? "";
-            return (
-              <View key={item} collapsable={false} style={styles.page}>
-                <PaperLeaf
-                  dateLabel={labelFor(item)}
-                  body={body}
-                  onChange={(next) => handleBodyChange(item, next)}
-                />
-              </View>
-            );
-          })}
+          {pageViews}
         </PagerView>
       )}
     </View>
@@ -212,14 +235,17 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
 }
 
 function PaperLeaf({
+  entryDate,
   dateLabel,
-  body,
+  initialBody,
   onChange,
 }: {
+  entryDate: string;
   dateLabel: string;
-  body: string;
-  onChange: (body: string) => void;
+  initialBody: string;
+  onChange: (entryDate: string, body: string) => void;
 }) {
+  const [body, setBody] = useState(initialBody);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(PAPER_LINE_HEIGHT);
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -258,7 +284,12 @@ function PaperLeaf({
         </Animated.View>
         <TextInput
           value={body}
-          onChangeText={onChange}
+          onChangeText={(next) => {
+            if (next.length <= REFLECTION_BODY_MAX_LENGTH) {
+              setBody(next);
+              onChange(entryDate, next);
+            }
+          }}
           onScroll={(event) => {
             scrollY.setValue(event.nativeEvent.contentOffset.y);
           }}

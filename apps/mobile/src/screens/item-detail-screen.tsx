@@ -159,11 +159,20 @@ export function ItemDetailScreen({ api, item, onClose, onEdit, onChanged }: Item
     );
   }
 
+  async function removeSelectedDay() {
+    try {
+      await api.removeItemDay(currentItem.id, selectedDate);
+    } catch {
+      // API error messages are English only, so they would bypass the chosen language.
+      throw new Error(t("errors.item.removeDay"));
+    }
+  }
+
   function confirmRemoveSelectedDay() {
     confirmRemove(
       t("items.detail.calendar.confirmRemoveDay.title"),
       t("items.detail.calendar.confirmRemoveDay.message", { date: sentenceDate }),
-      () => api.removeItemDay(currentItem.id, selectedDate),
+      removeSelectedDay,
       t("errors.item.removeDay"),
     );
   }

@@ -164,7 +164,7 @@ nothing logged returns `deletedEvents: 0`.
 |--------|------|-------------|
 | 200 | `{ item: Item, deletedEvents: number }` | Day cleared and item resynced |
 | 400 | `{ error: string }` | Not a real calendar date |
-| 404 | `{ error: string }` | Item not found |
+| 404 | `{ error: string }` | Item not found, or `id` is not a uuid |
 | 401 | `{ error: string }` | Not signed in |
 
 ---

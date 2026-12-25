@@ -458,6 +458,11 @@ describe("removing a calendar day", () => {
 
       expect((await removeDay(item.id, "2026-02-30", owner.sessionId)).status).toBe(400);
       expect((await removeDay(item.id, OLDEST_DAY, stranger.sessionId)).status).toBe(404);
+
+      const malformed = await removeDay("not-a-uuid", OLDEST_DAY, owner.sessionId);
+      expect(malformed.status).toBe(404);
+      expect(await malformed.json()).toEqual({ error: "Item not found" });
+
       expect(await getEventsForItem(getDb(), owner.userId, item.id)).toHaveLength(1);
     } finally {
       await deleteItemsForUser(getDb(), owner.userId);

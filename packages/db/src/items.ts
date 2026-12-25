@@ -84,6 +84,25 @@ export async function getItemForUser(
   return item ?? null;
 }
 
+/**
+ * Every transaction that changes an item's events takes this lock before reading or writing them.
+ * A different order lets two changes deadlock or restore a stale `lastTendedAt`.
+ */
+async function lockItemForUser(
+  tx: DbClient,
+  userId: string,
+  itemId: string,
+): Promise<TendItemRow | null> {
+  const [item] = await tx
+    .select()
+    .from(tendItems)
+    .where(itemAccessFilter(userId, itemId))
+    .limit(1)
+    .for("update");
+
+  return item ?? null;
+}
+
 export async function createItemForUser(
   database: Database,
   userId: string,
@@ -184,12 +203,7 @@ export async function tendItemForUser(
   status: TendItemRow["status"],
 ): Promise<{ item: TendItemRow; event: TendEventRow } | null> {
   return database.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(tendItems)
-      .where(itemAccessFilter(userId, itemId))
-      .limit(1);
-
+    const existing = await lockItemForUser(tx, userId, itemId);
     if (!existing) {
       return null;
     }
@@ -341,7 +355,7 @@ export async function updateEventForUser(
 ): Promise<{ item: TendItemRow; event: TendEventRow } | null> {
   return database.transaction(async (tx) => {
     const owned = await getEventForUser(tx, userId, eventId);
-    if (!owned) {
+    if (!owned || !(await lockItemForUser(tx, userId, owned.item.id))) {
       return null;
     }
 
@@ -371,7 +385,7 @@ export async function deleteEventForUser(
 ): Promise<{ item: TendItemRow } | null> {
   return database.transaction(async (tx) => {
     const owned = await getEventForUser(tx, userId, eventId);
-    if (!owned) {
+    if (!owned || !(await lockItemForUser(tx, userId, owned.item.id))) {
       return null;
     }
 
@@ -404,13 +418,7 @@ export async function deleteItemEventsOnDayForUser(
   isOnDay: (tendedAt: Date) => boolean,
 ): Promise<{ item: TendItemRow; deletedEvents: number } | null> {
   return database.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(tendItems)
-      .where(itemAccessFilter(userId, itemId))
-      .limit(1)
-      .for("update");
-
+    const existing = await lockItemForUser(tx, userId, itemId);
     if (!existing) {
       return null;
     }

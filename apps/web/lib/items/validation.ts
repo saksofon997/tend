@@ -36,6 +36,8 @@ const sharedWithEmailSchema = z.preprocess(
   z.string().trim().email("Enter a valid friend email address").nullable().optional(),
 );
 
+export const itemIdSchema = z.guid();
+
 export const createItemSchema = z.object({
   name: z
     .string()

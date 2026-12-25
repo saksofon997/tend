@@ -60,3 +60,7 @@ export function t(key: TranslationKey, params: Record<string, string | number> =
 export function lifeAreaLabel(area: LifeArea): string {
   return t(LIFE_AREA_KEYS[area]);
 }
+
+export function presetLabel(presetName: string): string {
+  return t(`preset.${presetName}` as TranslationKey);
+}

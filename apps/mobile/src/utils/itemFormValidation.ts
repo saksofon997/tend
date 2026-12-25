@@ -12,6 +12,21 @@ export interface ItemFormValues {
   sharedWithEmail: string;
 }
 
+export function prepareItemFormSubmission(
+  values: ItemFormValues,
+  todayDate: string,
+  customRhythmDraft: string | null,
+): { errors: Record<string, string> } | { values: ItemFormValues } {
+  const submission = { ...values };
+  if (customRhythmDraft !== null) {
+    const draft = customRhythmDraft.trim();
+    submission.rhythmDays = /^\d*$/.test(draft) ? Number(draft) : Number.NaN;
+  }
+
+  const errors = validateItemForm(submission, todayDate);
+  return errors ? { errors } : { values: submission };
+}
+
 export function validateItemForm(
   values: ItemFormValues,
   todayDate: string,

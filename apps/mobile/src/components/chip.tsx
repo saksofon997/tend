@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     minHeight: 44,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
   },
   chipSelected: {
     backgroundColor: colors.primaryMuted,

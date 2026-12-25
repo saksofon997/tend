@@ -643,6 +643,14 @@ Small pill: `text-xs`, `padding 6px 12px`, `radius-full`. Selected: `--tend-prim
 
 ---
 
+### LifeAreaPicker (mobile)
+
+**File:** `apps/mobile/src/components/life-area-picker.tsx`
+
+The optional life area on the mobile item form. One row with the current icon and label (or **None**) opens a single-choice dialog: **None** first, then every area, with the selection marked. Picking a row, Cancel, a tap outside, or Android Back closes it, and screen reader focus returns to the row.
+
+---
+
 ### LifeAreaFilter
 
 **File:** `components/tend/life-area-filter.tsx`

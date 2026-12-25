@@ -13,6 +13,8 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const focusEvents: Array<[unknown, string]> = [];
+
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
 mock.module("expo-constants", () => ({
@@ -25,6 +27,10 @@ mock.module("expo-device", () => ({
 }));
 
 mock.module("react-native", () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    sendAccessibilityEvent: (target: unknown, type: string) => focusEvents.push([target, type]),
+  },
   Animated: {
     Value: class {
       constructor(readonly value: number) {}
@@ -35,14 +41,17 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
-  AccessibilityInfo: { isReduceMotionEnabled: async () => false },
   ActivityIndicator: "ActivityIndicator",
   Easing: {},
   PanResponder: { create: () => ({ panHandlers: {} }) },
   AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  Keyboard: { dismiss: () => undefined },
+  Modal: "Modal",
   Platform: platformState,
   Pressable: "Pressable",
+  ScrollView: "ScrollView",
   StyleSheet: {
+    absoluteFillObject: {},
     create: <T>(styles: T) => styles,
   },
   Text: "Text",
@@ -55,12 +64,9 @@ mock.module("react-native-svg", () => ({ default: "Svg", Path: "Path" }));
 
 mock.module("lucide-react-native", () =>
   Object.fromEntries(
-    [
-      ..."Baby Car ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart".split(
-        " ",
-      ),
-      ..."HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet".split(" "),
-    ].map((name) => [name, name]),
+    "Baby Car Check ChevronDown ChevronLeft CircleDot CookingPot Feather FileText Flower2 Hammer Heart HeartPulse House MessageCircleHeart PawPrint Sprout TreePine Users Wallet"
+      .split(" ")
+      .map((name) => [name, name]),
   ),
 );
 

@@ -69,6 +69,10 @@ export const sr = {
   "availability.day.thursday": "Četvrtak",
   "availability.day.tuesday": "Utorak",
   "availability.day.wednesday": "Sreda",
+  "availability.empty.title": "Dostupnost još nije podešena",
+  "availability.loadFailed.body":
+    "Tvoji sačuvani termini nisu promenjeni. Pokušaj ponovo da ih vidiš i izmeniš.",
+  "availability.loadFailed.retry": "Pokušaj ponovo",
   "availability.noWindows": "Nema podešenih termina",
   "availability.endTime": "Krajnje vreme",
   "availability.removeWindow": "Ukloni termin",

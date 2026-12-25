@@ -24,6 +24,7 @@ interface TimeSelectProps {
   onChange: (value: string) => void;
   afterTime?: string;
   accessibilityLabel: string;
+  disabled?: boolean;
 }
 
 type TriggerLayout = {
@@ -33,7 +34,13 @@ type TriggerLayout = {
   height: number;
 };
 
-export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: TimeSelectProps) {
+export function TimeSelect({
+  value,
+  onChange,
+  afterTime,
+  accessibilityLabel,
+  disabled = false,
+}: TimeSelectProps) {
   const triggerRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
   const [triggerLayout, setTriggerLayout] = useState<TriggerLayout | null>(null);
@@ -98,8 +105,9 @@ export function TimeSelect({ value, onChange, afterTime, accessibilityLabel }: T
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ expanded: open }}
-          style={styles.button}
+          accessibilityState={{ disabled, expanded: open }}
+          disabled={disabled}
+          style={[styles.button, disabled ? styles.buttonDisabled : null]}
           onPress={toggleMenu}
         >
           <Text style={styles.buttonText}>{displayValue}</Text>
@@ -175,6 +183,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     minHeight: 48,
     paddingHorizontal: spacing.md,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
   },
   buttonText: {
     color: colors.text,

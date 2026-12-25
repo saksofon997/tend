@@ -4,7 +4,7 @@ import { t } from "@i18n";
 import type { AvailabilityWindow } from "@tend/domain";
 import { getErrorMessage } from "@utils/networkError";
 import { normalizeTimeValue } from "@utils/timeOptions";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type EditableWindow = {
   key: string;
@@ -13,72 +13,98 @@ export type EditableWindow = {
   endTime: string;
 };
 
+type LoadState = "loading" | "failed" | "ready";
+
 export function useAvailabilityWindows(api: TendApi) {
   const [windows, setWindows] = useState<EditableWindow[]>([]);
   const [savedWindows, setSavedWindows] = useState<EditableWindow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const latestLoad = useRef(0);
+  const savePending = useRef(false);
 
   const loadAvailability = useCallback(async () => {
-    setError(null);
+    latestLoad.current += 1;
+    const load = latestLoad.current;
+    setLoadState("loading");
+
     try {
       const body = await api.listAvailability();
       const editable = body.windows.map(toEditableWindow);
+      if (load !== latestLoad.current) {
+        return;
+      }
       setWindows(editable);
       setSavedWindows(editable);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.availability.load")));
-    } finally {
-      setLoading(false);
+      setLoadState("ready");
+    } catch {
+      if (load === latestLoad.current) {
+        setLoadState("failed");
+      }
     }
   }, [api]);
 
   useEffect(() => {
-    let mounted = true;
-
-    async function loadInitialAvailability() {
-      await loadAvailability();
-      if (!mounted) {
-        return;
-      }
-    }
-
-    loadInitialAvailability();
+    void loadAvailability();
     return () => {
-      mounted = false;
+      latestLoad.current += 1;
     };
   }, [loadAvailability]);
 
-  const addWindow = useCallback((dayOfWeek: number) => {
-    setSuccess(false);
-    setWindows((current) => [
-      ...current,
-      {
-        key: `new-${dayOfWeek}-${Date.now()}`,
-        dayOfWeek,
-        startTime: "18:00",
-        endTime: "20:00",
-      },
-    ]);
-  }, []);
+  // The save response replaces local windows, so an edit made while it is pending would vanish.
+  const editWindows = useCallback(
+    (edit: (current: EditableWindow[]) => EditableWindow[]) => {
+      if (loadState !== "ready" || savePending.current) {
+        return;
+      }
+      setSuccess(false);
+      setWindows(edit);
+    },
+    [loadState],
+  );
 
-  const updateWindow = useCallback((key: string, patch: Partial<EditableWindow>) => {
-    setSuccess(false);
-    setWindows((current) =>
-      current.map((window) => (window.key === key ? { ...window, ...patch } : window)),
-    );
-  }, []);
+  const addWindow = useCallback(
+    (dayOfWeek: number) => {
+      editWindows((current) => [
+        ...current,
+        {
+          key: `new-${dayOfWeek}-${Date.now()}`,
+          dayOfWeek,
+          startTime: "18:00",
+          endTime: "20:00",
+        },
+      ]);
+    },
+    [editWindows],
+  );
 
-  const removeWindow = useCallback((key: string) => {
-    setSuccess(false);
-    setWindows((current) => current.filter((window) => window.key !== key));
-  }, []);
+  const updateWindow = useCallback(
+    (key: string, patch: Partial<EditableWindow>) => {
+      editWindows((current) =>
+        current.map((window) => (window.key === key ? { ...window, ...patch } : window)),
+      );
+    },
+    [editWindows],
+  );
 
+  const removeWindow = useCallback(
+    (key: string) => {
+      editWindows((current) => current.filter((window) => window.key !== key));
+    },
+    [editWindows],
+  );
+
+  // PUT replaces the whole schedule, so it must never run without a loaded one.
   const saveWindows = useCallback(async () => {
+    if (loadState !== "ready" || savePending.current) {
+      return;
+    }
+
+    savePending.current = true;
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     setSuccess(false);
 
     const payload: AvailabilityWindow[] = windows.map(({ dayOfWeek, startTime, endTime }) => ({
@@ -93,12 +119,13 @@ export function useAvailabilityWindows(api: TendApi) {
       setWindows(editable);
       setSavedWindows(editable);
       setSuccess(true);
-    } catch (saveError) {
-      setError(getErrorMessage(saveError, t("errors.availability.save")));
+    } catch (error) {
+      setSaveError(getErrorMessage(error, t("errors.availability.save")));
     } finally {
+      savePending.current = false;
       setSaving(false);
     }
-  }, [api, windows]);
+  }, [api, loadState, windows]);
 
   const hasChanges = JSON.stringify(windows) !== JSON.stringify(savedWindows);
   const byDay = useMemo(() => groupWindowsByDay(windows), [windows]);
@@ -106,10 +133,12 @@ export function useAvailabilityWindows(api: TendApi) {
   return {
     addWindow,
     byDay,
-    error,
     hasChanges,
-    loading,
+    isEmpty: windows.length === 0,
+    loadState,
     removeWindow,
+    retryLoad: loadAvailability,
+    saveError,
     saveWindows,
     saving,
     success,

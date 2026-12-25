@@ -67,6 +67,10 @@ export const en = {
   "availability.day.thursday": "Thursday",
   "availability.day.tuesday": "Tuesday",
   "availability.day.wednesday": "Wednesday",
+  "availability.empty.title": "No availability set yet",
+  "availability.loadFailed.body":
+    "Your saved hours have not changed. Try again to see and edit them.",
+  "availability.loadFailed.retry": "Try again",
   "availability.noWindows": "No windows set",
   "availability.endTime": "End time",
   "availability.removeWindow": "Remove window",

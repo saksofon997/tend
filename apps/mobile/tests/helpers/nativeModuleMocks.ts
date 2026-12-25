@@ -13,6 +13,10 @@ export const deviceState = {
   isDevice: true,
 };
 
+export const windowDimensions = { fontScale: 1, height: 800, scale: 2, width: 411 };
+
+export const hardwareBackHandlers = new Set<() => boolean>();
+
 export const storageCalls: Array<{ key: string; value?: string; action: "set" | "remove" }> = [];
 
 mock.module("expo-constants", () => ({
@@ -34,11 +38,31 @@ mock.module("react-native", () => ({
     sequence: (animations: unknown[]) => animations,
     timing: () => ({}),
   },
+  BackHandler: {
+    addEventListener: (_event: string, handler: () => boolean) => {
+      hardwareBackHandlers.add(handler);
+      return { remove: () => hardwareBackHandlers.delete(handler) };
+    },
+  },
+  Modal: "Modal",
   Platform: platformState,
+  Pressable: "Pressable",
+  ScrollView: "ScrollView",
   StyleSheet: {
     create: <T>(styles: T) => styles,
   },
+  Text: "Text",
+  TouchableOpacity: "TouchableOpacity",
   View: "View",
+  useWindowDimensions: () => windowDimensions,
+}));
+
+mock.module("lucide-react-native", () => ({
+  Check: "Check",
+  ChevronDown: "ChevronDown",
+  ChevronLeft: "ChevronLeft",
+  Plus: "Plus",
+  Trash2: "Trash2",
 }));
 
 mock.module("@utils/storage", () => ({

@@ -29,9 +29,11 @@ import {
   resolveHardwareBackAction,
 } from "@/utils/tabTransition";
 import { TendApi } from "@api/tendApi";
+import { AlertBox } from "@components/alert-box";
 import { BackLink } from "@components/back-link";
 import { Chip } from "@components/chip";
 import { DatePickerField } from "@components/date-picker-field";
+import { IconButton } from "@components/icon-button";
 import { ItemCard } from "@components/item-card";
 import { ItemForm } from "@components/item-form";
 import { LanguageSwitch } from "@components/language-switch";
@@ -39,30 +41,18 @@ import { LifeAreaFilter } from "@components/life-area-filter";
 import { PresetSuggestions } from "@components/preset-suggestions";
 import { PrimaryButton } from "@components/primary-button";
 import { SecondaryButton } from "@components/secondary-button";
-import {
-  ActivitySkeleton,
-  AvailabilitySkeleton,
-  CheckInSkeleton,
-  HomeItemsSkeleton,
-} from "@components/skeleton";
+import { ActivitySkeleton, CheckInSkeleton, HomeItemsSkeleton } from "@components/skeleton";
 import { StatRow } from "@components/stat-row";
-import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
-import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
+import { AvailabilityScreen } from "@screens/availability-screen";
 import { ItemDetailScreen } from "@screens/item-detail-screen";
 import { ReflectionsScreen } from "@screens/reflections-screen";
-import {
-  CHECK_IN_PERIODS,
-  PRESETS_BY_AREA,
-  parseTimeToMinutes,
-  weekOrder,
-  weeklySupportTone,
-} from "@tend/domain";
+import { CHECK_IN_PERIODS, PRESETS_BY_AREA, weekOrder, weeklySupportTone } from "@tend/domain";
 import type {
   CheckInPeriod,
   CheckInSummary,
@@ -78,7 +68,6 @@ import { getErrorMessage } from "@utils/networkError";
 import { parsePasswordResetTokenFromUrl } from "@utils/passwordResetLink";
 import { restoreSession } from "@utils/sessionRestore";
 import { storage } from "@utils/storage";
-import { timeOptionsAfter } from "@utils/timeOptions";
 import { deviceTimeZone, markTimezoneChosen, syncDefaultTimezone } from "@utils/timezone";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
@@ -2669,105 +2658,6 @@ function EditItemScreen({
   );
 }
 
-function AvailabilityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) {
-  const {
-    addWindow,
-    byDay,
-    error,
-    hasChanges,
-    loading,
-    removeWindow,
-    saveWindows,
-    saving,
-    success,
-    updateWindow,
-  } = useAvailabilityWindows(api);
-
-  return (
-    <ScreenScroll keyboardShouldPersistTaps="handled">
-      <View style={styles.pageHeader}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" onPress={onBack} style={styles.modalBackButton}>
-            <Text style={styles.onboardingGhostButtonText}>{t("onboarding.back")}</Text>
-          </Pressable>
-        ) : null}
-        <Text style={styles.pageTitle}>{t("availability.title")}</Text>
-        <Text style={styles.pageSubtitle}>{t("availability.subtitle")}</Text>
-      </View>
-
-      {loading ? <AvailabilitySkeleton label={t("common.loadingAvailability")} /> : null}
-
-      {!loading
-        ? WEEKDAYS.map((labelKey, dayOfWeek) => {
-            const label = t(labelKey);
-            const dayWindows = byDay.get(dayOfWeek) ?? [];
-
-            return (
-              <View key={labelKey} style={styles.dayCard}>
-                <View style={styles.dayHeader}>
-                  <Text style={styles.cardTitle}>{label}</Text>
-                  <TouchableOpacity
-                    style={styles.secondaryButtonSmall}
-                    onPress={() => addWindow(dayOfWeek)}
-                  >
-                    <Plus size={16} color={colors.primary} />
-                    <Text style={styles.secondaryButtonText}>{t("availability.addWindow")}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {dayWindows.length === 0 ? (
-                  <Text style={styles.metaText}>{t("availability.noWindows")}</Text>
-                ) : null}
-
-                {dayWindows.map((window) => (
-                  <View key={window.key} style={styles.windowRow}>
-                    <TimeSelect
-                      value={window.startTime}
-                      accessibilityLabel={t("availability.startTime")}
-                      onChange={(startTime) => {
-                        const endAfterStart = timeOptionsAfter(startTime);
-                        const endTime =
-                          parseTimeToMinutes(window.endTime) <= parseTimeToMinutes(startTime)
-                            ? (endAfterStart[0] ?? window.endTime)
-                            : window.endTime;
-
-                        updateWindow(window.key, { startTime, endTime });
-                      }}
-                    />
-                    <Text style={styles.toText}>{t("common.to")}</Text>
-                    <TimeSelect
-                      value={window.endTime}
-                      afterTime={window.startTime}
-                      accessibilityLabel={t("availability.endTime")}
-                      onChange={(endTime) => updateWindow(window.key, { endTime })}
-                    />
-                    <IconButton
-                      label={t("availability.removeWindow")}
-                      onPress={() => removeWindow(window.key)}
-                    >
-                      <Trash2 size={18} color={colors.textMuted} />
-                    </IconButton>
-                  </View>
-                ))}
-              </View>
-            );
-          })
-        : null}
-
-      {!loading && error ? <AlertBox message={error} tone="error" /> : null}
-      {!loading && success ? <AlertBox message={t("availability.saved")} tone="info" /> : null}
-
-      {!loading ? (
-        <PrimaryButton
-          label={saving ? t("availability.saving") : t("availability.save")}
-          disabled={!hasChanges || saving}
-          onPress={saveWindows}
-        />
-      ) : null}
-    </ScreenScroll>
-  );
-}
-
 function SettingsScreen({
   api,
   locale,
@@ -2871,7 +2761,11 @@ function SettingsScreen({
   }
 
   if (showAvailability) {
-    return <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />;
+    return (
+      <ScreenScroll keyboardShouldPersistTaps="handled">
+        <AvailabilityScreen api={api} onBack={() => setShowAvailability(false)} />
+      </ScreenScroll>
+    );
   }
 
   return (
@@ -3215,41 +3109,6 @@ function Field({
       </Text>
       {helper ? <Text style={styles.fieldHelper}>{helper}</Text> : null}
       {children}
-    </View>
-  );
-}
-
-function IconButton({
-  label,
-  onPress,
-  disabled = false,
-  children,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <TouchableOpacity
-      accessibilityLabel={label}
-      disabled={disabled}
-      style={[styles.iconButton, disabled ? styles.buttonDisabled : null]}
-      onPress={onPress}
-    >
-      {children}
-    </TouchableOpacity>
-  );
-}
-
-function AlertBox({ message, tone }: { message: string; tone: "error" | "info" }) {
-  return (
-    <View style={[styles.alertBox, tone === "error" ? styles.alertError : styles.alertInfo]}>
-      <Text
-        style={[styles.alertText, tone === "error" ? styles.alertErrorText : styles.alertInfoText]}
-      >
-        {message}
-      </Text>
     </View>
   );
 }
@@ -3730,39 +3589,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemibold,
     fontSize: 14,
   },
-  iconButton: {
-    alignItems: "center",
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    height: 42,
-    justifyContent: "center",
-    width: 42,
-  },
-  alertBox: {
-    borderRadius: radius.md,
-    marginBottom: spacing.lg,
-    marginTop: spacing.md,
-    padding: spacing.md,
-  },
-  alertError: {
-    backgroundColor: colors.errorBg,
-  },
-  alertInfo: {
-    backgroundColor: colors.primaryMuted,
-  },
-  alertText: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  alertErrorText: {
-    color: colors.error,
-  },
-  alertInfoText: {
-    color: colors.primary,
-  },
   emptyState: {
     alignItems: "flex-start",
     backgroundColor: colors.card,
@@ -3849,29 +3675,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: spacing.xs,
-  },
-  dayCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: spacing.md,
-    marginBottom: spacing.md,
-    padding: spacing.lg,
-  },
-  dayHeader: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  windowRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  toText: {
-    color: colors.textMuted,
-    fontSize: 13,
   },
   settingsCard: {
     backgroundColor: colors.card,

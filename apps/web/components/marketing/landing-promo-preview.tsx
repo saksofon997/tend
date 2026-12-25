@@ -33,10 +33,7 @@ export function LandingPromoPreview() {
           {t(slide.titleKey)}
         </p>
         <p
-          className={cn(
-            "text-sm leading-relaxed text-muted-foreground",
-            PROMO_CAPTION_DESCRIPTION_CLASS,
-          )}
+          className={cn("text-sm leading-relaxed text-foreground", PROMO_CAPTION_DESCRIPTION_CLASS)}
         >
           {t(slide.descriptionKey)}
         </p>

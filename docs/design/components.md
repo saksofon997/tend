@@ -400,7 +400,7 @@ Footer row                    — if counter and/or error
 
 **Purpose:** Public landing at `/` for unauthenticated visitors. Value prop, product preview carousel (`LandingPromoPreview` + `PromoCarousel`), differentiation copy, Register + Sign in CTAs.
 
-**Layout:** Hero stays copy-left + preview-right. Every following section uses the same rhythm (`mt-16 border-t pt-10`), a centered `h2` intro (`max-w-2xl`), then supporting content. How-it-works and features share a 3-column point grid; features put heading before the image so scan order matches Check In.
+**Layout:** One 12-column grid (`md` and up) carries the hero and every section; phones stack in reading order. Sections are separated by space alone (`mt-20 lg:mt-28`), with no rules. Each opens with a left-aligned, regular-weight `h2` set straight on the parchment. How it works is an open list beside its heading. Features pairs its heading with the photo, then gathers its three points on one paper sheet, because that row runs over the painted foliage at the edges. Check In puts the preview beside an open list. Text on the open parchment uses primary ink, not muted, and sits on `.tend-scene-wash` (a feathered `--tend-scene-veil`, wide screens only) so it stays readable where the painting is unveiled.
 
 **Routes:** `/` (when no session)
 

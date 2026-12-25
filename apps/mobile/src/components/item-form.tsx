@@ -17,7 +17,6 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from 
 const FOCUS_AFTER_SHEET_MS = 400;
 
 export interface ItemFormHandle {
-  /** Fills the given fields, clears their errors, and moves accessibility focus to the name. */
   fill: (patch: Partial<ItemFormValues>) => void;
 }
 

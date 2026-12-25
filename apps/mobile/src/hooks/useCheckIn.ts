@@ -5,6 +5,54 @@ import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from "react-native";
 
+export type CheckInState = {
+  period: CheckInPeriod;
+  summary: CheckInSummary | null;
+  error: string | null;
+  loading: boolean;
+  refreshing: boolean;
+};
+
+function pendingState(period: CheckInPeriod): CheckInState {
+  return { period, summary: null, error: null, loading: true, refreshing: false };
+}
+
+export function createCheckInLoader(
+  setState: (update: (state: CheckInState) => CheckInState) => void,
+) {
+  let latestRequest = 0;
+
+  return {
+    cancel() {
+      latestRequest += 1;
+    },
+    async load(api: Pick<TendApi, "listCheckIn">, period: CheckInPeriod, refreshing = false) {
+      latestRequest += 1;
+      const request = latestRequest;
+      setState((state) => ({
+        ...(state.period === period ? state : pendingState(period)),
+        error: null,
+        refreshing,
+      }));
+      try {
+        const { summary } = await api.listCheckIn(period);
+        if (request === latestRequest) {
+          setState(() => ({ ...pendingState(period), summary, loading: false }));
+        }
+      } catch (loadError) {
+        if (request === latestRequest) {
+          const error = getErrorMessage(loadError, t("errors.checkIn.load"));
+          setState((state) => ({ ...state, error, loading: false, refreshing: false }));
+        }
+      }
+    },
+  };
+}
+
+export function selectCheckIn(state: CheckInState, period: CheckInPeriod) {
+  return state.period === period ? state : pendingState(period);
+}
+
 export interface CheckInMemory {
   period: CheckInPeriod;
   scrollY: number;
@@ -16,60 +64,40 @@ export function createCheckInMemory(): CheckInMemory {
 }
 
 export function useCheckIn(api: TendApi, memory: CheckInMemory, historyRevision: number) {
-  const cached = memory.loaded?.period === memory.period ? memory.loaded.summary : null;
   const [period, setPeriod] = useState(memory.period);
-  const [summary, setSummary] = useState(cached);
-  const [loading, setLoading] = useState(cached === null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const latestRequest = useRef(0);
+  const [state, setState] = useState<CheckInState>(() =>
+    memory.loaded?.period === memory.period
+      ? { ...pendingState(memory.period), summary: memory.loaded.summary, loading: false }
+      : pendingState(memory.period),
+  );
+  const [loader] = useState(() =>
+    createCheckInLoader((update) =>
+      setState((current) => {
+        const next = update(current);
+        if (next.summary) {
+          memory.loaded = { period: next.period, summary: next.summary };
+        }
+        return next;
+      }),
+    ),
+  );
+  const shown = selectCheckIn(state, period);
+  const { summary } = shown;
   const scrollRef = useRef<ScrollView>(null);
   const pendingScrollY = useRef(memory.scrollY);
 
-  const load = useCallback(
-    async (showRefreshing = false) => {
-      latestRequest.current += 1;
-      const request = latestRequest.current;
-      if (showRefreshing) {
-        setRefreshing(true);
-      }
-
-      setError(null);
-      try {
-        const body = await api.listCheckIn(period);
-        if (request !== latestRequest.current) {
-          return;
-        }
-        memory.loaded = { period, summary: body.summary };
-        setSummary(body.summary);
-      } catch (loadError) {
-        if (request !== latestRequest.current) {
-          return;
-        }
-        setError(getErrorMessage(loadError, t("errors.checkIn.load")));
-      }
-      setLoading(false);
-      setRefreshing(false);
-    },
-    [api, memory, period],
-  );
+  const refresh = useCallback(() => loader.load(api, period, true), [loader, api, period]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a history edit must reload the period
   useEffect(() => {
-    load();
-    return () => {
-      latestRequest.current += 1;
-    };
-  }, [load, historyRevision]);
+    loader.load(api, period);
+    return loader.cancel;
+  }, [loader, api, period, historyRevision]);
 
   const selectPeriod = useCallback(
     (next: CheckInPeriod) => {
-      if (next === memory.period) {
-        return;
-      }
       memory.period = next;
       setPeriod(next);
-      setLoading(true);
     },
     [memory],
   );
@@ -94,14 +122,11 @@ export function useCheckIn(api: TendApi, memory: CheckInMemory, historyRevision:
   }, [summary]);
 
   return {
-    error,
-    loading,
+    ...shown,
     period,
-    refresh: () => load(true),
-    refreshing,
+    refresh,
     scrollRef,
     scrollHandlers: { onContentSizeChange, onScroll, onScrollBeginDrag },
     selectPeriod,
-    summary,
   };
 }

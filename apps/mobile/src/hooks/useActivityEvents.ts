@@ -6,23 +6,52 @@ import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+export function createActivityLoader({
+  setError,
+  setEvents,
+  setLoading,
+}: {
+  setError: (error: string | null) => void;
+  setEvents: (events: ActivityEntryResponse[]) => void;
+  setLoading: (loading: boolean) => void;
+}) {
+  let latestRequest = 0;
+
+  return {
+    cancel() {
+      latestRequest += 1;
+    },
+    async load(api: Pick<TendApi, "listActivity">, filters: ActivityListParams) {
+      latestRequest += 1;
+      const request = latestRequest;
+      setLoading(true);
+      setError(null);
+      try {
+        const body = await api.listActivity(filters);
+        if (request === latestRequest) {
+          setEvents(body.events);
+        }
+      } catch (loadError) {
+        if (request === latestRequest) {
+          setError(getErrorMessage(loadError, t("errors.activity.load")));
+        }
+      } finally {
+        if (request === latestRequest) {
+          setLoading(false);
+        }
+      }
+    },
+  };
+}
+
 export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}, enabled = true) {
   const [events, setEvents] = useState<ActivityEntryResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadActivity = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const body = await api.listActivity(filters);
-      setEvents(body.events);
-    } catch (loadError) {
-      setError(getErrorMessage(loadError, t("errors.activity.load")));
-    } finally {
-      setLoading(false);
-    }
-  }, [api, filters]);
+  const [loader] = useState(() => createActivityLoader({ setError, setEvents, setLoading }));
+
+  const loadActivity = useCallback(() => loader.load(api, filters), [loader, api, filters]);
 
   useEffect(() => {
     if (!enabled) {
@@ -32,20 +61,9 @@ export function useActivityEvents(api: TendApi, filters: ActivityListParams = {}
       return;
     }
 
-    let mounted = true;
-
-    async function loadInitialActivity() {
-      await loadActivity();
-      if (!mounted) {
-        return;
-      }
-    }
-
-    loadInitialActivity();
-    return () => {
-      mounted = false;
-    };
-  }, [enabled, loadActivity]);
+    loadActivity();
+    return loader.cancel;
+  }, [enabled, loader, loadActivity]);
 
   const deleteActivity = useCallback(
     async (eventId: string) => {

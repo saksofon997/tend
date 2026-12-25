@@ -2,6 +2,12 @@ import type { en } from "@/i18n/en";
 
 export const sr = {
   "app.logo": "Tend",
+  "app.session.unavailable":
+    "Trenutno ne možemo da dođemo do Tend-a. Prijava na ovom uređaju je i dalje sačuvana.",
+  "app.session.retry": "Pokušaj ponovo",
+  "app.session.signIn": "Prijavi se ponovo",
+  "app.startup.error": "Tend nije mogao da se pokrene. Pokušaj ponovo.",
+  "app.startup.retry": "Pokušaj ponovo",
   "auth.apiUrl.label": "API URL",
   "auth.apiUrl.placeholder": "http://192.168.1.64:3000",
   "auth.backToWelcome": "Nazad na dobrodošlicu",
@@ -62,6 +68,7 @@ export const sr = {
     "Tend prikazuje ono što je važno sa kontekstom: naziv, ritam i kada je poslednji put obavljeno.",
   "auth.splash.reminder.title": "Podsetnik može biti blag i koristan.",
   "availability.addWindow": "Dodaj termin",
+  "availability.closeTimeMenu": "Zatvori izbor vremena",
   "availability.day.friday": "Petak",
   "availability.day.monday": "Ponedeljak",
   "availability.day.saturday": "Subota",
@@ -78,6 +85,7 @@ export const sr = {
   "availability.saving": "Čuvanje…",
   "availability.subtitle":
     "Podesi kada obično imaš vremena da se pobrineš za stvari. Obaveštenja čekaju ove termine; stavke „Mora” imaju prednost nad stavkama „Želja”.",
+  "availability.timeLabel": "{{day}}, {{endpoint}}, {{value}}",
   "availability.title": "Dostupnost",
   "checkIn.note.present":
     "Briga je našla nekoliko trenutaka u ovom periodu. To je sasvim dovoljno.",
@@ -125,6 +133,7 @@ export const sr = {
   "common.none": "Ništa",
   "common.refresh": "Osveži",
   "common.remove": "Ukloni",
+  "common.retry": "Pokušaj ponovo",
   "common.saving": "Čuvanje…",
   "common.saveSettings": "Sačuvaj podešavanja",
   "common.settingsSaved": "Podešavanja su sačuvana.",
@@ -205,6 +214,10 @@ export const sr = {
     "Počni od odmora, osmišljavanja ili povezanosti — ili izaberi drugu oblast.",
   "items.add.suggestions.label": "Predlozi stavki",
   "items.add.title": "Dodaj stavku",
+  "items.edit.discard.title": "Odbaciti izmene?",
+  "items.edit.discard.description": "Izmene ove stavke nisu sačuvane.",
+  "items.edit.discard.keep": "Nastavi izmenu",
+  "items.edit.discard.confirm": "Odbaci",
   "items.edit.save": "Sačuvaj izmene",
   "items.edit.saving": "Čuvanje…",
   "items.edit.subtitle": "Izmeni naziv, ritam ili datum poslednje aktivnosti.",
@@ -267,6 +280,7 @@ export const sr = {
   "reflections.goToToday": "Današnja stranica",
   "reflections.placeholder": "Napiši šta ti je na umu…",
   "reflections.saved": "Sačuvano",
+  "reflections.retry": "Pokušaj ponovo",
   "reflections.saving": "Čuvanje…",
   "reflections.subtitle": "Napiši današnju stranicu ili se vrati na neku raniju.",
   "reflections.title": "Osvrti",
@@ -318,6 +332,7 @@ export const sr = {
   "settings.timezone.subtitle":
     "Tend koristi ovu vremensku zonu za kalendarske dane, status, filtere istorije i dostupnost.",
   "settings.timezone.title": "Vremenska zona",
+  "activity.back": "Nazad na Pregled",
   "activity.deleteConfirm.message": "Status stavke će se ažurirati iz preostale istorije.",
   "activity.deleteConfirm.title": "Ukloniti ovaj događaj?",
   "activity.empty.body": "Označi stavke kao pobrinute i pojaviće se ovde.",
@@ -335,6 +350,7 @@ export const sr = {
   "activity.search.from": "Od",
   "activity.search.name": "Ime tenda",
   "activity.search.namePlaceholder": "Pretraži tend",
+  "activity.search.reversedDates": "Opseg datuma je obrnut. Podesi Od na ili pre Do.",
   "activity.search.title": "Pronađi tend",
   "activity.search.to": "Do",
   "activity.search.type": "Tip",
@@ -355,9 +371,30 @@ export const sr = {
   "home.startWith": "Kad imaš trenutak, počni od ovoga: „{{name}}”.",
   "home.swipeHint": "Prevuci karticu levo ili desno da označiš kao pobrinuto.",
   "items.add.moreOptions": "Više opcija",
+  "items.add.moreOptions.dateSummary": "Poslednja briga {{date}}",
+  "items.add.moreOptions.emailSummary": "Unet je imejl prijatelja",
   "items.tendedNamed": "Pobrinuto: {{name}}",
+  "errors.item.removeDay": "Nije moguće ukloniti ovaj dan. Pokušaj ponovo.",
   "items.detail.calendar.addDay": "Dodaj ovaj dan",
-  "items.detail.calendar.removeDay": "Ukloni",
+  "items.detail.calendar.confirmRemoveDay.message":
+    "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.messageMany":
+    "Broj zapisa za {{date}} koji se uklanjaju: {{count}}. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.messageOne":
+    "Uklanja se jedini zapis za {{date}}. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
+  "items.detail.calendar.removeDay": "Ukloni dan",
+  "items.detail.calendar.removeDayNamed": "Ukloni ceo dan, {{date}}",
+  "items.detail.calendar.removeDayNamedMany": "Ukloni sve zapise za {{date}}, ukupno {{count}}",
+  "items.detail.calendar.removeDayNamedOne": "Ukloni jedini zapis za {{date}}",
+  "items.detail.tend.at": "{{date}} u {{time}}",
+  "items.detail.tend.confirmRemove.message":
+    "Uklanja se samo zapis od {{when}}. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.tend.confirmRemove.messageKeepsDay":
+    "Uklanja se samo zapis od {{when}}. Ostali zapisi tog dana ostaju. Status stavke će se ažurirati iz preostale istorije.",
+  "items.detail.tend.confirmRemove.title": "Ukloniti ovaj zapis?",
+  "items.detail.tend.remove": "Ukloni zapis",
+  "items.detail.tend.removeNamed": "Ukloni zapis od {{when}}",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",
   "items.detail.stats.usualGap": "Obično na",

@@ -50,6 +50,7 @@ import { TimeSelect } from "@components/time-select";
 import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
+import { useFormScroll } from "@hooks/useFormScroll";
 import { useHomeItems } from "@hooks/useHomeItems";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
@@ -1399,6 +1400,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   const [carouselIndex, setCarouselIndex] = useState(0);
   const promoSlides = authPromoSlides();
   const [selectedArea, setSelectedArea] = useState<Exclude<LifeArea, "personal">>("self_care");
+  const formScroll = useFormScroll();
   const [itemFormOrigin, setItemFormOrigin] = useState<ItemFormOrigin>("choose");
   const [draft, setDraft] = useState<ItemDraft>(() => createDefaultDraft(todayDate));
   const [error, setError] = useState<string | null>(null);
@@ -1584,6 +1586,7 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
   return (
     <OnboardingShell
       step={step}
+      formScroll={formScroll}
       title={t("onboarding.addFirstItem")}
       description={t("onboarding.form.description")}
       footer={
@@ -1607,6 +1610,8 @@ function OnboardingFlow({ api, onComplete }: { api: TendApi; onComplete: () => v
         submittingLabel={t("onboarding.form.saving")}
         submitting={submitting}
         formError={error}
+        onRevealError={formScroll.scrollToError}
+        onBeforeCollapse={formScroll.holdPosition}
       />
     </OnboardingShell>
   );
@@ -1616,9 +1621,11 @@ function OnboardingShell({
   children,
   description,
   footer,
+  formScroll,
   step,
   title,
 }: {
+  formScroll?: ReturnType<typeof useFormScroll>;
   children: ReactNode;
   description: string;
   footer: ReactNode;
@@ -1630,9 +1637,14 @@ function OnboardingShell({
       <SceneBackground />
       <KeyboardAwareScreen>
         <ScrollView
+          {...formScroll?.scrollProps}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={[styles.onboardingContent, styles.keyboardAwareScrollContent]}
+          contentContainerStyle={[
+            styles.onboardingContent,
+            styles.keyboardAwareScrollContent,
+            formScroll?.contentStyle,
+          ]}
           style={styles.screen}
         >
           <View style={styles.onboardingLogoWrap}>
@@ -2458,6 +2470,7 @@ function ActivityEventRow({
 }
 
 function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) {
+  const formScroll = useFormScroll();
   const todayDate = useMemo(() => todayDateInputValue(), []);
   const [values, setValues] = useState({
     name: "",
@@ -2520,7 +2533,7 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
   }
 
   return (
-    <ScreenScroll keyboardShouldPersistTaps="handled">
+    <ScreenScroll keyboardShouldPersistTaps="handled" formScroll={formScroll}>
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderRow}>
           <View style={styles.pageHeaderText}>
@@ -2550,6 +2563,8 @@ function AddItemScreen({ api, onSaved }: { api: TendApi; onSaved: () => void }) 
           submittingLabel={t("items.add.saving")}
           submitting={submitting}
           formError={error}
+          onRevealError={formScroll.scrollToError}
+          onBeforeCollapse={formScroll.holdPosition}
           foldOptional
         />
       </View>
@@ -2575,6 +2590,7 @@ function EditItemScreen({
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formScroll = useFormScroll();
 
   async function saveItem(formValues: typeof values) {
     setSubmitting(true);
@@ -2622,7 +2638,7 @@ function EditItemScreen({
   return (
     <SafeAreaView style={styles.modalScreen}>
       <SceneBackground />
-      <ScreenScroll keyboardShouldPersistTaps="handled">
+      <ScreenScroll keyboardShouldPersistTaps="handled" formScroll={formScroll}>
         <View style={styles.pageHeader}>
           <View style={styles.pageHeaderRow}>
             <View style={styles.pageHeaderText}>
@@ -2643,6 +2659,8 @@ function EditItemScreen({
             submittingLabel={t("items.edit.saving")}
             submitting={submitting}
             formError={error}
+            onRevealError={formScroll.scrollToError}
+            onBeforeCollapse={formScroll.holdPosition}
           />
           {item.canDelete ? (
             <View style={styles.deleteItemSection}>
@@ -3269,17 +3287,24 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  formScroll,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  formScroll?: ReturnType<typeof useFormScroll>;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        {...formScroll?.scrollProps}
         style={styles.screen}
-        contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
+        contentContainerStyle={[
+          styles.screenContent,
+          styles.keyboardAwareScrollContent,
+          formScroll?.contentStyle,
+        ]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         keyboardDismissMode="on-drag"
         refreshControl={

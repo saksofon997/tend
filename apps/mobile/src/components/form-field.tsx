@@ -1,44 +1,62 @@
 import { colors, fonts, radius, spacing } from "@/theme";
-import type { ReactNode } from "react";
+import { ErrorReveal } from "@components/error-reveal";
+import type { ReactNode, Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 interface FormFieldProps {
   label: string;
   helper?: string;
   error?: string;
+  fieldRef?: Ref<View>;
   required?: boolean;
   counter?: { length: number; max: number };
   children: ReactNode;
 }
 
-export function FormField({ label, helper, error, required, counter, children }: FormFieldProps) {
+export function FormField({
+  label,
+  helper,
+  error,
+  fieldRef,
+  required,
+  counter,
+  children,
+}: FormFieldProps) {
   const counterAtMax = counter ? counter.length >= counter.max : false;
 
   return (
-    <View style={styles.field}>
+    <View ref={fieldRef} collapsable={false} style={styles.field}>
       <Text style={styles.fieldLabel}>
         {label}
         {required ? <Text style={styles.fieldRequired}> *</Text> : null}
       </Text>
       {helper ? <Text style={styles.fieldHelper}>{helper}</Text> : null}
-      {children}
-      {counter || error ? (
-        <View style={[styles.fieldMetaRow, error ? styles.fieldMetaRowWithError : null]}>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.fieldError}>
-              {error}
-            </Text>
-          ) : null}
-          {counter ? (
+      <View>
+        {children}
+        {counter ? (
+          <View style={[styles.counterRow, error ? styles.counterRowWithError : null]}>
+            {error ? (
+              <Text accessibilityRole="alert" style={[styles.fieldError, styles.fieldErrorInRow]}>
+                {error}
+              </Text>
+            ) : null}
             <Text
               style={[styles.fieldCounter, counterAtMax ? styles.fieldCounterAtMax : null]}
               accessibilityLabel={`${counter.length} of ${counter.max} characters`}
             >
               {counter.length}/{counter.max}
             </Text>
-          ) : null}
-        </View>
-      ) : null}
+          </View>
+        ) : (
+          <ErrorReveal message={error}>
+            {(message) => (
+              <Text accessibilityRole="alert" style={[styles.fieldError, styles.fieldErrorAlone]}>
+                {message}
+              </Text>
+            )}
+          </ErrorReveal>
+        )}
+      </View>
     </View>
   );
 }
@@ -79,22 +97,28 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fonts.bodySemibold,
   },
-  fieldMetaRow: {
+  counterRow: {
     alignItems: "flex-start",
     flexDirection: "row",
     justifyContent: "flex-end",
+    marginTop: spacing.sm,
     minHeight: 18,
   },
-  fieldMetaRowWithError: {
+  counterRowWithError: {
     justifyContent: "space-between",
   },
   fieldError: {
     color: colors.error,
-    flex: 1,
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 18,
+  },
+  fieldErrorInRow: {
+    flex: 1,
     marginRight: spacing.sm,
+  },
+  fieldErrorAlone: {
+    paddingTop: spacing.sm,
   },
   fieldCounter: {
     color: colors.textMuted,

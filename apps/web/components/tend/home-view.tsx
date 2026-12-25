@@ -42,7 +42,7 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
   const router = useRouter();
   const { t } = useI18n();
   const [items, setItems] = useState(initialItems);
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+  const [surfaceNow, setSurfaceNow] = useState<ReminderResponse[]>([]);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
   const [tendError, setTendError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     }
 
     const body = (await response.json()) as RemindersApiResponse;
-    setHighlight(pickHighlight(body.surfaceNow));
+    setSurfaceNow(body.surfaceNow);
   }, []);
 
   useEffect(() => {
@@ -73,6 +73,10 @@ export function HomeView({ user, initialItems }: HomeViewProps) {
     return items.filter((item) => item.lifeArea === lifeAreaFilter);
   }, [items, lifeAreaFilter]);
 
+  const highlight = useMemo(
+    () => pickHighlight(surfaceNow, filteredItems),
+    [surfaceNow, filteredItems],
+  );
   const groups = useMemo(() => buildAttentionGroups(filteredItems), [filteredItems]);
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),

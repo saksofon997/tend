@@ -2,6 +2,7 @@ import type { ItemResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
 import { type LifeArea, compareForHome } from "@tend/domain";
+import { createItemListSync } from "@utils/itemListSync";
 import { getErrorMessage } from "@utils/networkError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -12,6 +13,8 @@ export function useHomeItems(api: TendApi) {
   const [error, setError] = useState<string | null>(null);
   const [lifeAreaFilter, setLifeAreaFilter] = useState<LifeArea | null>(null);
 
+  const sync = useMemo(() => createItemListSync(() => api.listItems()), [api]);
+
   const loadItems = useCallback(
     async (showRefreshing = false) => {
       if (showRefreshing) {
@@ -20,16 +23,18 @@ export function useHomeItems(api: TendApi) {
 
       setError(null);
       try {
-        const body = await api.listItems();
+        const body = await sync.load();
+        if (!body) {
+          return;
+        }
         setItems(body.items);
       } catch (loadError) {
         setError(getErrorMessage(loadError, t("errors.item.load")));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
       }
+      setLoading(false);
+      setRefreshing(false);
     },
-    [api],
+    [sync],
   );
 
   useEffect(() => {
@@ -50,11 +55,18 @@ export function useHomeItems(api: TendApi) {
 
   const markTended = useCallback(
     async (itemId: string) => {
-      const body = await api.tendItem(itemId);
+      const body = await sync.write(() => api.tendItem(itemId));
       setItems((current) => current.map((item) => (item.id === itemId ? body.item : item)));
       return body;
     },
-    [api],
+    [api, sync],
+  );
+
+  const undoTend = useCallback(
+    async (eventId: string) => {
+      await sync.write(() => api.deleteActivity(eventId));
+    },
+    [api, sync],
   );
 
   const filteredItems = useMemo(() => {
@@ -77,6 +89,7 @@ export function useHomeItems(api: TendApi) {
     markTended,
     refreshing,
     setLifeAreaFilter,
+    undoTend,
   };
 }
 

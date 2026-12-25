@@ -1755,6 +1755,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
+    undoTend,
   } = useHomeItems(api);
 
   const sectionDefaults = useMemo(
@@ -1804,7 +1805,7 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   async function handleUndo(eventId: string) {
     setUndoable(null);
     try {
-      await api.deleteActivity(eventId);
+      await undoTend(eventId);
       await Promise.all([loadItems(), fetchReminders()]);
     } catch (undoError) {
       Alert.alert(t("errors.item.undo"), getErrorMessage(undoError, t("errors.retry")));

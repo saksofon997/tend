@@ -10,8 +10,12 @@ export function monthOfDate(date: string): YearMonth {
   return { year: year ?? 1970, month: month ?? 1 };
 }
 
-export function isDateInMonth(date: string, { year, month }: YearMonth) {
-  return date.slice(0, 7) === formatCalendarDate(year, month, 1).slice(0, 7);
+export function monthKeyOf({ year, month }: YearMonth) {
+  return formatCalendarDate(year, month, 1).slice(0, 7);
+}
+
+export function isDateInMonth(date: string, month: YearMonth) {
+  return date.slice(0, 7) === monthKeyOf(month);
 }
 
 export function selectionForMonth(visibleMonth: YearMonth, today: string) {

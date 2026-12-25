@@ -51,6 +51,12 @@ import { UndoToast } from "@components/undo-toast";
 import { useActivityEvents } from "@hooks/useActivityEvents";
 import { useAvailabilityWindows } from "@hooks/useAvailabilityWindows";
 import { useHomeItems } from "@hooks/useHomeItems";
+import {
+  type HomeMemory,
+  createHomeMemory,
+  useHomeScroll,
+  useHomeSections,
+} from "@hooks/useHomeMemory";
 import { usePushNotifications } from "@hooks/usePushNotifications";
 import { useSwipeHint } from "@hooks/useSwipeHint";
 import { LOCALE_STORAGE_KEY, type Locale, getLocale, lifeAreaLabel, t } from "@i18n";
@@ -102,7 +108,16 @@ import {
   Sprout,
   Trash2,
 } from "lucide-react-native";
-import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -118,6 +133,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   TextInput,
@@ -542,6 +558,7 @@ function AuthedApp({
   onSignedOut: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<AppScreenKey>("home");
+  const homeMemory = useRef(createHomeMemory()).current;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -563,7 +580,7 @@ function AuthedApp({
       <AnimatedTabScreen activeTab={activeTab}>
         {(tab) => {
           if (tab === "home") {
-            return <HomeScreen api={api} user={user} />;
+            return <HomeScreen api={api} memory={homeMemory} user={user} />;
           }
 
           if (tab === "reflections") {
@@ -1739,10 +1756,18 @@ function PromoPager({
   );
 }
 
-function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
-  const [highlight, setHighlight] = useState<ReminderResponse | null>(null);
+function HomeScreen({
+  api,
+  memory,
+  user,
+}: {
+  api: TendApi;
+  memory: HomeMemory;
+  user: UserResponse;
+}) {
+  const [highlight, setHighlight] = useState(memory.highlight);
   const [undoable, setUndoable] = useState<{ eventId: string; name: string } | null>(null);
-  const swipeHint = useSwipeHint();
+  const swipeHint = useSwipeHint(memory.swipeHintVisible);
   const [editingItem, setEditingItem] = useState<ItemResponse | null>(null);
   const [detailItem, setDetailItem] = useState<ItemResponse | null>(null);
   const {
@@ -1755,12 +1780,18 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
     markTended: markTendedItem,
     refreshing,
     setLifeAreaFilter,
-  } = useHomeItems(api);
+  } = useHomeItems(api, memory);
+  const { scrollRef, scrollHandlers } = useHomeScroll(memory, !loading && items.length > 0);
 
   const sectionDefaults = useMemo(
     () => getAttentionSectionDefaults(groups.needsAttention.length, groups.gettingStale.length),
     [groups.needsAttention.length, groups.gettingStale.length],
   );
+  const sections = useHomeSections(memory, sectionDefaults);
+
+  useEffect(() => {
+    memory.swipeHintVisible = swipeHint.visible;
+  }, [memory, swipeHint.visible]);
 
   const allFresh =
     groups.lookingGood.length > 0 &&
@@ -1775,11 +1806,12 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
   const fetchReminders = useCallback(async () => {
     try {
       const reminders = await api.listReminders();
-      setHighlight(pickHighlight(reminders.surfaceNow));
+      memory.highlight = pickHighlight(reminders.surfaceNow);
+      setHighlight(memory.highlight);
     } catch {
       // Home still has the item list if reminder surfacing is temporarily unavailable.
     }
-  }, [api]);
+  }, [api, memory]);
 
   useEffect(() => {
     fetchReminders();
@@ -1817,7 +1849,12 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
 
   return (
     <View style={styles.screenFrame}>
-      <ScreenScroll refreshing={refreshing} onRefresh={handleRefresh}>
+      <ScreenScroll
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+        scrollRef={scrollRef}
+        scrollHandlers={scrollHandlers}
+      >
         <View style={styles.pageHeader}>
           <Image
             accessibilityLabel={t("app.logo")}
@@ -1846,28 +1883,28 @@ function HomeScreen({ api, user }: { api: TendApi; user: UserResponse }) {
               </View>
             ) : null}
             <AttentionSection
-              key={sectionDefaults.needsAttention ? "needs-open" : "needs-closed"}
               title={t("sections.needsAttention")}
               count={groups.needsAttention.length}
-              defaultOpen={sectionDefaults.needsAttention}
+              open={sections.isOpen("needsAttention")}
+              onToggle={() => sections.toggle("needsAttention")}
               items={groups.needsAttention}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.gettingStale ? "stale-open" : "stale-closed"}
               title={t("sections.gettingStale")}
               count={groups.gettingStale.length}
-              defaultOpen={sectionDefaults.gettingStale}
+              open={sections.isOpen("gettingStale")}
+              onToggle={() => sections.toggle("gettingStale")}
               items={groups.gettingStale}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
             />
             <AttentionSection
-              key={sectionDefaults.lookingGood ? "good-open" : "good-closed"}
               title={t("sections.lookingGood")}
               count={groups.lookingGood.length}
-              defaultOpen={sectionDefaults.lookingGood}
+              open={sections.isOpen("lookingGood")}
+              onToggle={() => sections.toggle("lookingGood")}
               items={groups.lookingGood}
               onOpen={setDetailItem}
               onTend={handleMarkTended}
@@ -3014,20 +3051,20 @@ function SettingsScreen({
 function AttentionSection({
   title,
   count,
-  defaultOpen = true,
+  open,
+  onToggle,
   items,
   onOpen,
   onTend,
 }: {
   title: string;
   count: number;
-  defaultOpen?: boolean;
+  open: boolean;
+  onToggle: () => void;
   items: ItemResponse[];
   onOpen: (item: ItemResponse) => void;
   onTend: (id: string) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
-
   if (count === 0) {
     return null;
   }
@@ -3038,7 +3075,7 @@ function AttentionSection({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         style={styles.sectionHeaderButton}
-        onPress={() => setOpen((current) => !current)}
+        onPress={onToggle}
       >
         <Text style={styles.sectionTitle}>{title}</Text>
         <Text style={styles.sectionCount}>{count}</Text>
@@ -3268,15 +3305,22 @@ function ScreenScroll({
   keyboardShouldPersistTaps,
   onRefresh,
   refreshing = false,
+  scrollHandlers,
+  scrollRef,
 }: {
   children: ReactNode;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
   onRefresh?: () => void;
   refreshing?: boolean;
+  scrollHandlers?: Pick<ScrollViewProps, "onContentSizeChange" | "onScroll" | "onScrollBeginDrag">;
+  scrollRef?: Ref<ScrollView>;
 }) {
   return (
     <KeyboardAwareScreen>
       <ScrollView
+        {...scrollHandlers}
+        ref={scrollRef}
+        scrollEventThrottle={16}
         style={styles.screen}
         contentContainerStyle={[styles.screenContent, styles.keyboardAwareScrollContent]}
         keyboardShouldPersistTaps={keyboardShouldPersistTaps}

@@ -88,11 +88,23 @@ describe("timezone helpers", () => {
 
 describe("calendarWeekStart", () => {
   it("returns the Sunday on or before a calendar day", () => {
-    expect(calendarWeekStart("2026-01-11")).toBe("2026-01-11");
-    expect(calendarWeekStart("2026-01-10")).toBe("2026-01-04");
+    expect(calendarWeekStart(new Date("2026-01-11T12:00:00.000Z"), "UTC")).toBe("2026-01-11");
+    expect(calendarWeekStart(new Date("2026-01-10T12:00:00.000Z"), "UTC")).toBe("2026-01-04");
+  });
+
+  it("uses the calendar day in the given timezone", () => {
+    const lateSaturdayUtc = new Date("2026-01-10T23:30:00.000Z");
+    expect(calendarWeekStart(lateSaturdayUtc, "Europe/Belgrade")).toBe("2026-01-11");
   });
 
   it("crosses month and year boundaries", () => {
-    expect(calendarWeekStart("2026-01-02")).toBe("2025-12-28");
+    expect(calendarWeekStart(new Date("2026-01-02T12:00:00.000Z"), "UTC")).toBe("2025-12-28");
+  });
+
+  it("handles the earliest and latest years the API accepts", () => {
+    expect(calendarWeekStart(new Date("0099-03-01T12:00:00.000Z"), "UTC")).toBe("0099-03-01");
+    expect(calendarWeekStart(new Date("9999-12-31T23:30:00.000Z"), "Europe/Belgrade")).toBe(
+      "9999-12-26",
+    );
   });
 });

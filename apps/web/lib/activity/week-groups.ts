@@ -1,7 +1,7 @@
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import type { Locale } from "@/lib/i18n/dictionaries";
-import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
+import { calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 
 export interface ActivityWeekGroup {
   key: string;
@@ -32,14 +32,14 @@ export function groupActivityEntriesByWeek(
   now = new Date(),
   locale: Locale = "en",
 ): ActivityWeekGroup[] {
-  const currentWeekStart = calendarWeekStart(calendarDateString(now, timeZone));
+  const currentWeekStart = calendarWeekStart(now, timeZone);
   const groups = new Map<string, ActivityWeekGroup>();
   const sortedEntries = [...entries].sort(
     (a, b) => new Date(b.tendedAt).getTime() - new Date(a.tendedAt).getTime(),
   );
 
   for (const entry of sortedEntries) {
-    const key = calendarWeekStart(calendarDateString(new Date(entry.tendedAt), timeZone));
+    const key = calendarWeekStart(new Date(entry.tendedAt), timeZone);
     const existing = groups.get(key);
 
     if (existing) {

@@ -1,7 +1,7 @@
 import type { ActivityEntryResponse } from "@/types";
 import type { TendApi } from "@api/tendApi";
 import { t } from "@i18n";
-import { calendarDateString, calendarWeekStart, shiftCalendarDate } from "@tend/domain";
+import { calendarWeekStart, shiftCalendarDate } from "@tend/domain";
 import type { ActivityListParams } from "@utils/activitySearch";
 import { formatDateInSentence } from "@utils/dates";
 import { getErrorMessage } from "@utils/networkError";
@@ -107,11 +107,11 @@ export function groupEventsByWeek(
   timeZone: string,
   now = new Date(),
 ) {
-  const currentWeekStart = calendarWeekStart(calendarDateString(now, timeZone));
+  const currentWeekStart = calendarWeekStart(now, timeZone);
   const groups = new Map<string, ActivityEntryResponse[]>();
 
   for (const event of events) {
-    const weekStart = calendarWeekStart(calendarDateString(new Date(event.tendedAt), timeZone));
+    const weekStart = calendarWeekStart(new Date(event.tendedAt), timeZone);
     groups.set(weekStart, [...(groups.get(weekStart) ?? []), event]);
   }
 

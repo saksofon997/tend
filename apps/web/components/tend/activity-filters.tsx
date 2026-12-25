@@ -11,17 +11,18 @@ import {
   hasActivitySearchFilters,
 } from "@/lib/activity/search-filters";
 import { useI18n } from "@/lib/i18n/client";
-import { todayDateInputValue } from "@/lib/onboarding/constants";
+import { calendarDateString } from "@tend/domain";
 
 interface ActivityFiltersProps {
   value: ActivitySearchFilters;
+  timeZone: string;
   onChange: (filters: ActivitySearchFilters) => void;
 }
 
-export function ActivityFilters({ value, onChange }: ActivityFiltersProps) {
+export function ActivityFilters({ value, timeZone, onChange }: ActivityFiltersProps) {
   const { t } = useI18n();
   const filtersActive = hasActivitySearchFilters(value);
-  const today = todayDateInputValue();
+  const today = calendarDateString(new Date(), timeZone);
   const inverted = Boolean(value.from && value.to && value.from > value.to);
 
   function patch(partial: Partial<ActivitySearchFilters>) {

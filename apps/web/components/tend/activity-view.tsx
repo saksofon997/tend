@@ -137,7 +137,7 @@ export function ActivityView({ user, initialEvents, initialTimeZone }: ActivityV
     <AppShell user={user} activePath="/history">
       <PageHeader title={t("activity.title")} subtitle={t("activity.subtitle")} />
 
-      <ActivityFilters value={filters} onChange={setFilters} />
+      <ActivityFilters value={filters} timeZone={timeZone} onChange={setFilters} />
 
       {error ? (
         <Alert variant="error" className="mb-6">

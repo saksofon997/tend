@@ -1,7 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { dateInputToIso, isoToDateInputValue } from "../../src/constants";
 import { groupEventsByWeek, replaceActivityEvent } from "../../src/hooks/useActivityEvents";
 import type { ActivityEntryResponse } from "../../src/types";
+import { formatDisplayDate } from "../../src/utils/dates";
 
 function event(overrides: Partial<ActivityEntryResponse>): ActivityEntryResponse {
   return {
@@ -37,6 +40,16 @@ describe("replaceActivityEvent", () => {
 
 describe("activity dates with a Belgrade account on a UTC device", () => {
   const timeZone = "Europe/Belgrade";
+  const hostTimeZone = process.env.TZ;
+
+  beforeAll(() => {
+    process.env.TZ = "UTC";
+  });
+
+  afterAll(() => {
+    process.env.TZ = hostTimeZone ?? "Etc/UTC";
+  });
+
   const lateSaturdayUtc = event({ id: "late", tendedAt: "2026-01-10T23:30:00.000Z" });
 
   it("groups a Saturday 23:30 UTC event under the week starting that Belgrade Sunday", () => {
@@ -69,5 +82,25 @@ describe("activity dates with a Belgrade account on a UTC device", () => {
   it("saves a picked day as that day in far-ahead account timezones", () => {
     const stored = dateInputToIso("2026-01-11", "Pacific/Auckland");
     expect(isoToDateInputValue(stored, "Pacific/Auckland")).toBe("2026-01-11");
+  });
+
+  it("groups and formats events from any year the API accepts", () => {
+    const early = event({ id: "early", tendedAt: "0099-03-01T12:00:00.000Z" });
+    const late = event({ id: "last", tendedAt: "9999-12-31T23:30:00.000Z" });
+
+    expect(groupEventsByWeek([late, early], timeZone).map((group) => group.label)).toEqual([
+      "Week of Dec 26, 9999",
+      "Week of Mar 1, 99",
+    ]);
+    expect(formatDisplayDate(isoToDateInputValue(late.tendedAt, timeZone))).toBe("Jan 1, 10000");
+  });
+
+  it("wires the account day into both filters and the edit form", () => {
+    const appSource = readFileSync(join(import.meta.dir, "../../App.tsx"), "utf8");
+
+    expect(appSource).toContain("const accountToday = calendarDateString(new Date(), timeZone);");
+    expect(appSource.match(/maxDate=\{accountToday\}/g)).toHaveLength(2);
+    expect(appSource).toContain("const eventDate = isoToDateInputValue(event.tendedAt, timeZone);");
+    expect(appSource).toContain("useState(eventDate)");
   });
 });

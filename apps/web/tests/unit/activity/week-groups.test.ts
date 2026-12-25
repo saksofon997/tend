@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import type { ActivityEntryResponse } from "@/lib/activity/serialize";
 import { formatActivityWeekLabel, groupActivityEntriesByWeek } from "@/lib/activity/week-groups";
 
-function event(overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryResponse, "id">) {
+function event(
+  overrides: Partial<ActivityEntryResponse> & Pick<ActivityEntryResponse, "id">,
+): ActivityEntryResponse {
   return {
     itemId: "item-1",
     itemName: "Water plants",
@@ -104,5 +106,21 @@ describe("groupActivityEntriesByWeek", () => {
         { key: "2026-01-11", label: "This week" },
       ]);
     });
+  });
+
+  it("groups events from any year the API accepts", () => {
+    const groups = groupActivityEntriesByWeek(
+      [
+        event({ id: "early", tendedAt: "0099-03-01T12:00:00.000Z" }),
+        event({ id: "late", tendedAt: "9999-12-31T23:30:00.000Z" }),
+      ],
+      "Europe/Belgrade",
+      now,
+    );
+
+    expect(groups.map((group) => group.label)).toEqual([
+      "Week of Dec 26, 9999",
+      "Week of Mar 1, 99",
+    ]);
   });
 });

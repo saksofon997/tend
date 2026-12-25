@@ -147,7 +147,10 @@ export function formatEventDate(
 
 export function formatDatePickerLabel(value: string, locale: Locale = "en"): string {
   const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(DATE_LOCALES[locale], {
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+
+  return date.toLocaleDateString(DATE_LOCALES[locale], {
     year: "numeric",
     month: "short",
     day: "numeric",

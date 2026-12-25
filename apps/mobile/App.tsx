@@ -1955,6 +1955,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
   );
   const { deleteActivity, error, events, groups, loading, timeZone, updateActivity } =
     useActivityEvents(api, filters, canRequest);
+  const accountToday = calendarDateString(new Date(), timeZone);
 
   function confirmDelete(eventId: string) {
     Alert.alert(t("activity.deleteConfirm.title"), t("activity.deleteConfirm.message"), [
@@ -2045,6 +2046,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
               <DatePickerField
                 value={from}
                 onChange={setFrom}
+                maxDate={accountToday}
                 placeholder={t("activity.search.anyDate")}
                 accessibilityLabel={t("activity.search.from")}
                 invalid={invertedDates}
@@ -2056,6 +2058,7 @@ function ActivityScreen({ api, onBack }: { api: TendApi; onBack?: () => void }) 
               <DatePickerField
                 value={to}
                 onChange={setTo}
+                maxDate={accountToday}
                 placeholder={t("activity.search.anyDate")}
                 accessibilityLabel={t("activity.search.to")}
                 invalid={invertedDates}

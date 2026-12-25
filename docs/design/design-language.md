@@ -214,6 +214,8 @@ Subtle and functional. No bounce, no confetti.
 | Card hover bg | 200ms | `--tend-ease` |
 | Section expand | 200ms | `--tend-ease` |
 | Compact header fold | 200ms | `--tend-ease` |
+| Reflection page under the keyboard (mobile) | 200ms glide | `--tend-ease` |
+| Reflection distant date (mobile) | 200ms fade in; neighbouring days slide | `--tend-ease` |
 | Swipe to tend | 240ms out, 180ms close | `--tend-ease`; follows the finger while dragging |
 
 Honor `prefers-reduced-motion: reduce` — tokens zero out durations.

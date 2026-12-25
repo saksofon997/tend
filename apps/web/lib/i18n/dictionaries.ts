@@ -399,6 +399,8 @@ export const en = {
     "Everything logged on {{date}} will be removed. The item status will update from remaining history.",
   "items.detail.calendar.confirmRemoveDay.title": "Remove this day?",
   "items.detail.calendar.removeDay": "Remove",
+  "items.detail.calendar.refreshFailed": "Tending was saved, but the calendar couldn’t refresh.",
+  "items.detail.calendar.retryRefresh": "Refresh calendar",
   "items.detail.calendar.selectedFuture": "{{date}} is still ahead.",
   "items.detail.stats.thisMonth": "This month",
   "items.detail.stats.usualGap": "Usually every",
@@ -820,6 +822,9 @@ export const sr = {
     "Sve što je zabeleženo {{date}} biće uklonjeno. Status stavke će se ažurirati iz preostale istorije.",
   "items.detail.calendar.confirmRemoveDay.title": "Ukloniti ovaj dan?",
   "items.detail.calendar.removeDay": "Ukloni",
+  "items.detail.calendar.refreshFailed":
+    "Briga je zabeležena, ali kalendar nije mogao da se osveži.",
+  "items.detail.calendar.retryRefresh": "Osveži kalendar",
   "items.detail.calendar.selectedFuture": "{{date}} tek dolazi.",
   "items.detail.stats.thisMonth": "Ovog meseca",
   "items.detail.stats.usualGap": "Obično na",

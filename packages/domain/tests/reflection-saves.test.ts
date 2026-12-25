@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import {
   REFLECTION_SAVE_DELAY_MS,
+  type ReflectionSaveOrder,
   type ReflectionSaveState,
+  type ReflectionWriter,
   createReflectionAutosave,
   createReflectionWriter,
 } from "../src";
@@ -60,11 +62,11 @@ function createHeldServer() {
   return { stored, requests, request, put };
 }
 
-function openEditor(write: (entryDate: string, body: string) => Promise<string | null>) {
+function openEditor(writer: ReflectionWriter<string | null>) {
   const states: Record<string, ReflectionSaveState> = {};
   const saved: Array<[string, string | null]> = [];
   const autosave = createReflectionAutosave({
-    write,
+    writer,
     onSaved: (entryDate, body) => saved.push([entryDate, body]),
     onStateChange: (entryDate, state) => {
       states[entryDate] = state;
@@ -198,15 +200,15 @@ describe("reflection autosave", () => {
 
   it("queues a reopened editor behind writes from the one that closed", async () => {
     const server = createHeldServer();
-    const write = createReflectionWriter(server.put);
-    const closed = openEditor(write);
+    const writer = createReflectionWriter(server.put);
+    const closed = openEditor(writer);
     closed.autosave.edit(TODAY, "one");
     passDebounce();
     closed.autosave.edit(TODAY, "two");
     passDebounce();
     closed.autosave.cancelScheduled();
 
-    const reopened = openEditor(write);
+    const reopened = openEditor(writer);
     reopened.autosave.edit(TODAY, "three");
     passDebounce();
     await server.request(0).release();
@@ -225,5 +227,70 @@ describe("reflection autosave", () => {
     passDebounce();
 
     expect(server.requests).toHaveLength(0);
+  });
+
+  it("shows and follows unsaved writing when the editor reopens", async () => {
+    const server = createHeldServer();
+    const writer = createReflectionWriter(server.put);
+    const closed = openEditor(writer);
+    closed.autosave.edit(TODAY, "one");
+    closed.autosave.edit(YESTERDAY, "earlier");
+    passDebounce();
+    closed.autosave.edit(TODAY, "two");
+    passDebounce();
+
+    const reopened = openEditor(writer);
+    expect(reopened.autosave.resume()).toEqual({ [TODAY]: "two", [YESTERDAY]: "earlier" });
+    expect(reopened.states[TODAY]).toEqual({ status: "saving" });
+
+    await server.request(1).fail();
+    await server.request(0).release();
+    await server.request(2).release();
+
+    expect(reopened.states[TODAY]).toEqual({ status: "saved" });
+    expect(reopened.saved.at(-1)).toEqual([TODAY, "two"]);
+    expect(reopened.states[YESTERDAY]).toMatchObject({ status: "error" });
+  });
+
+  it("has nothing to resume once every write settled", async () => {
+    const server = createHeldServer();
+    const writer = createReflectionWriter(server.put);
+    openEditor(writer).autosave.edit(TODAY, "one");
+    passDebounce();
+    await server.request(0).release();
+
+    expect(openEditor(writer).autosave.resume()).toEqual({});
+  });
+
+  it("does not send queued or later writes after the writer closes", async () => {
+    const server = createHeldServer();
+    const writer = createReflectionWriter(server.put);
+    const { autosave, states } = openEditor(writer);
+    autosave.edit(TODAY, "one");
+    passDebounce();
+    autosave.edit(TODAY, "two");
+    passDebounce();
+
+    writer.close();
+    await server.request(0).release();
+    autosave.edit(YESTERDAY, "later");
+    passDebounce();
+    await settle();
+
+    expect(server.requests).toHaveLength(1);
+    expect(states[TODAY]?.status).toBe("error");
+    expect(states[YESTERDAY]?.status).toBe("error");
+  });
+
+  it("numbers writes in the order they are sent", async () => {
+    const orders: ReflectionSaveOrder[] = [];
+    const writer = createReflectionWriter(async (_date, _body, order) => {
+      orders.push(order);
+    });
+    await writer.write(TODAY, "one");
+    await writer.write(TODAY, "two");
+
+    expect(orders.map((order) => order.revision)).toEqual([1, 2]);
+    expect(orders[0]?.writerId).toBe(orders[1]?.writerId);
   });
 });

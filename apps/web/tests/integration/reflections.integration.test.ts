@@ -179,14 +179,14 @@ describe("reflections integration", () => {
     const { email, sessionId } = await registerTestUser();
     const date = "2026-08-26";
     const firstRequest = Promise.withResolvers<void>();
-    const write = createReflectionWriter(async (entryDate, body) => {
+    const { write } = createReflectionWriter(async (entryDate, body, order) => {
       if (body === "first") {
         await firstRequest.promise;
       }
       return putReflection(
         authedRequest(`http://localhost/api/v1/reflections/${entryDate}`, sessionId, {
           method: "PUT",
-          body: JSON.stringify({ body }),
+          body: JSON.stringify({ body, order }),
         }),
         dateContext(entryDate),
       );
@@ -206,6 +206,67 @@ describe("reflections integration", () => {
       expect(entries.map((entry) => entry.body)).toEqual(["first and more"]);
     } finally {
       await deleteUserByEmail((await import("@/lib/db")).getDb(), email);
+    }
+  });
+
+  it("ignores an older ordered write that arrives after newer writing or a clear", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const { email, userId, sessionId } = await registerTestUser();
+    const date = "2026-08-26";
+    const put = async (body: string, revision: number, writerId = "phone") => {
+      const response = await putReflection(
+        authedRequest(`http://localhost/api/v1/reflections/${date}`, sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ body, order: { writerId, revision }, userId }),
+        }),
+        dateContext(date),
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { entry: ReflectionResponse | null }).entry?.body ?? null;
+    };
+
+    try {
+      expect(await put("newer", 2)).toBe("newer");
+      expect(await put("late", 1)).toBe("newer");
+      expect(await put("", 4)).toBeNull();
+      expect(await put("late again", 3)).toBeNull();
+      expect(await put("from another device", 1, "laptop")).toBe("from another device");
+    } finally {
+      await deleteUserByEmail((await import("@/lib/db")).getDb(), email);
+    }
+  });
+
+  it("does not save a page written in another account", async () => {
+    if (!(await isDatabaseAvailable())) {
+      console.warn("Skipping: database not available");
+      return;
+    }
+
+    const writer = await registerTestUser();
+    const signedIn = await registerTestUser();
+
+    try {
+      const response = await putReflection(
+        authedRequest("http://localhost/api/v1/reflections/2026-08-26", signedIn.sessionId, {
+          method: "PUT",
+          body: JSON.stringify({ body: "private", userId: writer.userId }),
+        }),
+        dateContext("2026-08-26"),
+      );
+      expect(response.status).toBe(409);
+
+      const listed = await listReflections(
+        authedRequest("http://localhost/api/v1/reflections", signedIn.sessionId),
+      );
+      expect(await listed.json()).toEqual({ entries: [] });
+    } finally {
+      const database = (await import("@/lib/db")).getDb();
+      await deleteUserByEmail(database, writer.email);
+      await deleteUserByEmail(database, signedIn.email);
     }
   });
 

@@ -53,7 +53,7 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const [autosave] = useState(() =>
     createReflectionAutosave({
-      write: api.saveReflection,
+      writer: api.reflectionWriter,
       onSaved: (entryDate, { entry }) => {
         setEntries((current) => replaceReflectionEntry(current, entry, entryDate));
       },
@@ -102,7 +102,11 @@ export function ReflectionsScreen({ api }: { api: TendApi }) {
     void loadReflections();
   }, [loadReflections]);
 
-  useEffect(() => () => autosave.cancelScheduled(), [autosave]);
+  useEffect(() => {
+    const unsaved = autosave.resume();
+    setDrafts((current) => ({ ...unsaved, ...current }));
+    return () => autosave.cancelScheduled();
+  }, [autosave]);
 
   function handleBodyChange(entryDate: string, body: string) {
     if (body.length > REFLECTION_BODY_MAX_LENGTH) {

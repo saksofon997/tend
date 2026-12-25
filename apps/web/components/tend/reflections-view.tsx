@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { formatDatePickerLabel } from "@/lib/design/relative-time";
 import { useI18n } from "@/lib/i18n/client";
 import { entriesByDate, reflectionDayKind, todayCalendarDate } from "@/lib/reflections/dates";
-import { saveReflection } from "@/lib/reflections/save";
+import { reflectionWriterFor } from "@/lib/reflections/save";
 import type { ReflectionResponse } from "@/lib/reflections/serialize";
 import {
   REFLECTION_BODY_MAX_LENGTH,
@@ -29,7 +29,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 interface ReflectionsViewProps {
-  user: { displayName: string };
+  user: { id: string; displayName: string };
   initialEntries: ReflectionResponse[];
 }
 
@@ -43,7 +43,7 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
   const [saveStates, setSaveStates] = useState<Record<string, ReflectionSaveState>>({});
   const [autosave] = useState(() =>
     createReflectionAutosave({
-      write: saveReflection,
+      writer: reflectionWriterFor(user.id),
       onSaved: (entryDate, entry) => {
         setEntries((current) => {
           const without = current.filter((row) => row.entryDate !== entryDate);
@@ -99,7 +99,11 @@ export function ReflectionsView({ user, initialEntries }: ReflectionsViewProps) 
     }
   }
 
-  useEffect(() => () => autosave.cancelScheduled(), [autosave]);
+  useEffect(() => {
+    const unsaved = autosave.resume();
+    setDrafts((current) => ({ ...unsaved, ...current }));
+    return () => autosave.cancelScheduled();
+  }, [autosave]);
 
   useEffect(() => {
     if (!notebookApi) {

@@ -1,60 +1,95 @@
 export const REFLECTION_SAVE_DELAY_MS = 600;
 
-export type ReflectionWrite<Result> = (entryDate: string, body: string) => Promise<Result>;
+/** Lets the server drop a write that lands after a newer one from the same writer. */
+export interface ReflectionSaveOrder {
+  writerId: string;
+  revision: number;
+}
+
+export interface ReflectionWriter<Result> {
+  write: (entryDate: string, body: string) => Promise<Result>;
+  /** The newest unconfirmed body for each date. */
+  pending: () => Map<string, PendingReflection<Result>>;
+  /** Rejects writes that have not been sent. Call when the account they belong to changes. */
+  close: () => void;
+}
+
+interface PendingReflection<Result> {
+  body: string;
+  result: Promise<Result>;
+}
 
 export type ReflectionSaveState =
   | { status: "pending" | "saving" | "saved" }
   | { status: "error"; error: unknown };
 
+function createWriterId(): string {
+  // Hermes has no crypto.randomUUID. The server scopes this to the signed-in user.
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 /**
- * Allows one write per date at a time, because the server keeps whichever arrives last.
- * Bodies written while one is in flight collapse into a single follow-up write of the newest.
- * Share one writer across screens so a remounted editor still queues behind earlier writes.
+ * Allows one write per date at a time. Bodies written while one is in flight collapse into a
+ * single follow-up write of the newest. Share one writer per account across screens so a
+ * remounted editor still queues behind earlier writes.
  */
 export function createReflectionWriter<Result>(
-  write: ReflectionWrite<Result>,
-): ReflectionWrite<Result> {
-  const active = new Map<string, Promise<Result>>();
-  const waiting = new Map<string, { body: string; result: Promise<Result> }>();
+  send: (entryDate: string, body: string, order: ReflectionSaveOrder) => Promise<Result>,
+): ReflectionWriter<Result> {
+  const writerId = createWriterId();
+  const active = new Map<string, PendingReflection<Result>>();
+  const waiting = new Map<string, PendingReflection<Result>>();
+  let revision = 0;
+  let closed = false;
 
-  function start(entryDate: string, body: string): Promise<Result> {
-    const result = write(entryDate, body).finally(() => {
+  async function start(entryDate: string, body: string): Promise<Result> {
+    if (closed) {
+      throw new Error("This page belongs to an account that is no longer signed in");
+    }
+    revision += 1;
+    const result = send(entryDate, body, { writerId, revision }).finally(() => {
       active.delete(entryDate);
     });
-    active.set(entryDate, result);
+    active.set(entryDate, { body, result });
     return result;
   }
 
-  return (entryDate, body) => {
-    const queued = waiting.get(entryDate);
-    if (queued) {
-      queued.body = body;
-      return queued.result;
-    }
+  return {
+    write(entryDate, body) {
+      const queued = waiting.get(entryDate);
+      if (queued) {
+        queued.body = body;
+        return queued.result;
+      }
 
-    const current = active.get(entryDate);
-    if (!current) {
-      return start(entryDate, body);
-    }
+      const current = active.get(entryDate);
+      if (!current) {
+        return start(entryDate, body);
+      }
 
-    const next = { body, result: current };
-    const startNext = () => {
-      waiting.delete(entryDate);
-      return start(entryDate, next.body);
-    };
-    next.result = current.then(startNext, startNext);
-    waiting.set(entryDate, next);
-    return next.result;
+      const next = { body, result: current.result };
+      const startNext = () => {
+        waiting.delete(entryDate);
+        return start(entryDate, next.body);
+      };
+      next.result = current.result.then(startNext, startNext);
+      waiting.set(entryDate, next);
+      return next.result;
+    },
+    pending: () => new Map([...active, ...waiting]),
+    close() {
+      closed = true;
+    },
   };
 }
 
 export function createReflectionAutosave<Result>({
-  write,
+  writer,
   onSaved,
   onStateChange,
   delayMs = REFLECTION_SAVE_DELAY_MS,
 }: {
-  write: ReflectionWrite<Result>;
+  writer: ReflectionWriter<Result>;
   onSaved: (entryDate: string, result: Result) => void;
   onStateChange: (entryDate: string, state: ReflectionSaveState) => void;
   delayMs?: number;
@@ -70,12 +105,18 @@ export function createReflectionAutosave<Result>({
     }
   }
 
-  async function save(entryDate: string, body: string, revision: number) {
+  function nextRevision(entryDate: string): number {
+    const revision = (revisions.get(entryDate) ?? 0) + 1;
+    revisions.set(entryDate, revision);
+    return revision;
+  }
+
+  async function track(entryDate: string, pendingResult: Promise<Result>, revision: number) {
     const isNewest = () => revisions.get(entryDate) === revision;
 
     onStateChange(entryDate, { status: "saving" });
     try {
-      const result = await write(entryDate, body);
+      const result = await pendingResult;
       onSaved(entryDate, result);
       if (isNewest()) {
         onStateChange(entryDate, { status: "saved" });
@@ -89,17 +130,25 @@ export function createReflectionAutosave<Result>({
 
   return {
     edit(entryDate: string, body: string) {
-      const revision = (revisions.get(entryDate) ?? 0) + 1;
-      revisions.set(entryDate, revision);
+      const revision = nextRevision(entryDate);
       cancel(entryDate);
       onStateChange(entryDate, { status: "pending" });
       timers.set(
         entryDate,
         setTimeout(() => {
           timers.delete(entryDate);
-          void save(entryDate, body, revision);
+          void track(entryDate, writer.write(entryDate, body), revision);
         }, delayMs),
       );
+    },
+    /** Follows writes left by an earlier editor and returns their drafts. */
+    resume(): Record<string, string> {
+      const drafts: Record<string, string> = {};
+      for (const [entryDate, { body, result }] of writer.pending()) {
+        drafts[entryDate] = body;
+        void track(entryDate, result, nextRevision(entryDate));
+      }
+      return drafts;
     },
     cancelScheduled() {
       for (const entryDate of [...timers.keys()]) {
